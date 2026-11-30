@@ -2,7 +2,7 @@ MODULE traplocation;
   (* Phase 11 C7: poc -trap-location starts every trap message with the
      trap's <file>:<line>:<column> and ends it with the procedure it is in,
      "(in <Module>, module body)" outside any. One case per trap status
-     (2..11; 11 with -trap-heap-exhausted too), in the imported module (a
+     (2..11; 11 is the runtime's, with no location), in the imported module (a
      procedure, a nested one, a type-bound one) and in this module's body -
      an index on a continuation line, a CASE whose branches hold statements.
      Cases 11 and 12 are a WITH of two guards, the second on its own line:

@@ -187,12 +187,6 @@ MODULE LLVMCodeGenerator;
        executable that quietly does less than its source says. Reset at the
        start of every GenerateProgram. *)
     unsupportedCount*: INTEGER;
-    (* poc -trap-heap-exhausted (Phase 11 A13, decided with the user
-       2026-09-25): a NEW or SYSTEM.NEW the heap cannot satisfy stops the
-       program (heapTrapMsg, status heapTrapExitCode) instead of leaving the
-       pointer NIL, as voc and poc do by default. Set before GenerateProgram;
-       FALSE leaves the IR as it was without the switch. *)
-    trapHeapExhausted*: BOOLEAN;
     (* poc -trap-location (Phase 11 C7, decided with the user 2026-09-25):
        every trap message starts with the source position of the trap and
        ends with the procedure it is in - "list.mod:42:15: index out of range
@@ -275,12 +269,6 @@ MODULE LLVMCodeGenerator;
     assertTrapMsg = "assertion failed";
     assertTrapExitCode = 10;
     noAssertCode = 256; (* Codegen.assertCodes' index for ASSERT(x) *)
-    (* see trapHeapExhausted: GarbageCollectedHeap.Allocate answered 0 - no
-       room even after a collection, or a single block larger than the heap
-       takes *)
-    heapTrapGlobal = "@.trap.heap";
-    heapTrapMsg = "heap exhausted: NEW cannot allocate the block";
-    heapTrapExitCode = 11;
     (* Phase 12 step 1: a function procedure that reaches its END ("Function
        procedures must be left via a return statement", Oberon2.pdf 10.1).
        voc checks it always (Halt(-3)); poc too. *)
@@ -640,7 +628,6 @@ MODULE LLVMCodeGenerator;
       (* which ASSERT failure messages the program uses: one per code 0..255,
          and noAssertCode for ASSERT(x) *)
       assertCodes: ARRAY noAssertCode + 1 OF BOOLEAN;
-      needHeapTrap: BOOLEAN; (* some NEW checks its result: trapHeapExhausted *)
       (* -trap-location: the file and procedure being generated ("" in a
          module body), the position of the statement being generated (a
          statement's own traps name it: CASE, WITH, NEW, ASSERT, array
@@ -5245,23 +5232,6 @@ MODULE LLVMCodeGenerator;
      message). @exit is already guaranteed declared by
      EmitRuntimeSupport (step 9, unconditional for every module), so
      this can call it directly. *)
-  (* After a call of GarbageCollectedHeap.Allocate whose result is
-     allocated: with -trap-heap-exhausted, stop the program when it is 0.
-     Without it, nothing - the 0 becomes a NIL pointer. *)
-  PROCEDURE EmitHeapCheck(VAR w: Files.Rider; VAR cg: Codegen; allocated, wordInt: ARRAY OF CHAR);
-    VAR failed, okLabel, trapLabel: ValueText;
-  BEGIN
-    IF trapHeapExhausted THEN
-      cg.needHeapTrap := TRUE;
-      EmitBinOp(w, cg, "icmp eq", wordInt, allocated, "0", failed);
-      NewLabel(cg, okLabel); NewLabel(cg, trapLabel);
-      EmitCondBr(w, failed, trapLabel, okLabel);
-      EmitLabel(w, cg, trapLabel);
-      EmitStatementTrap(w, cg, heapTrapGlobal, heapTrapMsg, heapTrapExitCode);
-      EmitLabel(w, cg, okLabel)
-    END
-  END EmitHeapCheck;
-
   (* The global and the text of the message a failed ASSERT with this code
      (noAssertCode for none) writes. *)
   PROCEDURE AssertTrapMessage(code: INTEGER; VAR global, msg: ARRAY OF CHAR);
@@ -5935,7 +5905,7 @@ MODULE LLVMCodeGenerator;
                                  lengths: SyntaxTree.ExprNode; arr: Types.ArrayType);
     VAR
       dims, j: INTEGER; wordInt, bad, acc, n64, nonPositive, merged, product, overflow, sizeText, total,
-      tooBig, okLabel, trapLabel, fillLabel, doneLabel, size, tagText, allocated, pointer, nonNull, addrText,
+      tooBig, okLabel, trapLabel, size, tagText, allocated, pointer, addrText,
       slot, offText, lenWord: ValueText;
       lengthWords: DopeVector; len: DopeLength; e: SyntaxTree.ExprNode; v: Value; addrType: Types.Type;
       wide: ValueText;
@@ -5986,13 +5956,8 @@ MODULE LLVMCodeGenerator;
     WriteStr(w, "  "); WriteStr(w, allocated); WriteStr(w, " = call "); WriteStr(w, wordInt);
     WriteStr(w, " @GarbageCollectedHeap.Allocate("); WriteStr(w, wordInt); WriteStr(w, " "); WriteStr(w, size);
     WriteStr(w, ", "); WriteStr(w, wordInt); WriteStr(w, " "); WriteStr(w, tagText); WriteStr(w, ")"); WriteLn(w);
-    EmitHeapCheck(w, cg, allocated, wordInt);
     EmitConvert(w, cg, "inttoptr", wordInt, allocated, "ptr", pointer);
-    (* only a block that exists has a header to fill in *)
-    EmitBinOp(w, cg, "icmp ne", wordInt, allocated, "0", nonNull);
-    NewLabel(cg, fillLabel); NewLabel(cg, doneLabel);
-    EmitCondBr(w, nonNull, fillLabel, doneLabel);
-    EmitLabel(w, cg, fillLabel);
+    (* the lengths, before the data; Allocate never answers 0 *)
     len := lengthWords.first; j := 0;
     WHILE len # NIL DO
       IF j = 0 THEN
@@ -6005,33 +5970,27 @@ MODULE LLVMCodeGenerator;
       WriteStr(w, ", ptr "); WriteStr(w, slot); WriteLn(w);
       len := len.next; INC(j)
     END;
-    EmitBr(w, doneLabel);
-    EmitLabel(w, cg, doneLabel);
     WriteStr(w, "  store ptr "); WriteStr(w, pointer); WriteStr(w, ", ptr "); WriteStr(w, addrText); WriteLn(w);
     IF Types.NeedsInit(arr) THEN
       (* Phase 11 D17: every element, once the block is p's *)
-      NewLabel(cg, fillLabel); NewLabel(cg, doneLabel);
-      EmitCondBr(w, nonNull, fillLabel, doneLabel);
-      EmitLabel(w, cg, fillLabel);
       offText[0] := 0X; AppendLongInt(offText, OpenDataOffset(arr, cg.sizeModel));
       EmitByteGEP(w, cg, pointer, wordInt, offText, slot);
       EmitResizeInt(w, cg, "i64", acc, wordInt, lenWord);
-      EmitInitLoop(w, cg, slot, OpenElementType(arr), lenWord);
-      EmitBr(w, doneLabel);
-      EmitLabel(w, cg, doneLabel)
+      EmitInitLoop(w, cg, slot, OpenElementType(arr), lenWord)
     END
   END GenerateNewOpenArray;
 
   (* NEW(p) for a pointer to a record or to a fixed array: the block comes
      from GarbageCollectedHeap.Allocate (zero-filled, tagged with the
-     record's type descriptor), and the result - NIL if the heap could not
-     supply one - is stored through p's designator. The unsupported cases are
-     decided from the declared types alone, before anything is emitted. *)
+     record's type descriptor; never 0: Allocate traps 11 when the heap
+     cannot supply one), and the result is stored through p's designator.
+     The unsupported cases are decided from the declared types alone,
+     before anything is emitted. *)
   PROCEDURE GenerateNew(VAR w: Files.Rider; VAR cg: Codegen; args: SyntaxTree.ExprNode; VAR result: Value);
     VAR
       de: SyntaxTree.DesignatorExprNode; t, base: Types.Type; ptr: Types.PointerType;
       rec: Types.RecordType; arr: Types.ArrayType; addrText, wordInt, sizeText, allocated,
-      pointer, nonNull, initLabel, doneLabel: ValueText; longTag, tagText: LongText; addrType: Types.Type;
+      pointer: ValueText; longTag, tagText: LongText; addrType: Types.Type;
   BEGIN
     result.oberonType := Types.Undefined; COPY("void", result.llvmType); result.text[0] := 0X;
     IF ~(args IS SyntaxTree.DesignatorExprNode) THEN RETURN END;
@@ -6080,22 +6039,13 @@ MODULE LLVMCodeGenerator;
     WriteStr(w, "  "); WriteStr(w, allocated); WriteStr(w, " = call "); WriteStr(w, wordInt);
     WriteStr(w, " @GarbageCollectedHeap.Allocate("); WriteStr(w, wordInt); WriteStr(w, " "); WriteStr(w, sizeText);
     WriteStr(w, ", "); WriteStr(w, wordInt); WriteStr(w, " "); WriteStr(w, tagText); WriteStr(w, ")"); WriteLn(w);
-    (* a heap that cannot satisfy the request answers 0, which becomes NIL:
-       as in voc, NEW does not trap, the program finds a NIL pointer (or
-       the NIL check on its first use does) - unless -trap-heap-exhausted *)
-    EmitHeapCheck(w, cg, allocated, wordInt);
+    (* never 0: a heap that cannot satisfy the request traps 11 in
+       Allocate (PLAN.md, "Ongoing implementation enhancements", 15) *)
     EmitConvert(w, cg, "inttoptr", wordInt, allocated, "ptr", pointer);
     WriteStr(w, "  store ptr "); WriteStr(w, pointer); WriteStr(w, ", ptr "); WriteStr(w, addrText); WriteLn(w);
     IF Types.NeedsInit(base) THEN
-      (* Phase 11 D17: the record's defaults, once the block is p's (and
-         only if there is one) *)
-      EmitBinOp(w, cg, "icmp ne", wordInt, allocated, "0", nonNull);
-      NewLabel(cg, initLabel); NewLabel(cg, doneLabel);
-      EmitCondBr(w, nonNull, initLabel, doneLabel);
-      EmitLabel(w, cg, initLabel);
-      InitializeAt(w, cg, pointer, base);
-      EmitBr(w, doneLabel);
-      EmitLabel(w, cg, doneLabel)
+      (* Phase 11 D17: the record's defaults, once the block is p's *)
+      InitializeAt(w, cg, pointer, base)
     END
   END GenerateNew;
 
@@ -6243,7 +6193,6 @@ MODULE LLVMCodeGenerator;
     WriteStr(w, "  "); WriteStr(w, allocated); WriteStr(w, " = call "); WriteStr(w, wordInt);
     WriteStr(w, " @GarbageCollectedHeap.Allocate("); WriteStr(w, wordInt); WriteStr(w, " "); WriteStr(w, size);
     WriteStr(w, ", "); WriteStr(w, wordInt); WriteStr(w, " 0)"); WriteLn(w);
-    EmitHeapCheck(w, cg, allocated, wordInt);
     EmitConvert(w, cg, "inttoptr", wordInt, allocated, "ptr", pointer);
     WriteStr(w, "  store ptr "); WriteStr(w, pointer); WriteStr(w, ", ptr "); WriteStr(w, addrText); WriteLn(w)
   END GenerateSystemNew;
@@ -8232,10 +8181,9 @@ MODULE LLVMCodeGenerator;
     IF cg.needShortRangeTrap THEN EmitTrapMessageGlobal(w, shortRangeTrapGlobal, shortRangeTrapMsg) END;
     IF cg.needChrRangeTrap THEN EmitTrapMessageGlobal(w, chrRangeTrapGlobal, chrRangeTrapMsg) END;
     IF cg.needValRangeTrap THEN EmitTrapMessageGlobal(w, valRangeTrapGlobal, valRangeTrapMsg) END;
-    IF cg.needHeapTrap THEN EmitTrapMessageGlobal(w, heapTrapGlobal, heapTrapMsg) END;
     site := cg.trapSites;
     WHILE site # NIL DO EmitTrapMessageGlobal(w, site.global, site.text); site := site.next END;
-    IF cg.usedAllocate & ~cg.heapPresent & ~HasDeclaredExternal(cg, "@GarbageCollectedHeap.Allocate") THEN
+    IF cg.usedAllocate & ~cg.heapPresent & ~HasDeclaredExternal(cg, "GarbageCollectedHeap.Allocate") THEN
       WordIntType(wordInt);
       WriteStr(w, "declare "); WriteStr(w, wordInt); WriteStr(w, " @GarbageCollectedHeap.Allocate(");
       WriteStr(w, wordInt); WriteStr(w, ", "); WriteStr(w, wordInt); WriteStr(w, ")"); WriteLn(w)
@@ -8945,7 +8893,7 @@ MODULE LLVMCodeGenerator;
     cg.currentBlock[0] := 0X;
     cg.needNilTrap := FALSE; cg.needGuardTrap := FALSE; cg.needWithTrap := FALSE; cg.usedAllocate := FALSE;
     cg.needLengthTrap := FALSE; cg.needOverflowMath := FALSE; cg.needEntierTrap := FALSE;
-    cg.needArrayAssignTrap := FALSE; cg.needHeapTrap := FALSE; cg.needReturnTrap := FALSE;
+    cg.needArrayAssignTrap := FALSE; cg.needReturnTrap := FALSE;
     cg.needRecordAssignTrap := FALSE; cg.needShortRangeTrap := FALSE; cg.needChrRangeTrap := FALSE; cg.needValRangeTrap := FALSE;
     cg.currentFile[0] := 0X; cg.currentProc[0] := 0X; cg.statementLine := 0; cg.statementColumn := 0;
     cg.trapSites := NIL; cg.trapSitesTail := NIL; cg.trapSiteCount := 0;

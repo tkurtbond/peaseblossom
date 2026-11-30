@@ -54,10 +54,8 @@ llvm-console consoletest.mod -O2
 llvm-entier-trap entiertrap.mod -O2 : 0 ; 1 ; 2 ; 3 ; 4 ; 5 ; 6 ; 7 ; 8 ; 9
 llvm-entier-trap entiertrap.mod -OC : 0 ; 1 ; 2 ; 3 ; 4 ; 5 ; 6 ; 7 ; 8 ; 9
 llvm-files-fail filesfail.mod -O2
-llvm-heap-exhausted heapexhausted.mod -O2 : 0 ; 1 ; 2 ; 3
-llvm-heap-exhausted heapexhausted.mod -O2 -trap-heap-exhausted : 0 ; 1 ; 2 ; 3
-llvm-heap-exhausted heapexhausted.mod -OC : 0 ; 1 ; 2 ; 3
-llvm-heap-exhausted heapexhausted.mod -OC -trap-heap-exhausted : 0 ; 1 ; 2 ; 3
+llvm-heap-exhausted heapexhausted.mod -O2 : 0 ; 1 ; 2 ; 3 ; 4 ; 5 ; 6 ; 7 ; 8 ; 9
+llvm-heap-exhausted heapexhausted.mod -OC : 0 ; 1 ; 2 ; 3 ; 4 ; 5 ; 6 ; 7 ; 8 ; 9
 llvm-modules modulestest.mod -O2 : alpha "two words" "" 42 -7
 llvm-range-checks rangechecks.mod -O2 -range-checks : 0 ; 1 ; 2 ; 3 ; 4 ; 5 ; 6 ; 7 ; 8 ; 9
 llvm-range-checks rangechecks.mod -O2 : 0 ; 1 ; 2 ; 3 ; 4 ; 5 ; 6 ; 7 ; 8 ; 9
@@ -123,7 +121,7 @@ llvm-pointer-traps nilvararg.mod -O2
 llvm-pointer-traps varguardfail.mod -O2
 llvm-pointer-traps varwithnomatch.mod -O2
 llvm-pointer-traps heapfull.mod -O2
-llvm-pointer-traps heapnil.mod -O2
+llvm-pointer-traps heaphook.mod -O2
 llvm-predeclared predeclared.mod -O2
 llvm-predeclared-halt predhalt.mod -O2
 llvm-procedures procs.mod -O2
@@ -185,8 +183,8 @@ llvm-underscore-dollar dollar.mod -OC
 # the fixtures built in steps: their programs, each built from its own
 # directory; what they test of the LLVM driver (-compile, libraries, an
 # object's weak references, a .sym from another build) stays theirs
-llvm-trap-location traplocation.mod -O2 -import-path lib -trap-location -trap-heap-exhausted : 0 ; 1 ; 2 ; 3 ; 4 ; 5 ; 6 ; 7 ; 8 ; 9 ; 10 ; 11 ; 12 ; 13 ; 14 ; 15
-llvm-trap-location traplocation.mod -OC -import-path lib -trap-location -trap-heap-exhausted : 0 ; 1 ; 2 ; 3 ; 4 ; 5 ; 6 ; 7 ; 8 ; 9 ; 10 ; 11 ; 12 ; 13 ; 14 ; 15
+llvm-trap-location traplocation.mod -O2 -import-path lib -trap-location : 0 ; 1 ; 2 ; 3 ; 4 ; 5 ; 6 ; 7 ; 8 ; 9 ; 10 ; 11 ; 12 ; 13 ; 14 ; 15
+llvm-trap-location traplocation.mod -OC -import-path lib -trap-location : 0 ; 1 ; 2 ; 3 ; 4 ; 5 ; 6 ; 7 ; 8 ; 9 ; 10 ; 11 ; 12 ; 13 ; 14 ; 15
 llvm-trap-location traplocation.mod -O2 -import-path lib : 0
 llvm-gc-compiled-roots src/M.Mod -O2
 llvm-gc-compiled-roots src/N.Mod -O2

@@ -59,9 +59,9 @@ Ano matching WITH guard
 
 exit=6
 == heapfull
-ANIL pointer dereference
+Aheap exhausted: NEW cannot allocate the block (at heapfull.exe+0x...)
 
-exit=4
-== heapnil
+exit=11
+== heaphook
 ANB
 exit=0

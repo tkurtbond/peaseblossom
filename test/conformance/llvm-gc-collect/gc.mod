@@ -14,9 +14,9 @@ MODULE gc;
      local, an interior pointer - keeps its object alive; a linked
      structure survives repeated collections intact; garbage is reclaimed
      (a heap ceiling far smaller than the bytes allocated is never
-     exceeded); the ceiling does stop a program that keeps everything, and
-     dropping the references makes room again; a tiny mark stack forces
-     the overflow fallback; an object of several elements is traced
+     exceeded); the ceiling does stop a program that keeps everything (its
+     out-of-memory hook is called), and dropping the references makes room
+     again; a tiny mark stack forces the overflow fallback; an object of several elements is traced
      element by element; an untagged object is not scanned.
 
      Each check prints "FAIL nn " on failure; the run ends with "OK". *)
@@ -37,9 +37,15 @@ MODULE gc;
     head: Node;
     slots: ARRAY 3 OF Node;
     holder: Holder;
+    spare: Node; (* given up by Full when the heap is full *)
+    full: BOOLEAN;
     i, count: LONGINT;
     address, other, cursor, stray: SYSTEM.ADDRESS;
     collectionsBefore: LONGINT;
+
+  (* the runtime's allocator, which NEW calls: GarbageCollectedHeap.c,
+     not declared in the module (GarbageCollectedHeap.Mod says why) *)
+  PROCEDURE ["C", "GarbageCollectedHeap.Allocate"] Allocate(dataSize, tag: SYSTEM.ADDRESS): SYSTEM.ADDRESS;
 
   PROCEDURE Check(number: INTEGER; ok: BOOLEAN);
     VAR text: ARRAY 9 OF CHAR;
@@ -57,11 +63,11 @@ MODULE gc;
     RETURN SIZE(SYSTEM.ADDRESS)
   END ValueOffset;
 
-  (* a Node with the given value and next; 0 if the heap refuses *)
+  (* a Node with the given value and next (a heap that cannot make one traps) *)
   PROCEDURE NewNode(value: LONGINT; next: SYSTEM.ADDRESS): SYSTEM.ADDRESS;
     VAR node: SYSTEM.ADDRESS;
   BEGIN
-    node := GarbageCollectedHeap.Allocate(SIZE(NodeDesc), tag);
+    node := Allocate(SIZE(NodeDesc), tag);
     IF node # 0 THEN
       SYSTEM.PUT(node, next);
       SYSTEM.PUT(node + ValueOffset(), value)
@@ -84,6 +90,14 @@ MODULE gc;
   END NodeNext;
 
   (* allocates and drops n small objects *)
+  (* the out-of-memory hook of section 6: a NEW the heap cannot satisfy
+     traps, so the hook gives up the spare node and has the heap retry *)
+  PROCEDURE Full(size: SYSTEM.ADDRESS): BOOLEAN;
+  BEGIN
+    full := TRUE; spare := NIL;
+    RETURN TRUE
+  END Full;
+
   PROCEDURE Churn(n: LONGINT);
     VAR k: LONGINT; garbage: SYSTEM.ADDRESS;
   BEGIN
@@ -145,7 +159,7 @@ BEGIN
 
   (* 1. the registry: this module's pointer variables are registered *)
   Check(1, ModuleTable.TableCount() = 1);
-  Check(2, ModuleTable.SlotCount(ModuleTable.First()) = 1 + 3 + 1); (* head, slots[0..2], holder.first *)
+  Check(2, ModuleTable.SlotCount(ModuleTable.First()) = 1 + 3 + 1 + 1); (* head, slots[0..2], holder.first, spare *)
 
   (* 2. garbage is reclaimed: far more is allocated than the ceiling holds *)
   collectionsBefore := GarbageCollectedHeap.CollectionCount();
@@ -187,15 +201,21 @@ BEGIN
   head := SYSTEM.VAL(Node, 0);
   slots[0] := SYSTEM.VAL(Node, 0); slots[2] := SYSTEM.VAL(Node, 0);
   holder.first := SYSTEM.VAL(Node, 0);
-  cursor := 0; count := 0; address := 1;
-  WHILE address # 0 DO
-    address := NewNode(count + 1, cursor);
-    IF address # 0 THEN cursor := address; INC(count) END
-  END;
+  cursor := 0; count := 0;
+  spare := SYSTEM.VAL(Node, NewNode(0, 0)); full := FALSE;
+  GarbageCollectedHeap.AddOutOfMemoryHook(Full);
+  REPEAT
+    cursor := NewNode(count + 1, cursor); INC(count)
+  UNTIL full;
+  GarbageCollectedHeap.RemoveOutOfMemoryHook(Full);
   Check(13, count > 500);
   Check(14, count < 4000);
   Check(15, ListIsIntact(cursor, count));
   cursor := 0; address := 0;
+  (* collect from here first: a NEW's collection deeper in the stack can
+     still see a stale word that holds the list (on i686 it does), and
+     the heap, still full, would then trap *)
+  GarbageCollectedHeap.Collect;
   Churn(100);
   GarbageCollectedHeap.Collect;
   Check(16, NewNode(1, 0) # 0);

@@ -589,7 +589,7 @@ of traps says what each covers), with one more, 15:
 | 8 | `ENTIER argument out of range for LONGINT` | `%X10000042` |
 | 9 | `open array assigned to an array too short for it` | `%X1000004A` |
 | 10 | `assertion failed`, or `assertion failed (n)` | `%X10000052` |
-| 11 | `heap exhausted: NEW cannot allocate the block` | `%X1000005A` |
+| 11 | `heap exhausted: NEW in an out-of-memory hook` (a `NEW` the heap cannot satisfy is `%LIB-F-INSVIRMEM`, below) | `%X1000005A` |
 | 12 | `function procedure reached its END without RETURN` | `%X10000062` |
 | 13 | `record assigned to a variable whose dynamic type extends its static type` | `%X1000006A` |
 | 14 | `SHORT argument out of range`, `CHR argument out of range` | `%X10000072` |
@@ -599,12 +599,14 @@ of traps says what each covers), with one more, 15:
 | 18 | `no memory for a coroutine's stack` | `%X10000092` |
 | 19 | `all tasks are blocked` | `%X1000009A` |
 | 20 | `Unlock of a mutex the running task does not hold`, and one text for each other misuse of `Tasks` | `%X100000A2` |
+| 21 | `AddOutOfMemoryHook: the table of hooks is full` | `%X100000AA` |
 
 Trap 15 is the VAX's alone: a program whose asynchronous system traps
 allocate, and which does not import `AsynchronousTraps`, ends so. 16 to
 18 are `Coroutines`' (chapter 6), and 17's `Transfer at AST level` is
 the VAX's own. 19 and 20 are `Tasks`' (chapter 6), and 20's
-`AwaitReadable or AwaitWritable on VAX/VMS` is the VAX's own.
+`AwaitReadable or AwaitWritable on VAX/VMS` is the VAX's own. 21 is
+`GarbageCollectedHeap`'s, as on Unix.
 
     $ RUN TRAPS
     index out of range
@@ -873,8 +875,15 @@ memory from `LIB$GET_VM`. The heap stops growing at three quarters of
 the paging file quota the process has left when the program starts, so
 a collection runs before VMS refuses the memory. A process with a small
 `PGFLQUOTA` therefore has a small heap. `SHOW PROCESS/QUOTAS` shows how
-much it has left. When the heap is full, `NEW` leaves its pointer `NIL`,
-or traps with `-trap-heap-exhausted`, as on Unix.
+much it has left. When the heap is full, `NEW` calls the out-of-memory
+hooks (`GarbageCollectedHeap.AddOutOfMemoryHook`), as on Unix, and when
+none has made room it signals `LIB$_INSVIRMEM` by `LIB$STOP`: VMS prints
+`%LIB-F-INSVIRMEM, insufficient virtual memory` and a symbolic traceback
+whose lines name the `NEW`, after writing what `Out` and `Err` have
+kept of a line, and `$STATUS` is `%X10158214` (`%X00158214`, with
+`STS$M_INHIB_MSG`, since VMS has printed the message). A `NEW` never
+leaves its pointer `NIL`. A hook runs with ASTs disabled when the
+program imports `AsynchronousTraps`.
 
 Finalizers (`GarbageCollectedHeap.RegisterFinalizer`) run at the end of
 the program from an exit handler, `$DCLEXH`. A program's own exit

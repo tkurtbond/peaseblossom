@@ -187,8 +187,7 @@ LONGINT: 8 bytes, MAX 9223372036854775807
 - `-verbose`: prints each command poc runs.
 - `-target <triple>`: builds for another target than the host's, as far as
   clang can (it needs that target's C library to link).
-- `-range-checks`, `-trap-location`, `-trap-heap-exhausted`: section 7. `-g`:
-  section 8.
+- `-range-checks`, `-trap-location`: section 7. `-g`: section 8.
 
 Options may come before the file or after it, and apply to the whole
 build either way.
@@ -431,10 +430,11 @@ writes what happened on standard error and exits with a status of its own.
 | 8 | `ENTIER` of a value no `LONGINT` holds |
 | 9 | an open array assigned to an array too short for it |
 | 10 | a failed `ASSERT` |
-| 11 | with `-trap-heap-exhausted`: a `NEW` the heap cannot satisfy |
+| 11 | a `NEW` the heap cannot satisfy, or a `NEW` in an out-of-memory hook |
 | 12 | a function procedure that reaches its `END` |
 | 13 | a record assigned to a variable whose dynamic type extends its static type |
 | 14 | with `-range-checks`: `SHORT`, `CHR` or predeclared `VAL` of a value that does not fit |
+| 21 | a seventeenth out-of-memory hook added |
 
 <!-- example: traps/Lookup.Mod -->
 ```
@@ -503,8 +503,7 @@ that is a promise. Real arithmetic follows IEEE 754 and gives infinities and
 NaNs without stopping. `HALT(n)` ends the program with status `n`, 0 to 255,
 and says nothing. Integer division by zero is not checked: on x86 the
 processor stops the program (`SIGFPE`, status 136 in a shell), on arm64 it
-gives a value. A `NEW` the heap cannot satisfy leaves the pointer NIL, unless
-`-trap-heap-exhausted` makes it trap. Unbounded recursion ends with
+gives a value. Unbounded recursion ends with
 `SIGSEGV`. The Reference Guide has the whole table.
 
 ## 8. Debugging
@@ -554,6 +553,22 @@ A module's body is the procedure `<Module>_init`; a procedure `P` of module
 `M` is `M.P`. The debugger takes the program for C, so it shows values as C
 would (a `CHAR` as a character code and its character, a `BOOLEAN` as 0 or
 1).
+
+**A `NEW` that finds no memory** stops the program with trap 11, and names
+where the `NEW` is as an offset in the program or the library holding it:
+
+    heap exhausted: NEW cannot allocate the block (at Grow+0x1a2b)
+
+`addr2line -f -e Grow 0x1a2b` turns that into a procedure and, under `-g`, a
+line. Or break where the trap is raised and ask for the backtrace:
+
+    (gdb) break GarbageCollectedHeap.OutOfMemory
+    (gdb) run
+    (gdb) backtrace
+
+A program that can give memory back, a cache say, adds an out-of-memory
+hook (`GarbageCollectedHeap.AddOutOfMemoryHook`, section 10), which `NEW`
+calls before it traps.
 
 ## 9. Calling C
 
@@ -706,7 +721,7 @@ from voc's, its source's first comment says how.
 | `Texts`, `Oberon` | voc's texts, and the stub of the Oberon system's module: `Oberon.Log` writes to standard output, `Oberon.Par` has the arguments |
 | `Reals` | converting reals to digits and back |
 | `VT100` | the terminal's escape sequences: cursor movement, colors |
-| `GarbageCollectedHeap` | the collector: `Collect`, statistics, and finalizers |
+| `GarbageCollectedHeap` | the collector: `Collect`, statistics, finalizers, and out-of-memory hooks |
 | `Coroutines` | coroutines: `Init`, `Transfer`, `Free` (section 11) |
 | `Tasks`, `TaskInput` | tasks over coroutines, with channels, and standard input read by a task (section 12) |
 | `StopRequests` | catching the requests to stop (SIGINT and SIGTERM, each once) to stop cleanly: `Catch`, `Latest`, and a notifier that may post a `Tasks.Event` (poc's own) |
@@ -1017,6 +1032,18 @@ $ ./Finish
 working
 released the file
 ```
+
+**Out-of-memory hooks** (`GarbageCollectedHeap`): a `NEW` never leaves its
+pointer NIL. When the heap cannot grow (its ceiling, `SetHeapLimit`, or the
+system's memory), `NEW` calls the procedures given to `AddOutOfMemoryHook`,
+newest first, each at most once, passing the size it asked for. A hook that
+has made room - dropped the program's last pointers to a cache, say, or
+raised the ceiling - returns TRUE, and `NEW` collects and tries again; when
+none has, the program stops with trap 11. A hook must not itself allocate (a
+`NEW` in a hook is trap 11 at once), and it must set to NIL every variable
+that still reaches what it gives back, since the collector keeps whatever a
+variable or the stack still points to. `RemoveOutOfMemoryHook` takes one
+away; there is room for 16, and a seventeenth is trap 21.
 
 ## 11. Coroutines
 
@@ -1467,8 +1494,8 @@ is the program's to keep:
   `Free` of the running coroutine or of the main program's; a `Transfer`
   in a finalizer, or in a `Platform` signal handler (on VAX/VMS, at AST
   level).
-- **No memory for a stack** traps (status 18), always: unlike `NEW`,
-  `Init` has no NIL to leave.
+- **No memory for a stack** traps (status 18), always, as `NEW` traps
+  when the heap is full.
 - **A stack does not grow.** It is fixed at `Init`, with an inaccessible
   page below it, and running past its end ends the program with
   `SIGSEGV` (on VAX/VMS, an access violation). Only the pages a coroutine

@@ -1,0 +1,25 @@
+;; Reviewed 2026-11-30 by the user (written by Claude, from
+;; PLAN.md's "Ongoing implementation enhancements", 15, and the guest
+;; runs). Why this is right:
+;; - heapfull: NEW in a loop until the heap is full, in the module's
+;;   body, after Out.String("A"), which OutOfMemory writes first: the
+;;   standard output is LLVM's.
+;; - VMS's message for LIB$_INSVIRMEM, which GarbageCollectedHeap's
+;;   OutOfMemory signals by LIB$STOP when no out-of-memory hook has made
+;;   room, in place of LLVM's "heap exhausted: NEW cannot allocate the
+;;   block (at <object>+0x<offset>)".
+;; - Then VMS's traceback, newest first: OutOfMemory, Allocate, the
+;;   routine with the NEW, and on to the program's start. Built from
+;;   MACRO-32, a routine is poc's VAX symbol, with no line, and a PC more
+;;   than about a kilobyte past one is named POC_CODE, its psect's name.
+;;   tools/vax-suite masks the code addresses, and in GarbageCollectedHeap's
+;;   two lines the routine and line too, as "(a runtime routine)", since
+;;   they move with any change to the runtime.
+%LIB-F-INSVIRMEM, insufficient virtual memory
+%TRACE-F-TRACEBACK, symbolic stack dump follows
+module name     routine name                     line       rel PC    abs PC
+
+GARBAGECOLLECTE (a runtime routine)                    xxxxxxxx  xxxxxxxx
+GARBAGECOLLECTE (a runtime routine)                    xxxxxxxx  xxxxxxxx
+HEAPFULL        HEAPFULL_INIT                              xxxxxxxx  xxxxxxxx
+HEAPFULL        HEAPFULL_MAIN                              xxxxxxxx  xxxxxxxx

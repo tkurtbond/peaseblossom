@@ -187,12 +187,7 @@ LN:
   %tN = trunc i64 %tN to i32
   %tN = call i32 @GarbageCollectedHeap.Allocate(i32 %tN, i32 0)
   %tN = inttoptr i32 %tN to ptr
-  %tN = icmp ne i32 %tN, 0
-  br i1 %tN, label %LN, label %LN
-LN:
   store i32 %tN, ptr %tN
-  br label %LN
-LN:
   store ptr %tN, ptr @openir.vector
   %tN = sext i8 2 to i64
   %tN = icmp sle i64 %tN, 0
@@ -229,14 +224,9 @@ LN:
   %tN = trunc i64 %tN to i32
   %tN = call i32 @GarbageCollectedHeap.Allocate(i32 %tN, i32 0)
   %tN = inttoptr i32 %tN to ptr
-  %tN = icmp ne i32 %tN, 0
-  br i1 %tN, label %LN, label %LN
-LN:
   store i32 %tN, ptr %tN
   %tN = getelementptr i8, ptr %tN, i32 4
   store i32 %tN, ptr %tN
-  br label %LN
-LN:
   store ptr %tN, ptr @openir.matrix
   %tN = sext i8 4 to i64
   %tN = icmp sle i64 %tN, 0
@@ -265,12 +255,7 @@ LN:
   %tN = trunc i64 %tN to i32
   %tN = call i32 @GarbageCollectedHeap.Allocate(i32 %tN, i32 ptrtoint (ptr @.arraydesc.1 to i32))
   %tN = inttoptr i32 %tN to ptr
-  %tN = icmp ne i32 %tN, 0
-  br i1 %tN, label %LN, label %LN
-LN:
   store i32 %tN, ptr %tN
-  br label %LN
-LN:
   store ptr %tN, ptr @openir.nodes
   %tN = load ptr, ptr @openir.vector
   %tN = icmp eq ptr %tN, null
@@ -547,12 +532,7 @@ LN:
 LN:
   %tN = call i64 @GarbageCollectedHeap.Allocate(i64 %tN, i64 0)
   %tN = inttoptr i64 %tN to ptr
-  %tN = icmp ne i64 %tN, 0
-  br i1 %tN, label %LN, label %LN
-LN:
   store i64 %tN, ptr %tN
-  br label %LN
-LN:
   store ptr %tN, ptr @openir.vector
   %tN = sext i8 2 to i64
   %tN = icmp sle i64 %tN, 0
@@ -584,14 +564,9 @@ LN:
 LN:
   %tN = call i64 @GarbageCollectedHeap.Allocate(i64 %tN, i64 0)
   %tN = inttoptr i64 %tN to ptr
-  %tN = icmp ne i64 %tN, 0
-  br i1 %tN, label %LN, label %LN
-LN:
   store i64 %tN, ptr %tN
   %tN = getelementptr i8, ptr %tN, i64 8
   store i64 %tN, ptr %tN
-  br label %LN
-LN:
   store ptr %tN, ptr @openir.matrix
   %tN = sext i8 4 to i64
   %tN = icmp sle i64 %tN, 0
@@ -616,12 +591,7 @@ LN:
 LN:
   %tN = call i64 @GarbageCollectedHeap.Allocate(i64 %tN, i64 ptrtoint (ptr @.arraydesc.1 to i64))
   %tN = inttoptr i64 %tN to ptr
-  %tN = icmp ne i64 %tN, 0
-  br i1 %tN, label %LN, label %LN
-LN:
   store i64 %tN, ptr %tN
-  br label %LN
-LN:
   store ptr %tN, ptr @openir.nodes
   %tN = load ptr, ptr @openir.vector
   %tN = icmp eq ptr %tN, null

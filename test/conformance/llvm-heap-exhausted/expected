@@ -1,48 +1,60 @@
-== -O2 (default) case 0
-1000 records, NEW gave NIL after more than 1000 records
-exit=0
-== -O2 (default) case 1
-open array NEW gave NIL
-exit=0
-== -O2 (default) case 2
-SYSTEM.NEW gave NIL
-exit=0
-== -O2 (default) case 3
+== -O2 case 0
+1000 records, heap exhausted: NEW cannot allocate the block (at llvm-heap-exhausted+0x...)
+exit=11
+== -O2 case 1
+heap exhausted: NEW cannot allocate the block (at llvm-heap-exhausted+0x...)
+exit=11
+== -O2 case 2
+heap exhausted: NEW cannot allocate the block (at llvm-heap-exhausted+0x...)
+exit=11
+== -O2 case 3
 a small NEW works: 7
 exit=0
-== -O2 -trap-heap-exhausted case 0
-1000 records, heap exhausted: NEW cannot allocate the block
+== -O2 case 4
+heap exhausted: NEW cannot allocate the block (at llvm-heap-exhausted+0x...)
 exit=11
-== -O2 -trap-heap-exhausted case 1
-heap exhausted: NEW cannot allocate the block
+== -O2 case 5
+1000 records, raised raised raised raised heap exhausted: NEW cannot allocate the block (at llvm-heap-exhausted+0x...)
 exit=11
-== -O2 -trap-heap-exhausted case 2
-heap exhausted: NEW cannot allocate the block
+== -O2 case 6
+1000 records, Drop Drop Drop 10000 records
+exit=0
+== -O2 case 7
+Third First heap exhausted: NEW cannot allocate the block (at llvm-heap-exhausted+0x...)
 exit=11
-== -O2 -trap-heap-exhausted case 3
+== -O2 case 8
+Allocates heap exhausted: NEW in an out-of-memory hook (at llvm-heap-exhausted+0x...)
+exit=11
+== -O2 case 9
+16 hooks; AddOutOfMemoryHook: the table of hooks is full
+exit=21
+== -OC case 0
+1000 records, heap exhausted: NEW cannot allocate the block (at llvm-heap-exhausted+0x...)
+exit=11
+== -OC case 1
+heap exhausted: NEW cannot allocate the block (at llvm-heap-exhausted+0x...)
+exit=11
+== -OC case 2
+heap exhausted: NEW cannot allocate the block (at llvm-heap-exhausted+0x...)
+exit=11
+== -OC case 3
 a small NEW works: 7
 exit=0
-== -OC (default) case 0
-1000 records, NEW gave NIL after more than 1000 records
-exit=0
-== -OC (default) case 1
-open array NEW gave NIL
-exit=0
-== -OC (default) case 2
-SYSTEM.NEW gave NIL
-exit=0
-== -OC (default) case 3
-a small NEW works: 7
-exit=0
-== -OC -trap-heap-exhausted case 0
-1000 records, heap exhausted: NEW cannot allocate the block
+== -OC case 4
+heap exhausted: NEW cannot allocate the block (at llvm-heap-exhausted+0x...)
 exit=11
-== -OC -trap-heap-exhausted case 1
-heap exhausted: NEW cannot allocate the block
+== -OC case 5
+1000 records, raised raised raised raised heap exhausted: NEW cannot allocate the block (at llvm-heap-exhausted+0x...)
 exit=11
-== -OC -trap-heap-exhausted case 2
-heap exhausted: NEW cannot allocate the block
-exit=11
-== -OC -trap-heap-exhausted case 3
-a small NEW works: 7
+== -OC case 6
+1000 records, Drop Drop Drop 10000 records
 exit=0
+== -OC case 7
+Third First heap exhausted: NEW cannot allocate the block (at llvm-heap-exhausted+0x...)
+exit=11
+== -OC case 8
+Allocates heap exhausted: NEW in an out-of-memory hook (at llvm-heap-exhausted+0x...)
+exit=11
+== -OC case 9
+16 hooks; AddOutOfMemoryHook: the table of hooks is full
+exit=21

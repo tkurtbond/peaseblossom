@@ -1,0 +1,26 @@
+;; Reviewed 2026-11-30 by the user (written by Claude, from
+;; PLAN.md's "Ongoing implementation enhancements", 15, and the guest
+;; runs). Why this is right:
+;; - Case 5: the hook Raise makes room four times, printing "raised "
+;;   each time, then answers FALSE, and Fill's NEW ends the program; the
+;;   standard output is LLVM's.
+;; - VMS's message for LIB$_INSVIRMEM, which GarbageCollectedHeap's
+;;   OutOfMemory signals by LIB$STOP when no out-of-memory hook has made
+;;   room, in place of LLVM's "heap exhausted: NEW cannot allocate the
+;;   block (at <object>+0x<offset>)".
+;; - Then VMS's traceback, newest first: OutOfMemory, Allocate, the
+;;   routine with the NEW, and on to the program's start. Built from
+;;   poc's objects, a routine is named as its DST record names it, with
+;;   its line. tools/vax-suite masks the code addresses, and in
+;;   GarbageCollectedHeap's two lines the routine and line too, as "(a
+;;   runtime routine)", since they move with any change to the runtime.
+;; - The same under -O2 and -OC.
+%LIB-F-INSVIRMEM, insufficient virtual memory
+%TRACE-F-TRACEBACK, symbolic stack dump follows
+module name     routine name                     line       rel PC    abs PC
+
+GARBAGECOLLECTE (a runtime routine)                    xxxxxxxx  xxxxxxxx
+GARBAGECOLLECTE (a runtime routine)                    xxxxxxxx  xxxxxxxx
+HEAPEXHAUSTED   FILL                               28      xxxxxxxx  xxxxxxxx
+HEAPEXHAUSTED   HEAPEXHAUSTED_INIT                100      xxxxxxxx  xxxxxxxx
+HEAPEXHAUSTED   HEAPEXHAUSTED_MAIN                         xxxxxxxx  xxxxxxxx

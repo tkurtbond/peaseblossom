@@ -1,0 +1,27 @@
+;; Reviewed 2026-11-30 by the user (written by Claude, from
+;; PLAN.md's "Ongoing implementation enhancements", 15, and the guest
+;; runs). Why this is right:
+;; - Case 4: NEW(v, 200000000), too large for any heap, in the module's
+;;   body.
+;; - The program has written nothing to SYS$OUTPUT before the NEW, so
+;;   VMS's traceback opens it and its message and traceback are in the
+;;   standard output too, as llvm-entier-trap's
+;;   expected-vax-entiertrap-6.out records. A program that has written a
+;;   line, or kept part of one, which OutOfMemory writes first
+;;   (POC_WRITE_LINES; PLAN.md, bug 35), has them in its standard error
+;;   only.
+;; - Then VMS's traceback, newest first: OutOfMemory, Allocate, the
+;;   routine with the NEW, and on to the program's start. Built from
+;;   poc's objects, a routine is named as its DST record names it, with
+;;   its line. tools/vax-suite masks the code addresses, and in
+;;   GarbageCollectedHeap's two lines the routine and line too, as "(a
+;;   runtime routine)", since they move with any change to the runtime.
+;; - The same under -O2 and -OC.
+%LIB-F-INSVIRMEM, insufficient virtual memory
+%TRACE-F-TRACEBACK, symbolic stack dump follows
+module name     routine name                     line       rel PC    abs PC
+
+GARBAGECOLLECTE (a runtime routine)                    xxxxxxxx  xxxxxxxx
+GARBAGECOLLECTE (a runtime routine)                    xxxxxxxx  xxxxxxxx
+HEAPEXHAUSTED   HEAPEXHAUSTED_INIT                 97      xxxxxxxx  xxxxxxxx
+HEAPEXHAUSTED   HEAPEXHAUSTED_MAIN                         xxxxxxxx  xxxxxxxx

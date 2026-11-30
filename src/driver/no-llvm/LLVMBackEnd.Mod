@@ -30,9 +30,6 @@ MODULE LLVMBackEnd;
   PROCEDURE SetRangeChecks*;
   END SetRangeChecks;
 
-  PROCEDURE SetTrapHeapExhausted*;
-  END SetTrapHeapExhausted;
-
   PROCEDURE SetDebugInfo*;
   END SetDebugInfo;
 

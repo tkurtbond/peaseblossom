@@ -100,9 +100,13 @@ MODULE GarbageCollectedHeap;
      block area free, the heap grows by one chunk big enough to make the
      block area half as big again as the live data (GrowAfterCollection,
      growthDivisor); if the request is still unsatisfied, by a chunk that
-     holds it - either up to a ceiling (SetHeapLimit), and Allocate
-     answers 0 only when the ceiling stops it. So the heap grows
-     geometrically, and between two collections the program allocates at
+     holds it - either up to a ceiling (SetHeapLimit). When the ceiling
+     stops it, Allocate calls the out-of-memory hooks (AddOutOfMemoryHook),
+     newest first, collecting and trying again after each that answers
+     TRUE, and when none has made room it ends the program by OutOfMemory's
+     LIB$STOP, whose traceback names the NEW: a NEW never leaves NIL
+     (PLAN.md, "Ongoing implementation enhancements", 15). So the heap
+     grows geometrically, and between two collections the program allocates at
      least half as much as survived the first one: the tracing, which
      costs in proportion to the live data, is paid for by that
      allocation. Until 2026-09-26 (Phase 11 D14) the
@@ -173,6 +177,14 @@ MODULE GarbageCollectedHeap;
   CONST
     (* the trap when an AST re-enters the heap (section 22.7) *)
     heapReentered = 15;
+    (* POC_TRAP's codes for a NEW in an out-of-memory hook, trap 11 with
+       the message 1 in its high word, and for a full table of hooks *)
+    newInHook = 11 + 65536;
+    hookTableFull = 21;
+    (* LIB$_INSVIRMEM, OutOfMemory's condition until poc has a message
+       file of its own (PLAN.md, "Ongoing implementation enhancements",
+       17) *)
+    insufficientVirtualMemory = 1409556;
     granule = 16;
     (* header word = data or block size * sizeUnit + flag bits *)
     sizeUnit = 4;
@@ -186,6 +198,7 @@ MODULE GarbageCollectedHeap;
     maxChunkBytes = 268435456; (* 2^28; keeps a whole free block's size * sizeUnit in range too *)
     defaultHeapLimit = 1073741824;
     defaultMarkStackEntries = 16384;
+    hookTableSize = 16; (* AddOutOfMemoryHook's table *)
     (* the biggest block with a size class of its own; classes are
        1 .. smallClasses, a block's size DIV granule *)
     smallBlockBytes = 512;
@@ -248,6 +261,16 @@ MODULE GarbageCollectedHeap;
     ExitHandler = PROCEDURE;
     (* called by Collect after it scans the machine stack (SetStackScanner) *)
     StackScanner* = PROCEDURE;
+    (* called by Allocate when it finds no memory for a block of size data
+       bytes (AddOutOfMemoryHook); TRUE when it has made room *)
+    OutOfMemoryHook* = PROCEDURE (size: SYSTEM.ADDRESS): BOOLEAN;
+
+  VAR
+    (* OUT OF MEMORY: the hooks AddOutOfMemoryHook added, oldest first, and
+       whether one is running, when Allocate traps at once *)
+    hooks: ARRAY hookTableSize OF OutOfMemoryHook;
+    hookCount: LONGINT;
+    inHook: BOOLEAN;
 
   PROCEDURE ["VMS", "POC_GET_MEMORY"] GetMemory(bytes: SYSTEM.ADDRESS): SYSTEM.ADDRESS;
   PROCEDURE ["VMS", "POC_FREE_MEMORY"] FreeMemory(address, bytes: SYSTEM.ADDRESS): SYSTEM.INT32;
@@ -259,6 +282,9 @@ MODULE GarbageCollectedHeap;
   PROCEDURE ["VMS", "LIB$AST_IN_PROG"] AstInProgress(): SYSTEM.INT32;
   (* POC_TRAP with no location: the message for code, then $EXIT *)
   PROCEDURE ["VMS", "POC_TRAP"] Trap(code, module, line, column: SYSTEM.INT32);
+  PROCEDURE ["VMS", "LIB$STOP"] Stop(condition: SYSTEM.INT32);
+  (* Out's and Err's lines so far written now, if there are any *)
+  PROCEDURE ["VMS", "POC_WRITE_LINES"] WriteLines;
 
   (* count * size bytes of zeroed memory, or 0: calloc's *)
   PROCEDURE CAllocate(count, size: SYSTEM.ADDRESS): SYSTEM.ADDRESS;
@@ -919,7 +945,8 @@ MODULE GarbageCollectedHeap;
   END GrowAfterCollection;
 
   (* Allocate's work, with ASTs disabled by its caller, but for the
-     finalizers of a collection it starts, which the caller runs after. *)
+     finalizers of a collection it starts, which the caller runs after; 0
+     if the request is out of range or the heap ceiling stops it. *)
   PROCEDURE AllocateNow(dataSize, tag: SYSTEM.ADDRESS): SYSTEM.ADDRESS;
     VAR need, block, cursor, end: SYSTEM.ADDRESS;
   BEGIN
@@ -944,18 +971,92 @@ MODULE GarbageCollectedHeap;
     RETURN block + 2 * word
   END AllocateNow;
 
+  (* Trap 11, a NEW that found no memory: LIB$STOP, so that VMS prints
+     the message and the symbolic traceback, from which the NEW's module,
+     routine and line can be read, and the exit handlers, the finalizers
+     among them, run. Out's and Err's lines so far are written first:
+     when the program has written nothing to SYS$OUTPUT, the traceback
+     opens it, and the line the exit handler would write is lost. A
+     procedure of its own, for a debugger's SET BREAK (PLAN.md, "Ongoing
+     implementation enhancements", 15). *)
+  PROCEDURE OutOfMemory;
+  BEGIN
+    WriteLines;
+    Stop(insufficientVirtualMemory)
+  END OutOfMemory;
+
   (* dataSize bytes of zeroed memory whose tag word (at the returned
      address - one word) is tag - 0, or the address of a type descriptor.
-     0 if the request is out of range or the heap ceiling stops it. *)
+     Never 0: when there is no room, the hooks are called, and when none
+     makes room, OutOfMemory ends the program. A hook runs with the heap
+     no longer at work, so that it may call Collect or SetHeapLimit, but
+     with ASTs still disabled if they were; a NEW in it traps at once. *)
   PROCEDURE Allocate*(dataSize, tag: SYSTEM.ADDRESS): SYSTEM.ADDRESS;
-    VAR data: SYSTEM.ADDRESS; wasEnabled: BOOLEAN;
+    VAR data: SYSTEM.ADDRESS; wasEnabled, madeRoom: BOOLEAN; i: LONGINT;
   BEGIN
+    IF inHook THEN Trap(newInHook, 0, 0, 0) END;
     wasEnabled := EnterHeap();
     data := AllocateNow(dataSize, tag);
+    IF (data = 0) & (dataSize >= 0) & (dataSize <= maxObjectSize) THEN
+      (* the hooks, newest first, each once; a hook may remove itself or
+         others, so i is checked against hookCount each time *)
+      i := hookCount;
+      WHILE (data = 0) & (i > 0) DO
+        DEC(i);
+        IF i < hookCount THEN
+          inHeap := FALSE;
+          inHook := TRUE;
+          madeRoom := hooks[i](dataSize);
+          inHook := FALSE;
+          inHeap := TRUE;
+          IF madeRoom THEN data := AllocateNow(dataSize, tag) END
+        ELSE
+          i := hookCount
+        END
+      END
+    END;
     LeaveHeap(wasEnabled);
+    IF data = 0 THEN OutOfMemory END;
     IF pendingCount > 0 THEN RunPending END;
     RETURN data
   END Allocate;
+
+  (* Adds hook to those Allocate calls when it finds no memory for a NEW,
+     after its last collection: the newest added first, each at most once
+     for that NEW, passed the data bytes asked for. A hook that answers
+     TRUE has made room - freed a cache and dropped its pointers to it, or
+     raised the limit with SetHeapLimit - and Allocate collects and tries
+     again; when every hook has answered FALSE, or there are none, the
+     program ends by LIB$STOP (OutOfMemory). A hook may also end the
+     program itself, with its own message. A hook must not allocate: a NEW
+     while a hook runs traps 11 at once. Adding a hook already added, or
+     NIL, does nothing. The table holds 16 hooks; adding a 17th traps 21. *)
+  PROCEDURE AddOutOfMemoryHook*(hook: OutOfMemoryHook);
+    VAR i: LONGINT;
+  BEGIN
+    IF hook # NIL THEN
+      i := 0;
+      WHILE (i < hookCount) & (hooks[i] # hook) DO INC(i) END;
+      IF i = hookCount THEN
+        IF hookCount = hookTableSize THEN Trap(hookTableFull, 0, 0, 0) END;
+        hooks[hookCount] := hook;
+        INC(hookCount)
+      END
+    END
+  END AddOutOfMemoryHook;
+
+  (* Removes hook from those Allocate calls; nothing if it is not there. *)
+  PROCEDURE RemoveOutOfMemoryHook*(hook: OutOfMemoryHook);
+    VAR i: LONGINT;
+  BEGIN
+    i := 0;
+    WHILE (i < hookCount) & (hooks[i] # hook) DO INC(i) END;
+    IF i < hookCount THEN
+      WHILE i < hookCount - 1 DO hooks[i] := hooks[i + 1]; INC(i) END;
+      DEC(hookCount);
+      hooks[hookCount] := NIL
+    END
+  END RemoveOutOfMemoryHook;
 
   (* The base of the machine stack, as the program's `main` sees it. *)
   PROCEDURE SetStackBase*(base: SYSTEM.ADDRESS);

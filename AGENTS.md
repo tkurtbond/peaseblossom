@@ -249,9 +249,10 @@ fits.
 
 ### Pointers, `NEW` and the runtime (implemented, Phase 9 step 5)
 
-Every dereference is checked for NIL (exit 4). A `NEW` that fails leaves the
-pointer NIL, unless poc is given `-trap-heap-exhausted`, which makes it trap
-(exit 11). `&` and `OR` short-circuit. `NEW` pulls in
+Every dereference is checked for NIL (exit 4). A `NEW` that fails traps
+(exit 11; on the VAX `LIB$STOP` of `LIB$_INSVIRMEM`) after calling the
+out-of-memory hooks (`GarbageCollectedHeap.AddOutOfMemoryHook`, 16 at most:
+a 17th is exit 21), never leaving NIL (2026-11-30). `&` and `OR` short-circuit. `NEW` pulls in
 `GarbageCollectedHeap`/`ModuleTable` from the import path. Every variable
 starts at zero, locals included (Phase 11 D16, 2026-09-26).
 `GarbageCollectedHeap.RegisterFinalizer` (Phase 12 step 5c, voc's `Heap`'s):
@@ -334,8 +335,8 @@ writes `:= ..`). `-strict` rejects it.
 
 ### What traps, and what does not (Phase 11 C9)
 
-The tables of trap statuses 2-20 (15 VAX/VMS only, 16-18 `Coroutines`', 19-20
-`Tasks`'),
+The tables of trap statuses 2-21 (15 VAX/VMS only, 16-18 `Coroutines`', 19-20
+`Tasks`', 21 the heap's hooks),
 what ends a program silently, what nothing stops, and what is a
 compile-time error. `poc -trap-location` (C7) prefixes every trap message
 with `file:line:column:` and ends it with the procedure, "(in List.Insert)". Since Phase 12 step 1 (2026-09-27) a function that reaches

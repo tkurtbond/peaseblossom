@@ -51,11 +51,14 @@
 ; high word is 1 and VAL's when it is 2, SHORT's being the other; and
 ; 15, the VAX's alone, GarbageCollectedHeap's when an AST re-enters it
 ; (section 22.7); Coroutines' 16 to 18, 17's case n + 1 in the high
-; word (doc/developer/coroutines.md, decision 9); and Tasks' 19 and 20,
-; 20's case n in the high word (doc/developer/tasks.md, decision 6).
-; Slots 16 to 20 are the codes', 17's and 20's case 0 in 17 and 20; 21
-; and 22 CHR's and VAL's; 23 to 27 17's cases 1 to 5; 28 to 34 20's
-; cases 1 to 7. The table is in POC_ADDR, the constants that hold
+; word (doc/developer/coroutines.md, decision 9); Tasks' 19 and 20,
+; 20's case n in the high word (doc/developer/tasks.md, decision 6);
+; and GarbageCollectedHeap's 11 with 1 in the high word, a NEW in an
+; out-of-memory hook, and 21, a full table of hooks (PLAN.md, "Ongoing
+; implementation enhancements", 15). Slots 16 to 20 are the codes',
+; 17's and 20's case 0 in 17 and 20; 21 and 22 CHR's and VAL's; 23 to
+; 27 17's cases 1 to 5; 28 to 34 20's cases 1 to 7; 35 11's case 1; 36
+; code 21's. The table is in POC_ADDR, the constants that hold
 ; addresses, so that POC_CONST stays shareable in a shareable image
 ; (section 18, proposal 5). A text with a "/" is delimited by quotes.
 	.PSECT	POC_ADDR
@@ -70,6 +73,7 @@ POC_TRAP_TEXTS:
 	.ADDRESS	POC_TX_17_5
 	.ADDRESS	POC_TX_20_1, POC_TX_20_2, POC_TX_20_3, POC_TX_20_4
 	.ADDRESS	POC_TX_20_5, POC_TX_20_6, POC_TX_20_7
+	.ADDRESS	POC_TX_11_1, POC_TX_21
 	.PSECT	POC_CONST
 POC_TX_0:	.ASCIC	/trap/
 POC_TX_2:	.ASCIC	/index out of range/
@@ -82,6 +86,7 @@ POC_TX_8:	.ASCIC	/ENTIER argument out of range for LONGINT/
 POC_TX_9:	.ASCIC	/open array assigned to an array too short for it/
 POC_TX_10:	.ASCIC	/assertion failed/
 POC_TX_11:	.ASCIC	/heap exhausted: NEW cannot allocate the block/
+POC_TX_11_1:	.ASCIC	/heap exhausted: NEW in an out-of-memory hook/
 POC_TX_12:	.ASCIC	/function procedure reached its END without RETURN/
 POC_TX_13:	.ASCIC	/record assigned to a variable whose dynamic type extends its static type/
 POC_TX_14:	.ASCIC	/SHORT argument out of range/
@@ -103,6 +108,7 @@ POC_TX_20_4:	.ASCIC	/Start of a task already started/
 POC_TX_20_5:	.ASCIC	/NewChannel with a negative capacity/
 POC_TX_20_6:	.ASCIC	/AwaitReadable or AwaitWritable of a negative descriptor/
 POC_TX_20_7:	.ASCIC	"AwaitReadable or AwaitWritable on VAX/VMS"
+POC_TX_21:	.ASCIC	/AddOutOfMemoryHook: the table of hooks is full/
 POC_TX_CHR:	.ASCIC	/CHR argument out of range/
 POC_TX_VAL:	.ASCIC	/VAL argument out of range/
 ; -trap-location's form: file:line:column: message (in procedure)
@@ -146,8 +152,9 @@ POC_ASSERT_OUT:
 ; POC_TRAP(code, module, line, column[, file, procedure]), module, file
 ; and procedure counted strings, the code in the low word of its
 ; longword and which of its messages in the high word (1 for 14, CHR's,
-; 2 VAL's; n + 1 for 10, ASSERT(x, n)'s "assertion failed (n)"; n for 17,
-; Coroutines' case n, 1 to 5; n for 20, Tasks' case n, 1 to 7): the message
+; 2 VAL's; n + 1 for 10, ASSERT(x, n)'s "assertion failed (n)"; 1 for 11,
+; a NEW in an out-of-memory hook; n for 17, Coroutines' case n, 1 to 5;
+; n for 20, Tasks' case n, 1 to 7): the message
 ; written to SYS$ERROR, as the LLVM backend writes it to the standard
 ; error, then the program ends with %X10000000 + 8 * code + 2, severity
 ; error, message number code, with STS$M_INHIB_MSG set so that DCL adds
@@ -164,13 +171,21 @@ POC_ASSERT_OUT:
 	CLRL	POC_READ_CHANNEL
 1$:	MOVZWL	4(AP), R2
 	MOVL	R2, R3
+	CMPL	R3, #21
+	BEQL	4$
 	CMPL	R3, #20
 	BGTRU	5$
 	CMPL	R3, #14
 	BEQL	3$
 	MOVZWL	6(AP), R0
 	BEQL	10$
-	CMPL	R3, #17
+	CMPL	R3, #11
+	BNEQ	6$
+	CMPL	R0, #1
+	BNEQ	10$
+	MOVL	#35, R3
+	BRB	10$
+6$:	CMPL	R3, #17
 	BNEQ	2$
 	CMPL	R0, #5
 	BGTRU	10$
@@ -185,6 +200,8 @@ POC_ASSERT_OUT:
 3$:	MOVZWL	6(AP), R0
 	BEQL	10$
 	ADDL3	#20, R0, R3
+	BRB	10$
+4$:	MOVL	#36, R3
 	BRB	10$
 5$:	CLRL	R3
 10$:	MOVL	POC_TRAP_TEXTS[R3], R3
@@ -766,6 +783,19 @@ POC_LINES_EXIT_STATUS:
 	CALLS	#2, POC_PUT_ERROR_LINE
 	CLRL	(R2)
 20$:	RET
+
+; POC_WRITE_LINES: Out's and Err's lines written now, as POC_LINES_EXIT
+; writes them, if LineOutput has registered them; for a routine about to
+; end the program by LIB$STOP (GarbageCollectedHeap's OutOfMemory). VMS's
+; traceback opens SYS$OUTPUT itself when the program has not, and the exit
+; handler's line is then lost; written first, it is kept, and the
+; traceback goes to SYS$ERROR only (PLAN.md, "Ongoing implementation
+; enhancements", 15)
+	.ENTRY	POC_WRITE_LINES, ^M<>
+	TSTL	POC_LINES+4
+	BEQL	10$
+	CALLS	#0, POC_LINES_EXIT
+10$:	RET
 
 	.PSECT	POC_CONST
 POC_OUT_NAME:

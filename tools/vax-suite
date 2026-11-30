@@ -43,7 +43,7 @@
 # expected-vax-<module>-<build>[-<run>].out, .err or .status is what the
 # guest's must be instead: <module> the main module's file without .mod,
 # <build> the options without their "-", joined by "-" (O2, or
-# O2-trap-heap-exhausted), and <run> the run's number from 1 on a line
+# O2-range-checks), and <run> the run's number from 1 on a line
 # with ":"; without -<build>, expected-vax-<module>[-<run>] is for every
 # build that has none of its own. Its lines starting ";;", which say why,
 # are not compared. Built from objects, whose tracebacks name each
@@ -53,6 +53,11 @@
 # (VMS writes its own messages to both, $PUTMSG) the code addresses in
 # its fault messages and tracebacks (PC=, PSL=, a traceback line's last
 # two columns) are masked as xxxxxxxx first, since any change moves them.
+# A traceback line of one of the runtime's modules (rtl/vax) has its
+# routine and line masked too, as "(a runtime routine)", in what is wanted
+# as well as in what the guest printed: the runtime's lines, the routine
+# MACRO-32's names and POC_CODE all move with any change to it, and what
+# matters to a program's run is that its frames are there.
 #
 # Prints PASSED or FAILED for each run, with the differences, then the
 # counts. Exits 0 if all passed, 1 if not, 2 if the guest could not be used
@@ -277,10 +282,20 @@ want() {
 }
 
 # VMS's own message for a fault, and its traceback, name code addresses,
-# which any change to the code moves: they are masked, in place
+# which any change to the code moves: they are masked, in place; and a
+# traceback line of a runtime module, whose module column is the module's
+# name in capitals, cut to 15 characters and padded to them, has its
+# routine and line masked (a sed script, one expression a module)
+runtime_lines=$work/runtime-lines.sed
+for runtime_module in "$ROOT"/rtl/vax/*.Mod; do
+  runtime_module=$(basename "$runtime_module" .Mod | tr '[:lower:]' '[:upper:]' | cut -c1-15)
+  printf 's/^%-15s .* xxxxxxxx  xxxxxxxx$/%-15s (a runtime routine)                    xxxxxxxx  xxxxxxxx/\n' \
+    "$runtime_module" "$runtime_module"
+done >"$runtime_lines"
 masked() {
   sed -e 's/PC=[0-9A-F]\{8\}/PC=xxxxxxxx/g' -e 's/PSL=[0-9A-F]\{8\}/PSL=xxxxxxxx/g' \
-      -e 's/ [0-9A-F]\{8\}  [0-9A-F]\{8\}$/ xxxxxxxx  xxxxxxxx/' "$1" >"$1.masked" && mv "$1.masked" "$1"
+      -e 's/ [0-9A-F]\{8\}  [0-9A-F]\{8\}$/ xxxxxxxx  xxxxxxxx/' "$1" \
+    | sed -f "$runtime_lines" >"$1.masked" && mv "$1.masked" "$1"
 }
 
 passed=0; failed=0
@@ -300,6 +315,7 @@ while read -r id line; do
       else
         for kind in out err; do
           want "$kind" >"$work/$r.want.$kind"
+          masked "$work/$r.want.$kind"
           [ -f "$work/$r.vax.$kind" ] || : >"$work/$r.vax.$kind"
           masked "$work/$r.vax.$kind"
           if ! diff "$work/$r.want.$kind" "$work/$r.vax.$kind" >"$work/$r.d" 2>&1; then

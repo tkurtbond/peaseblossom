@@ -488,11 +488,6 @@ Every object has its routines and lines, for a traceback.
 .It Fl trap-location
 Begin each trap's message with the file, line and column of the trap, and
 end it with the procedure's name.
-.It Fl trap-heap-exhausted
-Make a
-.Fn NEW
-that the heap cannot satisfy a trap, exit status 11, instead of leaving the
-pointer NIL.
 .It Fl range-checks
 Make
 .Fn SHORT
@@ -770,8 +765,9 @@ an open array assigned to an array too short for it
 .Fn ASSERT
 failed
 .It 11
-heap exhausted
-.Pq with Fl trap-heap-exhausted
+heap exhausted: a
+.Fn NEW
+the heap cannot satisfy
 .It 12
 a function procedure that reached its end without
 .Ic RETURN
@@ -784,6 +780,8 @@ or
 .Fn VAL
 out of range
 .Pq with Fl range-checks
+.It 21
+a seventeenth out-of-memory hook added
 .It 99
 a file error the runtime module
 .Li Files

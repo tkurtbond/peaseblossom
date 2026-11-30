@@ -38,7 +38,7 @@ MODULE Coroutines;
      to Init, or to a freed coroutine; a Free of the running coroutine or
      of the main program's; a Transfer in a finalizer or in a Platform
      signal handler. Init traps when the system refuses the stack's memory
-     (18), always, unlike NEW. A NIL body traps (4) when the coroutine is
+     (18), always, as NEW does. A NIL body traps (4) when the coroutine is
      first resumed, as a call of a NIL procedure value does.
 
      RULES the program keeps, which nothing checks:

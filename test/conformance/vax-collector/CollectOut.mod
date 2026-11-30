@@ -4,9 +4,9 @@ MODULE CollectOut;
      output from the LLVM backend's collector. Far more is allocated than
      the guest's paging file quota (5 MB) allows at once, while what a
      module variable, a local, an array of pointers and a list too deep
-     for the mark stack hold must survive; finalizers run; and a heap
-     ceiling makes NEW give NIL, after which, once the live data is
-     dropped, it allocates again. *)
+     for the mark stack hold must survive; finalizers run; and at a heap
+     ceiling NEW calls an out-of-memory hook, which drops the live data,
+     after which it allocates again. *)
 
   IMPORT SYSTEM, Out, GarbageCollectedHeap;
 
@@ -17,9 +17,10 @@ MODULE CollectOut;
     Nodes = POINTER TO ARRAY OF Node;
 
   VAR
-    list, held: Node;
+    list, held, fresh: Node;
     table: Nodes;
-    finalized: LONGINT;
+    finalized, count: LONGINT;
+    full, whole: BOOLEAN;
 
   PROCEDURE Finalize(obj: SYSTEM.PTR);
   BEGIN
@@ -78,36 +79,37 @@ MODULE CollectOut;
     RETURN s
   END TableSum;
 
-  (* Under a ceiling of 1 MB more than the heap has, a list held by
-     held, grown until NEW gives NIL: whether it did, and whether the
-     list is whole. Done in a frame of its own, gone before held is
-     dropped, since the stack is scanned conservatively: a pointer left
-     in this frame, an argument list's say, would keep the list. *)
-  PROCEDURE Fill(VAR gaveNil, whole: BOOLEAN);
-    VAR p: Node; count: LONGINT;
+  (* Ceiling's out-of-memory hook: notes that it was called, and whether
+     the list held made is whole, then drops the list, so that the NEW
+     that called it succeeds. The list is unlinked node by node: a stale
+     word on the stack that still holds a node (on i386 one does) then
+     keeps that node, not the rest of the list *)
+  PROCEDURE Drop(size: SYSTEM.ADDRESS): BOOLEAN;
+    VAR p: Node;
+  BEGIN
+    full := TRUE;
+    whole := Sum(held) = count;
+    WHILE held # NIL DO p := held.next; held.next := NIL; held := p END;
+    fresh := NIL;
+    RETURN TRUE
+  END Drop;
+
+  (* Under a ceiling of 1 MB more than the heap has, a list held by held
+     is grown until the heap is full and NEW calls Drop. Each node is
+     made in fresh, not a local the hook could not clear: the stack is
+     scanned conservatively, and a pointer left in this frame would keep
+     the list. *)
+  PROCEDURE Ceiling;
   BEGIN
     GarbageCollectedHeap.SetHeapLimit(GarbageCollectedHeap.HeapBytes() + 1048576);
+    GarbageCollectedHeap.AddOutOfMemoryHook(Drop);
     held := NIL; count := 0;
     REPEAT
-      NEW(p);
-      IF p # NIL THEN p.value := 1; p.next := held; held := p; INC(count) END
-    UNTIL p = NIL;
-    gaveNil := count > 0;
-    whole := Sum(held) = count
-  END Fill;
-
-  (* NEW gives NIL before the ceiling is passed, and allocates again once
-     the list is dropped *)
-  PROCEDURE Ceiling;
-    VAR p: Node; gaveNil, whole: BOOLEAN;
-  BEGIN
-    Fill(gaveNil, whole);
-    YesNo("NEW gave NIL under a ceiling: ", gaveNil);
+      NEW(fresh); fresh.value := 1; fresh.next := held; held := fresh; INC(count)
+    UNTIL full;
+    YesNo("NEW called the hook under a ceiling: ", full);
     YesNo("the list it made is whole: ", whole);
-    held := NIL;
-    GarbageCollectedHeap.Collect;
-    NEW(p);
-    YesNo("NEW allocates once it is dropped: ", p # NIL)
+    YesNo("NEW allocates once it is dropped: ", fresh # NIL)
   END Ceiling;
 
   PROCEDURE Run;

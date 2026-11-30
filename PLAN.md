@@ -1882,6 +1882,39 @@ Those fixed while Phase 18 was current, 8-10, are in
     limit of passes), or ask for "1 or more", which still shows
     collections while ASTs allocate.
 
+34. **[fixed] A module that declares `GarbageCollectedHeap.Allocate` as
+    an external and also allocates gets it declared twice in its `.ll`**.
+    Found 2026-11-30, making `llvm-gc-collect` call the allocator
+    through such an external ("Ongoing implementation enhancements", 15,
+    which puts `Allocate` in `GarbageCollectedHeap.c`; the module then
+    declares it as an exported external, so a module can also import it):
+    `LLVMCodeGenerator`'s final `declare` of the allocator asked
+    `HasDeclaredExternal` for `"@GarbageCollectedHeap.Allocate"`, but
+    the externals are recorded by their linkage names, without the `@`,
+    so it never matched and clang refused the second `declare`. Fixed by
+    asking for the name without `@`; `llvm-gc-collect`, built for x86_64
+    and for i686 (`llvm-i686-runtime`), is its test.
+
+35. **On VAX/VMS, a fault or `LIB$STOP` loses the line Out is keeping
+    when the program has written nothing to SYS$OUTPUT yet**. Found
+    2026-11-30, running `llvm-heap-exhausted` on the guest ("Ongoing
+    implementation enhancements", 15): `Out.String("before ")` and then
+    `LIB$STOP` printed VMS's message and traceback, in the SYS$OUTPUT
+    file and the SYS$ERROR one, and no "before ". The exit handler
+    (`POC_LINES_EXIT`) runs, but VMS's traceback has opened SYS$OUTPUT
+    first, and the line it writes is lost: the file has one version, the
+    traceback's. After a whole line has been written, the kept line does
+    come out, after the traceback, which then goes to SYS$ERROR only (a
+    guest probe, cases 0 to 3, with and without the heap). Item 15's
+    `OutOfMemory` writes the lines first (`POC_WRITE_LINES`). Any other
+    severe condition still loses the line: a fault (`FLTOVF_F` in
+    `llvm-entier-trap`'s case 5, whose `expected-vax` note records the
+    traceback's place) or a `LIB$STOP` in a program's or VMS's own
+    code. To fix: a condition handler established by the main program
+    that writes the lines and resignals, or `POC_LINES_REGISTER` opening
+    SYS$OUTPUT at once; and find out why the exit handler's write is
+    lost, which its status, now ignored, would tell.
+
 ## Ongoing library enhancements
 
 Additions to the runtime library (`rtl/llvm`) that using poc on other
@@ -2633,8 +2666,10 @@ Those done while Phase 18 was current, 5-7, are in
 15. A `NEW` the heap cannot satisfy always traps, with hooks (the
     user, 2026-11-20; found in podoc, `~/Repos/Oberon/podoc`, which is
     built with `-trap-heap-exhausted`). Decided with the user the same
-    day; not yet started. Replaces the first proposal of that day, kept
-    below as the alternative considered.
+    day. **Built 2026-11-30** on the branch `oom-hooks` (as "Built", at
+    the end of this item, says), and run on the VAX guest (fixtures
+    and suite). Replaces the first proposal of that day, kept below as the
+    alternative considered.
     - **The need.** `-trap-heap-exhausted` makes the code generated
       after each call to `GarbageCollectedHeap.Allocate` test the result
       and trap 11 at that `NEW`'s line and column
@@ -2672,10 +2707,12 @@ Those done while Phase 18 was current, 5-7, are in
       - **The table.** The hooks are kept in a fixed table of 16
         entries (the user, 2026-11-20) in `GarbageCollectedHeap`, since
         the runtime cannot allocate when the heap is full. Adding to a
-        full table is trap 15, the smallest status no trap has (the
-        user, 2026-11-20; traps use 2 to 14, reference-guide.md's
-        table), with a message such as "AddOutOfMemoryHook: the table
-        of hooks is full", since a bare `HALT` prints nothing. Adding a
+        full table is trap 21 (the user, 2026-11-30: 15 was chosen on
+        2026-11-20 from the reference guide's table, which stops at 14,
+        but 15 to 20 were taken already, the VAX's AST trap,
+        `Coroutines`' and `Tasks`'), with the message
+        "AddOutOfMemoryHook: the table of hooks is full", since a bare
+        `HALT` prints nothing. Adding a
         hook already there, or removing one that is not, does nothing.
       - **The call.** When `Allocate` finds no memory after its final
         collection, it calls the hooks newest added first, passing the
@@ -2778,13 +2815,54 @@ Those done while Phase 18 was current, 5-7, are in
       not. A single hook with a setter returning the previous one, for
       chaining, was considered too, and set aside for the list: chaining
       by hand is easy for a library to get wrong.
-    - **Still open.**
-      - On the VAX, the details of the message file (item 17).
-      - To check before building way 2: whether `llvm.returnaddress`'s
-        constant argument passes through a `["C"]` declaration; where
-        `dladdr` lives on each platform (glibc before 2.34, the BSDs);
-        whether every `NEW` calls `Allocate` directly, or some go
-        through a helper that would be named instead.
+    - **Still open.** On the VAX, the details of the message file (item
+      17).
+    - **Built** (2026-11-30, branch `oom-hooks`).
+      - *LLVM.* `llvm.returnaddress` cannot be declared through `["C"]`:
+        its argument must be an `immarg` constant, which a call's
+        argument is not. So `Allocate` is in C now
+        (`rtl/llvm/GarbageCollectedHeap.c`), a `noinline` wrapper that
+        passes `__builtin_return_address(0)` to the Oberon
+        `AllocateFrom`; it is not declared in the Oberon module, whose
+        importers declare it themselves. `OutOfMemory` is in C too, so
+        it is never inlined: it finds the object holding the address
+        with `dl_iterate_phdr` (in the C library on Linux and the three
+        BSDs; `dladdr` needs `libdl` before glibc 2.34), writes "(at
+        <object>+0x<offset>)" and exits 11. Every `NEW` and `SYSTEM.NEW`
+        calls `Allocate` directly, so the address is the `NEW`'s. A
+        `NEW` in a hook writes "heap exhausted: NEW in an out-of-memory
+        hook". `-trap-location` gives trap 11 no location now.
+      - *VAX.* The same hooks; they run with `inHeap` clear and ASTs as
+        `EnterHeap` left them. `OutOfMemory` is
+        `LIB$STOP(LIB$_INSVIRMEM)`, called after `LeaveHeap`, once Out's
+        and Err's lines so far are written (`POC_WRITE_LINES`): when the
+        program had written nothing to SYS$OUTPUT, the traceback opened
+        it and the exit handler's line was lost (bug 35). A `NEW`
+        in a hook is `POC_TRAP` 11 with message 1, a full table
+        `POC_TRAP` 21 (`PocRtl.mar`'s texts 35 and 36).
+      - *Tests.* `llvm-heap-exhausted` (cases 0-9, both size models, no
+        option), `llvm-pointer-traps` (`heapnil` became `heaphook`: a
+        hook that drops a list and answers TRUE), `llvm-trap-location`
+        (case 10 without a location), `vax-collector` (`CollectOut` and
+        `HeapCeiling` run a hook at the ceiling instead of waiting for
+        NIL), `poc-usage`. The VAX suite's `expected-vax-*` files
+        (2026-11-30, from the guest's runs; reviewed by the user the same day):
+        `llvm-heap-exhausted` (`%LIB-F-INSVIRMEM` and a traceback in
+        cases 0, 1, 2, 4, 5 and 7, in the standard output too where
+        nothing was written before; case 8 with no "(at ...)"),
+        `llvm-trap-location` case 10, `toobig` and `heapfull`.
+        `tools/vax-suite` masks a runtime module's traceback lines
+        (routine and line, as "(a runtime routine)"), in the wanted
+        output as in the guest's, so these files need not follow when
+        `GarbageCollectedHeap.Mod` changes.
+      - *Release notes.* `-trap-heap-exhausted` is gone, so a makefile
+        that passes it fails; a `NEW` the heap cannot satisfy traps 11
+        always, never leaving NIL, and a program that tested for NIL
+        adds a hook instead (`GarbageCollectedHeap.AddOutOfMemoryHook`,
+        trap 21 for a 17th); trap 11's message ends with the `NEW`'s
+        place, and `break GarbageCollectedHeap.OutOfMemory` stops there
+        in a debugger; on VAX/VMS it is `%LIB-F-INSVIRMEM` with VMS's
+        traceback.
 
 16. The collector thrashes at the heap ceiling (the user, 2026-11-20;
     found in podoc). Not yet decided or started.

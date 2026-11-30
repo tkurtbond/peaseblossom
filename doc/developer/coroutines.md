@@ -107,8 +107,9 @@ Oakwood's text, which these keep:
    | 17 | `Transfer` to a record never initialized, or to a freed coroutine; `Free` of the running coroutine or `main`'s; `Transfer` in a signal handler, an AST or a finalizer (decision 7) | one text for each case, as 14 has for `SHORT`, `CHR` and `VAL` | `%X1000008A` |
    | 18 | `Init` cannot get memory for the stack | `no memory for a coroutine's stack` | `%X10000092` |
 
-   - Status 18 traps always, unlike `NEW`. A failed `NEW` leaves a NIL
-     the program can test, but Oakwood's `Init` has no result to test.
+   - Status 18 traps always: Oakwood's `Init` has no result to test.
+     (When this was decided a failed `NEW` left a NIL the program could
+     test; since `PLAN.md`'s enhancement 15 it traps 11 too.)
    - These traps carry no location under `-trap-location`, since they
      come from the runtime and not from generated code. The table in
      `language-extensions.md` says so.

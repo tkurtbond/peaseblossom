@@ -20,6 +20,7 @@ MODULE gctracing;
     fanOut: Node; (* the root of the 100-way object *)
     kept: ARRAY 1024 OF Node;
     big, filler: Node;
+    full: BOOLEAN;
     i, count: LONGINT;
     address, element: SYSTEM.ADDRESS;
 
@@ -53,6 +54,17 @@ MODULE gctracing;
     SYSTEM.GET(node + ValueOffset(), value);
     RETURN value
   END NodeValue;
+
+  (* the out-of-memory hook of section 4 *)
+  PROCEDURE Full(size: SYSTEM.ADDRESS): BOOLEAN;
+    VAR k: INTEGER;
+  BEGIN
+    full := TRUE;
+    (* a run, not one node: a stale word on the stack can still hold the
+       last node made (on i686 it does), but not all of them *)
+    FOR k := 1000 TO 1022 DO kept[k] := NIL END;
+    RETURN TRUE
+  END Full;
 
   PROCEDURE Churn(n: LONGINT);
     VAR k: LONGINT; garbage: SYSTEM.ADDRESS;
@@ -125,7 +137,8 @@ BEGIN
   Check(5, GarbageCollectedHeap.IsAllocated(SYSTEM.VAL(SYSTEM.ADDRESS, big)));
   SYSTEM.GET(SYSTEM.VAL(SYSTEM.ADDRESS, big) + 99992, element);
   Check(6, element = 12345);
-  Check(7, GarbageCollectedHeap.Allocate(100000000, 0) = 0); (* far beyond the ceiling *)
+  (* check 7, that a request far beyond the ceiling gives 0, went with
+     PLAN.md's enhancement 15: Allocate traps instead (llvm-heap-exhausted) *)
   big := SYSTEM.VAL(Node, 0);
   fanOut := SYSTEM.VAL(Node, 0);
 
@@ -139,15 +152,18 @@ BEGIN
   END;
   Check(8, count = 1024);
   (* the heap has to be full for this to mean anything: chain nodes
-     through a root until the ceiling refuses one *)
-  address := 1;
-  WHILE address # 0 DO
+     through a root until the ceiling refuses one. Allocate then calls
+     Full, which drops kept[1000..1022], so the node asked for takes the
+     place of one of them and the heap stays full: what is left free there
+     is a run far shorter than the 40 nodes asked for below *)
+  GarbageCollectedHeap.AddOutOfMemoryHook(Full);
+  full := FALSE;
+  REPEAT
     address := GarbageCollectedHeap.Allocate(SIZE(NodeDesc), nodeTag);
-    IF address # 0 THEN
-      SYSTEM.PUT(address, SYSTEM.VAL(SYSTEM.ADDRESS, filler));
-      filler := SYSTEM.VAL(Node, address)
-    END
-  END;
+    SYSTEM.PUT(address, SYSTEM.VAL(SYSTEM.ADDRESS, filler));
+    filler := SYSTEM.VAL(Node, address)
+  UNTIL full;
+  GarbageCollectedHeap.RemoveOutOfMemoryHook(Full);
   FOR i := 100 TO 139 DO kept[i] := SYSTEM.VAL(Node, 0) END;
   GarbageCollectedHeap.Collect;
   address := GarbageCollectedHeap.Allocate(40 * SIZE(NodeDesc), 0);

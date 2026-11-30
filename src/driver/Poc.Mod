@@ -3726,7 +3726,6 @@ MODULE Poc;
     LLVMHelpLine("  -lto                       optimize the whole program when it is linked");
     LLVMHelpLine("  -rebuild                   compile every module, reusing no object");
     HelpLine("  -trap-location             a trap's message names its file, line, procedure");
-    HelpLine("  -trap-heap-exhausted       a NEW that finds no memory stops the program");
     HelpLine("  -range-checks              SHORT, CHR and VAL of a value that does not fit trap");
     LLVMHelpLine("  -static                    link a fully static executable");
     HelpLine("  -shared-libraries          link libraries dynamically");
@@ -4191,10 +4190,6 @@ MODULE Poc;
               failed := TRUE; Err.String("poc: -link requires an argument"); Err.Ln;
               done := TRUE
             END
-          ELSIF arg = "-trap-heap-exhausted" THEN
-            (* Phase 11 A13: a NEW the heap cannot satisfy stops the program *)
-            LLVMBackEnd.SetTrapHeapExhausted; VaxCodeGenerator.trapHeapExhausted := TRUE;
-            INC(i)
           (* PLAN.md Phase 8 step 2: -target/-o are flags, not commands,
              consumed by -emit-llvm-ir/-build the same way -output-dir is -
              see RunCommand/ResolveTriple. A later flag wins if given more

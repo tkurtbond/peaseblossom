@@ -39,5 +39,6 @@ AToo many, or negative number of, elements in dynamic array
 
 exit=7
 == toobig
-ANB
-exit=0
+Aheap exhausted: NEW cannot allocate the block (at ...)
+
+exit=11

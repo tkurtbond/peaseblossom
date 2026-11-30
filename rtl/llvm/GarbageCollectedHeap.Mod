@@ -69,10 +69,13 @@ MODULE GarbageCollectedHeap;
      block area free, the heap grows by one chunk big enough to make the
      block area twice the live data (GrowAfterCollection); if the request
      is still unsatisfied, by a chunk that holds it - either up to a
-     ceiling (SetHeapLimit), and Allocate answers 0 only when the ceiling
-     stops it. So the heap grows geometrically, and between two
-     collections the program allocates at least as much as survived the
-     first one: the tracing, which costs in proportion to the live data,
+     ceiling (SetHeapLimit). When the ceiling stops it, Allocate calls the
+     out-of-memory hooks (AddOutOfMemoryHook), newest first, collecting
+     and trying again after each that answers TRUE, and when none has made
+     room it traps 11 (OutOfMemory, in GarbageCollectedHeap.c): a NEW never
+     leaves NIL (PLAN.md, "Ongoing implementation enhancements", 15). So
+     the heap grows geometrically, and between two collections the program
+     allocates at least as much as survived the first one: the tracing, which costs in proportion to the live data,
      is paid for by that allocation. Until 2026-09-26 (Phase 11 D14) the
      heap grew by one default chunk whenever a collection left under a
      quarter free, so a program whose live data kept growing was traced
@@ -139,6 +142,7 @@ MODULE GarbageCollectedHeap;
     maxChunkBytes = 268435456; (* 2^28; keeps a whole free block's size * sizeUnit in range too *)
     defaultHeapLimit = 1073741824;
     defaultMarkStackEntries = 16384;
+    hookTableSize = 16; (* AddOutOfMemoryHook's table *)
     (* the biggest block with a size class of its own; classes are
        1 .. smallClasses, a block's size DIV granule *)
     smallBlockBytes = 512;
@@ -198,11 +202,25 @@ MODULE GarbageCollectedHeap;
     ExitHandler = PROCEDURE;
     (* called by Collect after it scans the machine stack (SetStackScanner) *)
     StackScanner* = PROCEDURE;
+    (* called by Allocate when it finds no memory for a block of size data
+       bytes (AddOutOfMemoryHook); TRUE when it has made room *)
+    OutOfMemoryHook* = PROCEDURE (size: SYSTEM.ADDRESS): BOOLEAN;
+
+  VAR
+    (* OUT OF MEMORY: the hooks AddOutOfMemoryHook added, oldest first, and
+       whether one is running, when Allocate traps at once *)
+    hooks: ARRAY hookTableSize OF OutOfMemoryHook;
+    hookCount: LONGINT;
+    inHook: BOOLEAN;
 
   PROCEDURE ["C", "calloc"] CAllocate(count, size: SYSTEM.ADDRESS): SYSTEM.ADDRESS;
   PROCEDURE ["C", "free"] CFree(block: SYSTEM.ADDRESS);
   PROCEDURE ["C", "llvm.eh.unwind.init"] SpillRegisters;
   PROCEDURE ["C", "atexit"] AtExit(handler: ExitHandler): SYSTEM.INT32;
+  (* in GarbageCollectedHeap.c: trap 11, a NEW that found no memory and
+     returns to caller (inHook 1 if the NEW was in a hook), and trap 21 *)
+  PROCEDURE ["C", "GarbageCollectedHeap.OutOfMemory"] OutOfMemory(caller: SYSTEM.ADDRESS; inHook: SYSTEM.INT32);
+  PROCEDURE ["C", "GarbageCollectedHeap.-hook-table-full"] HookTableFull;
 
   (* ---- word and byte access ---- *)
 
@@ -814,13 +832,30 @@ MODULE GarbageCollectedHeap;
     END
   END GrowAfterCollection;
 
-  (* dataSize bytes of zeroed memory whose tag word (at the returned
-     address - one word) is tag - 0, or the address of a type descriptor.
-     0 if the request is out of range or the heap ceiling stops it. *)
-  PROCEDURE Allocate*(dataSize, tag: SYSTEM.ADDRESS): SYSTEM.ADDRESS;
-    VAR need, block, cursor, end: SYSTEM.ADDRESS;
+  (* A collection, a larger heap if it is wanted, and a block of need
+     bytes, 0 if there is still no room. *)
+  PROCEDURE CollectAndTake(need: SYSTEM.ADDRESS): SYSTEM.ADDRESS;
+    VAR block: SYSTEM.ADDRESS;
   BEGIN
-    IF (dataSize < 0) OR (dataSize > maxObjectSize) THEN RETURN 0 END;
+    (* with no chunk at all there is nothing to collect *)
+    IF chunkHead # 0 THEN Collect; GrowAfterCollection END;
+    block := TakeBlock(need);
+    IF (block = 0) & AddChunk(need) THEN block := TakeBlock(need) END;
+    RETURN block
+  END CollectAndTake;
+
+  (* Allocate's work: dataSize bytes of zeroed memory whose tag word (at
+     the returned address - one word) is tag - 0, or the address of a type
+     descriptor. caller is where the NEW's call of Allocate returns to, for
+     the trap's message: Allocate itself is GarbageCollectedHeap.c's, which
+     can read it. Never 0: when there is no room, the hooks are called, and
+     when none makes room, the program traps 11. *)
+  PROCEDURE AllocateFrom(dataSize, tag, caller: SYSTEM.ADDRESS): SYSTEM.ADDRESS;
+    VAR need, block, cursor, end, asked: SYSTEM.ADDRESS; i: LONGINT; madeRoom: BOOLEAN;
+  BEGIN
+    IF inHook THEN OutOfMemory(caller, 1) END;
+    IF (dataSize < 0) OR (dataSize > maxObjectSize) THEN OutOfMemory(caller, 0) END;
+    asked := dataSize;
     (* an empty object takes a byte, so that its data address lies inside
        its own block: with 8-byte words and no data it would be the next
        block's start, or the bump, and marking would miss this block (bug
@@ -829,13 +864,22 @@ MODULE GarbageCollectedHeap;
     IF dataSize = 0 THEN dataSize := 1 END;
     need := BlockBytesFor(dataSize);
     block := TakeBlock(need);
-    IF block = 0 THEN
-      (* with no chunk at all there is nothing to collect *)
-      IF chunkHead # 0 THEN Collect; GrowAfterCollection END;
-      block := TakeBlock(need);
-      IF (block = 0) & AddChunk(need) THEN block := TakeBlock(need) END
+    IF block = 0 THEN block := CollectAndTake(need) END;
+    (* the hooks, newest first, each once; a hook may remove itself or
+       others, so i is checked against hookCount each time *)
+    i := hookCount;
+    WHILE (block = 0) & (i > 0) DO
+      DEC(i);
+      IF i < hookCount THEN
+        inHook := TRUE;
+        madeRoom := hooks[i](asked);
+        inHook := FALSE;
+        IF madeRoom THEN block := CollectAndTake(need) END
+      ELSE
+        i := hookCount
+      END
     END;
-    IF block = 0 THEN RETURN 0 END;
+    IF block = 0 THEN OutOfMemory(caller, 0) END;
     PutWord(block, dataSize * sizeUnit + inUseFlag);
     PutWord(block + word, tag);
     cursor := block + 2 * word;
@@ -845,7 +889,51 @@ MODULE GarbageCollectedHeap;
       cursor := cursor + word
     END;
     RETURN block + 2 * word
-  END Allocate;
+  END AllocateFrom;
+
+  (* GarbageCollectedHeap.Allocate(dataSize, tag), what every NEW and
+     SYSTEM.NEW calls, is in GarbageCollectedHeap.c, which reads its own
+     return address and calls AllocateFrom. A module can call it as a NEW
+     does, with the size of the data and the type's tag: it returns the
+     data's address, or traps 11 as a NEW does. *)
+  PROCEDURE ["C", "GarbageCollectedHeap.Allocate"] Allocate*(dataSize, tag: SYSTEM.ADDRESS): SYSTEM.ADDRESS;
+
+  (* Adds hook to those Allocate calls when it finds no memory for a NEW,
+     after its last collection: the newest added first, each at most once
+     for that NEW, passed the data bytes asked for. A hook that answers
+     TRUE has made room - freed a cache and dropped its pointers to it, or
+     raised the limit with SetHeapLimit - and Allocate collects and tries
+     again; when every hook has answered FALSE, or there are none, the
+     program traps 11. A hook may also end the program itself, with its own
+     message. A hook must not allocate: a NEW while a hook runs traps 11 at
+     once. Adding a hook already added, or NIL, does nothing. The table
+     holds 16 hooks; adding a 17th traps 21. *)
+  PROCEDURE AddOutOfMemoryHook*(hook: OutOfMemoryHook);
+    VAR i: LONGINT;
+  BEGIN
+    IF hook # NIL THEN
+      i := 0;
+      WHILE (i < hookCount) & (hooks[i] # hook) DO INC(i) END;
+      IF i = hookCount THEN
+        IF hookCount = hookTableSize THEN HookTableFull END;
+        hooks[hookCount] := hook;
+        INC(hookCount)
+      END
+    END
+  END AddOutOfMemoryHook;
+
+  (* Removes hook from those Allocate calls; nothing if it is not there. *)
+  PROCEDURE RemoveOutOfMemoryHook*(hook: OutOfMemoryHook);
+    VAR i: LONGINT;
+  BEGIN
+    i := 0;
+    WHILE (i < hookCount) & (hooks[i] # hook) DO INC(i) END;
+    IF i < hookCount THEN
+      WHILE i < hookCount - 1 DO hooks[i] := hooks[i + 1]; INC(i) END;
+      DEC(hookCount);
+      hooks[hookCount] := NIL
+    END
+  END RemoveOutOfMemoryHook;
 
   (* The base of the machine stack, as the program's `main` sees it. *)
   PROCEDURE SetStackBase*(base: SYSTEM.ADDRESS);

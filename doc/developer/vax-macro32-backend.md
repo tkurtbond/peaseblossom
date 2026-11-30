@@ -2202,6 +2202,14 @@ program prints the same on Linux and on the guest.
   (`POC_PAGE_FILE_LEFT`, `JPI$_PAGFILCNT`). The heap's ceiling is three
   quarters of that when the collector starts. On the guest a heap grown
   until `NEW` gives `NIL` stops there, with the program still running.
+  (Since `PLAN.md`'s enhancement 15, 2026-11-30, `Allocate` calls the
+  out-of-memory hooks there instead, with `inHeap` clear and ASTs still
+  as `EnterHeap` left them, and when none makes room calls
+  `GarbageCollectedHeap.OutOfMemory`, `LIB$STOP(LIB$_INSVIRMEM)`, after
+  `LeaveHeap` and `POC_WRITE_LINES`, which writes Out's and Err's lines
+  so far, since the traceback would otherwise open SYS$OUTPUT and the
+  exit handler's line be lost (`PLAN.md`, bug 35); a `NEW` in a hook is `POC_TRAP` 11 with message 1, a
+  full table 21. `NEW` never gives `NIL`.)
 - *`NEW` calls `Allocate`* by its symbol, with `POC_NEW`'s arguments, and
   `POC_NEW` is gone. `-build` adds the collector to a VAX program that
   calls `NEW`, as it adds `rtl/llvm`'s to an LLVM program, but alone:

@@ -1,3 +1,8 @@
+;; Changed by Claude, 2026-11-30, for PLAN.md "Ongoing implementation
+;; enhancements" 15, for the user's review: only the external POC_K1_...,
+;; GarbageCollectedHeap's key, changed, since its interface gained
+;; OutOfMemoryHook, AddOutOfMemoryHook and RemoveOutOfMemoryHook. The file
+;; as the user reviewed it before:
 ;; Changed by Claude, 2026-11-13, for doc/developer/coroutines.md Phase 4,
 ;; for the user's review: only the external POC_K1_...,
 ;; GarbageCollectedHeap's key, changed, since its interface gained
@@ -80,7 +85,7 @@ L_ROOTS:
 	.EXTERNAL	GARBAGECOLLECTEDHEAP_C_G3O8P0I1
 	.EXTERNAL	GARBAGECOLLECTEDHEAP_C_KH7U9V1O
 	.EXTERNAL	GARBAGECOLLECTEDHEAP_INIT
-	.EXTERNAL	POC_K1_B846BE2B86FB357F
+	.EXTERNAL	POC_K1_768816DF094B4F19
 	.EXTERNAL	GARBAGECOLLECTEDHEAP_S_EA118OLO
 
 ; for traps: poc's runtime routine (Phase 16), and the module's name

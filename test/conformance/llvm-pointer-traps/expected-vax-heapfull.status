@@ -1,0 +1,12 @@
+;; Reviewed 2026-11-30 by the user (written by Claude, from
+;; PLAN.md's "Ongoing implementation enhancements", 15, and the guest
+;; runs). Why this is right:
+;; - heapfull: NEW in a loop until the heap is full, in the module's
+;;   body, after Out.String("A"), which OutOfMemory writes first: the
+;;   standard output is LLVM's.
+;; - LIB$_INSVIRMEM, %X158214, severity 4 (fatal), with bit 28
+;;   (STS$M_INHIB_MSG) set, as VMS's default handler sets it after
+;;   printing the message. Not one of poc's trap statuses (%X10000000 +
+;;   8n + 2), so it maps to no exit code; LLVM's is 11, trap 11. The same
+;;   for both ways of building and both size models.
+%X10158214

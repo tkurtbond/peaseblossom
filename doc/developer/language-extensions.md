@@ -147,7 +147,7 @@ against real voc 2026-09-20). What a program can observe:
   it, never scanned inside, exactly voc's `NEWBLK`/`NoPtrSntl`, decided with
   the user 2026-09-21 - it must not hold the only reference to anything);
   `n <= 0` or too large traps
-  (exit 7, as `NEW` of an open array), no heap leaves `v` NIL. Told from the
+  (exit 7, as `NEW` of an open array), no heap traps 11 as `NEW` does. Told from the
   ordinary `NEW` by the `SYSTEM.` qualifier.
 - **`SYSTEM.INT8/16/32/64`** are integers of exactly 1/2/4/8 bytes under both
   size models (Phase 11; they were aliases of the `-O2` types, so under `-OC`
@@ -227,13 +227,27 @@ has the full account; all probed against real voc 2026-09-19):
   voc says "NIL access" (Halt(-10)); the report is silent on them, and
   poc matches voc's behavior. A failed guard exits 5 and a `WITH` with no
   matching branch and no `ELSE` exits 6. A `NEW` the heap cannot satisfy
-  is **not** a trap by default: the pointer is left NIL, as in voc, and the
-  next dereference traps. **`poc -trap-heap-exhausted`** (Phase 11 A13, user
-  2026-09-25) makes it one instead: `NEW`, `NEW(p, n, ...)` and `SYSTEM.NEW`
-  then stop the program with "heap exhausted: NEW cannot allocate the block",
-  exit status 11 - when there is no room even after a collection, or a single
-  block is larger than the heap takes (`llvm-heap-exhausted`). The switch is
-  off by default; without it the IR is unchanged. voc has no such switch. Only the *behavior* matches voc's; the exit statuses
+  **always** traps (`PLAN.md`, "Ongoing implementation enhancements", 15,
+  decided with the user 2026-11-20): `NEW`, `NEW(p, n, ...)` and `SYSTEM.NEW`
+  stop the program with "heap exhausted: NEW cannot allocate the block",
+  exit status 11 - when there is no room even after a collection and the
+  out-of-memory hooks, or a single block is larger than the heap takes
+  (`llvm-heap-exhausted`). The trap is raised in
+  `GarbageCollectedHeap.OutOfMemory`, a C procedure on LLVM, so a debugger
+  can stop there, and its message ends with the `NEW`'s place as an offset in
+  its object, "(at prog+0x1a2b)", for `addr2line`; on the VAX it is
+  `LIB$STOP` of `LIB$_INSVIRMEM`, whose traceback names the `NEW`. Before
+  then the pointer was left NIL, as in voc, unless `poc -trap-heap-exhausted`
+  (Phase 11 A13, removed with the change) made it trap. A program that can
+  give memory back adds a hook, `PROCEDURE (size: SYSTEM.ADDRESS): BOOLEAN`,
+  with `GarbageCollectedHeap.AddOutOfMemoryHook` (`RemoveOutOfMemoryHook`
+  takes it away; adding one twice, or removing one not there, does nothing).
+  When the heap cannot grow, `Allocate` calls the hooks newest first, each
+  at most once for one `NEW`, with the size asked for; after each that
+  answers TRUE it collects and tries again, and when none has made room it
+  traps. A `NEW` while a hook runs traps 11 at once ("heap exhausted: NEW in
+  an out-of-memory hook"); the table holds 16 hooks, and a 17th is trap 21
+  (`llvm-pointer-traps`, `vax-collector`). voc has neither. Only the *behavior* matches voc's; the exit statuses
   are poc's own numbering (voc's Halt codes come out as 246 for NIL, 251
   for a failed guard, 249 for `WITH`).
 - **`&` and `OR` always short-circuit** (Appendix A requires it; poc kept
@@ -835,16 +849,17 @@ trap's condition value is `%X10000002` plus 8 times the status (16-20 are
 | 8 | `ENTIER` of a value that does not fit a `LONGINT`, an infinity or a NaN (`llvm-entier-trap`) | `ENTIER argument out of range for LONGINT` | none: wraps |
 | 9 | An open array assigned to a fixed array with fewer elements (`llvm-array-assign-trap`) | `open array assigned to an array too short for it` | Halt(-2), 254 |
 | 10 | A failed `ASSERT(x)` or `ASSERT(x, n)` (`llvm-assert`) | `assertion failed`, or `assertion failed (n)` | "Assertion failure." and " ASSERT code n."; exit `n`, 255 for none or 0 |
-| 11 | With `-trap-heap-exhausted` only: `NEW`, `NEW(p, n, ...)` or `SYSTEM.NEW` the heap cannot satisfy (`llvm-heap-exhausted`) | `heap exhausted: NEW cannot allocate the block` | no switch: the pointer is NIL |
+| 11 | `NEW`, `NEW(p, n, ...)` or `SYSTEM.NEW` the heap cannot satisfy after the out-of-memory hooks, or any of them while a hook runs (`llvm-heap-exhausted`, `llvm-pointer-traps`); no `-trap-location`, but the `NEW`'s offset in its object. On the VAX, `LIB$STOP(LIB$_INSVIRMEM)`, which VMS reports as `%LIB-F-INSVIRMEM` with a traceback, and the in-hook case through `POC_TRAP` | `heap exhausted: NEW cannot allocate the block (at prog+0x1a2b)`, `heap exhausted: NEW in an out-of-memory hook (at prog+0x1a2b)` | the pointer is NIL |
 | 12 | A function procedure that reaches its `END` (Oberon2.pdf 10.1); the location is the `END` (`llvm-return-trap`; Phase 12 step 1, until then a zero was returned) | `function procedure reached its END without RETURN` | Halt(-3), 253 |
 | 13 | `v := e` for records where `v`, a `VAR` parameter (a receiver too) or `p^`, has a dynamic type that extends its static type (Oberon2.pdf 9.1; `llvm-record-assign-trap`; Phase 12 step 1, until then the static type's fields were copied) | `record assigned to a variable whose dynamic type extends its static type` | Halt(-6), 250; not under `voc -t` |
 | 14 | With `-range-checks` only: `SHORT(x)` of an integer `x` outside the result type, `CHR(x)` of `x` outside 0..255 (`llvm-range-checks`; Phase 12 step 1) | `SHORT argument out of range`, `CHR argument out of range` | `voc -r`: Halt(-8), 248, except `CHR` of a negative value (voc's check compares signed); no switch: truncates |
 | 15 | VAX/VMS only: an AST routine, a CTRL/C handler included, that calls `NEW` (or `GarbageCollectedHeap.Collect` or `RegisterFinalizer`) while the main line is inside the heap, in a program that does not import `AsynchronousTraps` (`vax-asts-heap`; Phase 17 step 6, `vax-macro32-backend.md` section 22.7). With the import the heap disables ASTs while it works and `NEW` at AST level is safe | `heap re-entered at AST level: import AsynchronousTraps` | none: voc has no ASTs |
 | 16 | A coroutine's body returned (Oakwood: "Procedure p must never return"; "Coroutines"; `llvm-coroutines-traps`, `vax-coroutines-traps`) | `coroutine body returned` | none: voc has no `Coroutines` |
 | 17 | Misuse of `Coroutines` ("Coroutines"; the same fixtures): `Transfer` to a record never given to `Init`, or to a freed coroutine; `Free` of the running coroutine or of `main`'s; `Transfer` in a finalizer, in a signal handler (LLVM) or at AST level (VAX, in a program that imports `AsynchronousTraps`). A `Tasks` call that blocks or yields in a finalizer or a signal handler is the same `Transfer` (`llvm-tasks-traps`, `vax-tasks-traps`); at AST level it is undefined, unchecked ("Tasks") | one text for each case: `Transfer to a coroutine never initialized`, `Transfer to a freed coroutine`, `Free of the running coroutine`, `Free of the main program's coroutine`, `Transfer in a finalizer`, `Transfer in a signal handler`, `Transfer at AST level` | none |
-| 18 | `Coroutines.Init` cannot get memory for the stack, always: unlike `NEW` there is no NIL to test (the same fixtures) | `no memory for a coroutine's stack` | none |
+| 18 | `Coroutines.Init` cannot get memory for the stack, always, as `NEW` (the same fixtures) | `no memory for a coroutine's stack` | none |
 | 19 | A `Tasks` program in which every task is blocked, with no task ready, no timer pending, no task waiting for a descriptor and no task in `Await`, which a signal handler or an AST may end ("Tasks"; `llvm-tasks-traps`, `vax-tasks-traps`; `tasks.md` Phases 9 and 10) | `all tasks are blocked` | none: voc has no `Tasks` |
 | 20 | Misuse of `Tasks` ("Tasks"; the same fixtures; `tasks.md` Phase 9): `Unlock` of a mutex the running task does not hold, `Join` of the running task, `Send` on a closed channel, `Close` of a channel already closed, `Start` of a task already started, `NewChannel` with a negative capacity, `AwaitReadable`, `AwaitWritable` or their `For` forms of a negative descriptor (POSIX) or at all (VAX/VMS, which has no descriptors to wait for; Phase 10, `tasks.md` decision 15) | one text for each case, the case's own words: `Unlock of a mutex the running task does not hold`, `Join of the running task`, `Send on a closed channel`, `Close of a channel already closed`, `Start of a task already started`, `NewChannel with a negative capacity`, `AwaitReadable or AwaitWritable of a negative descriptor`, `AwaitReadable or AwaitWritable on VAX/VMS` | none |
+| 21 | `GarbageCollectedHeap.AddOutOfMemoryHook` with its table of 16 hooks full (enhancement 15) | `AddOutOfMemoryHook: the table of hooks is full` | none: voc has no hooks |
 
 **The library's own failure.** `Files` stops the program with status 99 when
 it meets an error it cannot hand back to the caller - a file that cannot be
@@ -876,8 +891,9 @@ procedure it is in:
   a signal death (`SIGFPE`, `SIGSEGV`) has no message. Each trap site has its
   own message string, written into the program, so no formatting happens at
   run time; the program grows by one string per site. Without the switch the
-  IR is what it was. The switch goes with `-emit-llvm-ir` or `-build`, and with
-  `-trap-heap-exhausted` too (`llvm-trap-location`, both size models).
+  IR is what it was. The switch goes with `-emit-llvm-ir` or `-build`
+  (`llvm-trap-location`, both size models). Trap 11 is the runtime's and has
+  no location, only the `NEW`'s offset.
 
 **What ends the program without a message, or not at all.** Nothing says what
 happened; deliberate (C6) where noted.
@@ -888,7 +904,6 @@ happened; deliberate (C6) where noted.
 | Unbounded recursion; a frame or a value open-array parameter larger than the stack | `SIGSEGV`, status 139, no message | how much fits is the host's stack limit (`ulimit -s`: 8 MB on Linux, 4 MB on OpenBSD and NetBSD, 1 GB on the FreeBSD VM, where a 400 MB local and a 300 MB value parameter both succeeded); a value open-array parameter is copied into the callee's frame, so each level costs `LEN` bytes. voc: same. `llvm-no-trap-behavior` case 12 |
 | `SYSTEM.GET`/`PUT`/`MOVE` at an address that is not mapped | `SIGSEGV`, status 139 | voc's handler turns it into "NIL access" (Halt(-10), 246). `llvm-no-trap-behavior` case 11 |
 | `HALT(n)` | exit status `n`, silent (C6) | `n` is a constant in **0..255**, anything else is a compile-time error (as voc's err 218): the status keeps only its low 8 bits on every host poc runs on (C `exit(30000)` is 48, `exit(256)` is 0 - success - and `exit(-1)` is 255, checked on Linux, OpenBSD, NetBSD and FreeBSD 2026-09-21), while Windows keeps 32 (a `DWORD`). The report leaves the meaning of `n` to the system. VMS is different again, see `000-todo.org`. voc prints "Terminated by Halt(n)". `llvm-predeclared-halt`, `llvm-no-trap-behavior` |
-| `NEW` the heap cannot satisfy | the pointer is NIL, no message; the next dereference is trap 4 | as in voc, and the default; `-trap-heap-exhausted` makes it trap 11 instead. Which requests "cannot" be satisfied depends on the size model and the machine's limits: `NEW(p, MAX(LONGINT))` of 4-byte elements under `-OC` overflows the address space (trap 7), under `-O2` it asks for 8 GB, which was NIL under a 1.2 GB address-space limit |
 | A stack overflow on a coroutine (`Coroutines`) | LLVM: `SIGSEGV` (or `SIGBUS`), at the guard page below the stack; VAX: an access violation, with two register dumps | stacks are fixed in size and do not grow ("Coroutines"); `llvm-coroutines-overflow` |
 | A C++ exception, a `longjmp` or a VMS `$UNWIND` that crosses a coroutine switch | undefined: it unwinds onto another stack's frames | "Coroutines" |
 

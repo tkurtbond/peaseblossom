@@ -1,10 +1,10 @@
 MODULE heapfull;
-  (* PLAN.md Phase 9 step 5: as in voc, NEW does not trap when the heap
-     cannot satisfy it - the pointer is left NIL, and a program that
-     ignores that is stopped by the NIL check on its first use. Prints
-     "A", keeps allocating with every block still reachable (so no
-     collection can help) until the ceiling stops it, then uses the NIL
-     it got; must trap before "B". *)
+  (* PLAN.md Phase 9 step 5: a NEW the heap cannot satisfy traps 11
+     (since "Ongoing implementation enhancements", 15; until then, as in
+     voc, it left NIL, and the NIL check on its first use stopped the
+     program). Prints "A", keeps allocating with every block still
+     reachable (so no collection can help) until the ceiling stops it;
+     must trap before "B". *)
   IMPORT GarbageCollectedHeap, Out;
   TYPE
     Node = POINTER TO NodeDesc;

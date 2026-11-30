@@ -1,0 +1,9 @@
+;; Reviewed 2026-11-30 by the user (written by Claude, from
+;; PLAN.md's "Ongoing implementation enhancements", 15, and the guest
+;; runs). Why this is right:
+;; - Case 8: a NEW in an out-of-memory hook is POC_TRAP 11 with message
+;;   1, LLVM's text without "(at <object>+0x<offset>)": the VAX's POC_TRAP
+;;   names no place without -trap-location. The status, %X1000005A, is
+;;   11, as LLVM's exit status.
+;; - The same for both ways of building and both size models.
+heap exhausted: NEW in an out-of-memory hook

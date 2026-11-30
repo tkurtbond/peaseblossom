@@ -29,7 +29,7 @@ exit=8
 traplocation.mod:28:5: open array assigned to an array too short for it (in traplocation.Assign)
 exit=9
 == -O2 case 10
-traplocation.mod:54:9: heap exhausted: NEW cannot allocate the block (in traplocation, module body)
+heap exhausted: NEW cannot allocate the block (at llvm-trap-location+0x...)
 exit=11
 == -O2 case 11
 traplocation.mod:56:9: no matching WITH guard (in traplocation, module body)
@@ -77,7 +77,7 @@ exit=8
 traplocation.mod:28:5: open array assigned to an array too short for it (in traplocation.Assign)
 exit=9
 == -OC case 10
-traplocation.mod:54:9: heap exhausted: NEW cannot allocate the block (in traplocation, module body)
+heap exhausted: NEW cannot allocate the block (at llvm-trap-location+0x...)
 exit=11
 == -OC case 11
 traplocation.mod:56:9: no matching WITH guard (in traplocation, module body)

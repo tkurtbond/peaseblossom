@@ -685,16 +685,18 @@ reported at the index, and a NIL pointer or procedure at the designator.
 | 8 | `ENTIER` of a value that does not fit a `LONGINT`, an infinity or a NaN | `ENTIER argument out of range for LONGINT` |
 | 9 | An open array assigned to a fixed array with fewer elements | `open array assigned to an array too short for it` |
 | 10 | `ASSERT` whose condition is `FALSE` | `assertion failed`, or `assertion failed (n)` |
-| 11 | Only with `-trap-heap-exhausted`: a `NEW` or `SYSTEM.NEW` the heap cannot satisfy | `heap exhausted: NEW cannot allocate the block` |
+| 11 | A `NEW` or `SYSTEM.NEW` the heap cannot satisfy once every out-of-memory hook has answered (`GarbageCollectedHeap.AddOutOfMemoryHook`), or one called while a hook runs. No `-trap-location`: the message ends with the `NEW`'s place, as an offset in the program or shared object holding it, for `addr2line` | `heap exhausted: NEW cannot allocate the block (at prog+0x1a2b)`, `heap exhausted: NEW in an out-of-memory hook (at prog+0x1a2b)` |
 | 12 | A function procedure that reaches its `END` | `function procedure reached its END without RETURN` |
 | 13 | A record assigned to a `VAR` parameter or `p^` whose dynamic type extends its static type | `record assigned to a variable whose dynamic type extends its static type` |
 | 14 | Only with `-range-checks`: `SHORT` of an integer, `CHR` or predeclared `VAL` of a value that does not fit | `SHORT argument out of range`, `CHR argument out of range`, `VAL argument out of range` |
+| 21 | `GarbageCollectedHeap.AddOutOfMemoryHook` with 16 hooks already added | `AddOutOfMemoryHook: the table of hooks is full` |
 
 Every trap ends the program after its finalizers have run
 (`GarbageCollectedHeap.RegisterFinalizer`).
 
-Without `-trap-heap-exhausted`, a `NEW` the heap cannot satisfy leaves the
-pointer `NIL`, and its first dereference is trap 4.
+A `NEW` never leaves its pointer `NIL`. In gdb or lldb, `break
+GarbageCollectedHeap.OutOfMemory` stops at trap 11 with the failing `NEW` on
+the stack.
 
 **Other ways a program ends.**
 
@@ -793,7 +795,6 @@ together, and one compile writes each file they name.
 | `-opt <level>` | clang's optimization level: `0`, `1`, `2`, `3`, `s`, `z` or `g`. The default is 2, and 0 for 32-bit x86. |
 | `-g` | Debug information for gdb and lldb: procedures, lines, parameters, variables, records, arrays, pointers. Libraries are looked for first in their `-g` copies (section 8). Best with `-opt 0` or `-opt g`. For `vax-dec-vms`, the objects poc writes (`-vax-objects`, `-emit-vax-object`) get the VMS debugger's records too: the source file, where each routine's code begins, and each variable and constant with its type (the *Peaseblossom VAX/VMS Guide*, chapter 16); and the build procedure links `/DEBUG`, and from MACRO-32 assembles `/DEBUG` too. Every object has its routines and lines, for a traceback. |
 | `-trap-location` | A trap's message names its file, line, column and procedure (section 6). |
-| `-trap-heap-exhausted` | A `NEW` the heap cannot satisfy is trap 11, not a `NIL` pointer. |
 | `-range-checks` | `SHORT` of an integer, `CHR` and predeclared `VAL` of a value that does not fit are trap 14. |
 | `-strict` | The module named may use only `Oberon2.pdf`'s language (section 3). |
 | `-static` | Links a fully static executable. |
@@ -1124,7 +1125,7 @@ away for good. Misuse traps (17): a Transfer to a record never given
 to Init, or to a freed coroutine; a Free of the running coroutine or
 of the main program's; a Transfer in a finalizer or in a Platform
 signal handler. Init traps when the system refuses the stack's memory
-(18), always, unlike NEW. A NIL body traps (4) when the coroutine is
+(18), always, as NEW does. A NIL body traps (4) when the coroutine is
 first resumed, as a call of a NIL procedure value does.
 
 RULES the program keeps, which nothing checks:
@@ -1856,10 +1857,13 @@ pointer can supply a request. If it leaves less than half of the
 block area free, the heap grows by one chunk big enough to make the
 block area twice the live data (GrowAfterCollection); if the request
 is still unsatisfied, by a chunk that holds it - either up to a
-ceiling (SetHeapLimit), and Allocate answers 0 only when the ceiling
-stops it. So the heap grows geometrically, and between two
-collections the program allocates at least as much as survived the
-first one: the tracing, which costs in proportion to the live data,
+ceiling (SetHeapLimit). When the ceiling stops it, Allocate calls the
+out-of-memory hooks (AddOutOfMemoryHook), newest first, collecting
+and trying again after each that answers TRUE, and when none has made
+room it traps 11 (OutOfMemory, in GarbageCollectedHeap.c): a NEW never
+leaves NIL (PLAN.md, "Ongoing implementation enhancements", 15). So
+the heap grows geometrically, and between two collections the program
+allocates at least as much as survived the first one: the tracing, which costs in proportion to the live data,
 is paid for by that allocation. Until 2026-09-26 (Phase 11 D14) the
 heap grew by one default chunk whenever a collection left under a
 quarter free, so a program whose live data kept growing was traced
@@ -1927,15 +1931,30 @@ MODULE GarbageCollectedHeap;
     (* called by Collect after it scans the machine stack (SetStackScanner) *)
     StackScanner* = PROCEDURE;
 
+    (* called by Allocate when it finds no memory for a block of size data
+       bytes (AddOutOfMemoryHook); TRUE when it has made room *)
+    OutOfMemoryHook* = PROCEDURE(size: SYSTEM.ADDRESS): BOOLEAN;
+
   (* One full collection: roots, then the machine stack, then whatever
      they reach, then the sweep. Called by Allocate when it has run out
      of room, and directly by anything that wants one. *)
   PROCEDURE Collect*();
+  PROCEDURE ["C", "GarbageCollectedHeap.Allocate"] Allocate*(dataSize: SYSTEM.ADDRESS; tag: SYSTEM.ADDRESS): SYSTEM.ADDRESS;
 
-  (* dataSize bytes of zeroed memory whose tag word (at the returned
-     address - one word) is tag - 0, or the address of a type descriptor.
-     0 if the request is out of range or the heap ceiling stops it. *)
-  PROCEDURE Allocate*(dataSize: SYSTEM.ADDRESS; tag: SYSTEM.ADDRESS): SYSTEM.ADDRESS;
+  (* Adds hook to those Allocate calls when it finds no memory for a NEW,
+     after its last collection: the newest added first, each at most once
+     for that NEW, passed the data bytes asked for. A hook that answers
+     TRUE has made room - freed a cache and dropped its pointers to it, or
+     raised the limit with SetHeapLimit - and Allocate collects and tries
+     again; when every hook has answered FALSE, or there are none, the
+     program traps 11. A hook may also end the program itself, with its own
+     message. A hook must not allocate: a NEW while a hook runs traps 11 at
+     once. Adding a hook already added, or NIL, does nothing. The table
+     holds 16 hooks; adding a 17th traps 21. *)
+  PROCEDURE AddOutOfMemoryHook*(hook: OutOfMemoryHook);
+
+  (* Removes hook from those Allocate calls; nothing if it is not there. *)
+  PROCEDURE RemoveOutOfMemoryHook*(hook: OutOfMemoryHook);
 
   (* The base of the machine stack, as the program's `main` sees it. *)
   PROCEDURE SetStackBase*(base: SYSTEM.ADDRESS);

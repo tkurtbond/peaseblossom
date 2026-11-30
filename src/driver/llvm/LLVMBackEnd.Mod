@@ -25,8 +25,7 @@ MODULE LLVMBackEnd;
 
   (* ---- Options ---- *)
 
-  (* -trap-location, -range-checks and -trap-heap-exhausted, which the VAX
-     back end takes too *)
+  (* -trap-location and -range-checks, which the VAX back end takes too *)
   PROCEDURE SetTrapLocation*;
   BEGIN
     LLVMCodeGenerator.trapLocation := TRUE
@@ -36,11 +35,6 @@ MODULE LLVMBackEnd;
   BEGIN
     LLVMCodeGenerator.rangeChecks := TRUE
   END SetRangeChecks;
-
-  PROCEDURE SetTrapHeapExhausted*;
-  BEGIN
-    LLVMCodeGenerator.trapHeapExhausted := TRUE
-  END SetTrapHeapExhausted;
 
   (* -g, -static, -lto, -rebuild and -verbose *)
   PROCEDURE SetDebugInfo*;
