@@ -1,3 +1,7 @@
+;; Changed by Claude, 2026-12-01, for PLAN.md "Ongoing implementation
+;; enhancements" 16, for the user's review: only the external POC_K1_...,
+;; GarbageCollectedHeap's key, changed, since its interface gained
+;; SetFutileCollectionLimit. The file as the user reviewed it before:
 ;; Changed by Claude, 2026-11-30, for PLAN.md "Ongoing implementation
 ;; enhancements" 15, for the user's review: only the external POC_K1_...,
 ;; GarbageCollectedHeap's key, changed, since its interface gained
@@ -154,7 +158,7 @@ L_ROOTS:
 	.EXTERNAL	PLATFORM_INIT
 	.EXTERNAL	POC_K1_2A203935C54E257B
 	.EXTERNAL	GARBAGECOLLECTEDHEAP_INIT
-	.EXTERNAL	POC_K1_768816DF094B4F19
+	.EXTERNAL	POC_K1_49620534FCFD1532
 
 ; for traps: poc's runtime routine (Phase 16), and the module's name
 	.EXTERNAL	POC_TRAP

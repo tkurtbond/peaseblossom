@@ -1,0 +1,13 @@
+;; Written by Claude, 2026-12-01, for the user's review (PLAN.md's
+;; "Ongoing implementation enhancements", 16, and the guest runs). Why
+;; this is right:
+;; - Case 1: SetFutileCollectionLimit(0, 5) turns the rule off, so the
+;;   heap gives up only when a collection frees too little for the NEW;
+;;   the hook's line, "no room left", is the standard output, as on
+;;   LLVM.
+;; - LIB$_INSVIRMEM, %X158214, severity 4 (fatal), with bit 28
+;;   (STS$M_INHIB_MSG) set, as VMS's default handler sets it after
+;;   printing the message. Not one of poc's trap statuses (%X10000000 +
+;;   8n + 2), so it maps to no exit code; LLVM's is 11, trap 11. The same
+;;   for both ways of building and both size models.
+%X10158214

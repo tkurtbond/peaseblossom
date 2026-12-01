@@ -67,9 +67,15 @@ MODULE GarbageCollectedHeap;
      THE POLICY. A collection runs when neither the free list nor a bump
      pointer can supply a request. If it leaves less than half of the
      block area free, the heap grows by one chunk big enough to make the
-     block area twice the live data (GrowAfterCollection); if the request
-     is still unsatisfied, by a chunk that holds it - either up to a
-     ceiling (SetHeapLimit). When the ceiling stops it, Allocate calls the
+     block area twice the live data (GrowAfterCollection), or, when the
+     ceiling (SetHeapLimit) or calloc refuses that, by as much as they
+     allow (GrowBy); if the request is still unsatisfied, by a chunk that
+     holds it. At the ceiling, a collection that leaves under 2% of the
+     block area free is futile, and the fifth in a row gives up
+     (SetFutileCollectionLimit): otherwise a program whose live data
+     nearly fills the ceiling would collect for every few bytes it got,
+     for minutes, before a NEW found nothing at all. When the ceiling
+     stops it, or futile collections do, Allocate calls the
      out-of-memory hooks (AddOutOfMemoryHook), newest first, collecting
      and trying again after each that answers TRUE, and when none has made
      room it traps 11 (OutOfMemory, in GarbageCollectedHeap.c): a NEW never
@@ -139,6 +145,10 @@ MODULE GarbageCollectedHeap;
     inUseFlag = 2;
     maxObjectSize = 134217728; (* 2^27; keeps size * sizeUnit inside a signed 32-bit word *)
     defaultChunkBytes = 262144;
+    (* SetFutileCollectionLimit's defaults: podoc's measurement, PLAN.md,
+       "Ongoing implementation enhancements", 16 *)
+    defaultFutileFreePercent = 2;
+    defaultFutileInARow = 5;
     maxChunkBytes = 268435456; (* 2^28; keeps a whole free block's size * sizeUnit in range too *)
     defaultHeapLimit = 1073741824;
     defaultMarkStackEntries = 16384;
@@ -185,6 +195,9 @@ MODULE GarbageCollectedHeap;
     markStackOverflowed: BOOLEAN;
     collecting: BOOLEAN;
     collections: LONGINT;
+    (* the futile collections in a row (CollectAndTake), and the rule's
+       settings (SetFutileCollectionLimit); futileFreePercent 0 is off *)
+    futileCount, futileFreePercent, futileInARow: LONGINT;
     liveBytesAtLastCollection: SYSTEM.ADDRESS;
     liveBytesAccumulator: SYSTEM.ADDRESS;
     (* FINALIZATION above: calloc'd tables of entries of two words each,
@@ -409,6 +422,7 @@ MODULE GarbageCollectedHeap;
     chunkTail := chunk;
     totalChunkBytes := totalChunkBytes + bytes;
     blockAreaBytes := blockAreaBytes + granules * granule;
+    futileCount := 0;
     RETURN TRUE
   END AddChunk;
 
@@ -818,27 +832,72 @@ MODULE GarbageCollectedHeap;
     RunPending
   END Collect;
 
-  (* After a collection: if less than half of the block area is free, one
-     more chunk, enough to make the block area twice the live data - or a
-     default chunk if the ceiling refuses that. Nothing if both are
+  (* Adds chunks for target more bytes of block area: all of it in one
+     chunk if it may, else, when the ceiling or calloc refuses that, what
+     the ceiling leaves, in chunks of at most maxChunkBytes DIV 2, each
+     refused one asked again at half its size, down to a default chunk
+     (PLAN.md, "Ongoing implementation enhancements", 16, part 0). Until
+     2026-12-01 a refused chunk was followed by one default chunk only,
+     so a program near the ceiling crept up to it a default chunk per
+     collection: podoc's 45 MB test ran 1218 collections in 606 s, where
+     growing to the ceiling takes 27 in 8 s. *)
+  PROCEDURE GrowBy(target: SYSTEM.ADDRESS);
+    VAR piece, room, ask: SYSTEM.ADDRESS;
+  BEGIN
+    IF ~AddChunk(target) THEN
+      piece := maxChunkBytes DIV 2;
+      LOOP
+        (* the block area of the biggest chunk the ceiling leaves room for *)
+        room := ((heapLimit - totalChunkBytes - chunkHeaderBytes - chunkSlack) DIV (granule + 1)) * granule;
+        ask := target;
+        IF ask > piece THEN ask := piece END;
+        IF ask > room THEN ask := room END;
+        IF ask <= 0 THEN EXIT
+        ELSIF AddChunk(ask) THEN target := target - ask
+        ELSIF ask DIV 2 >= chunkBytes THEN piece := ask DIV 2
+        ELSE EXIT
+        END
+      END
+    END
+  END GrowBy;
+
+  (* After a collection: if less than half of the block area is free,
+     enough chunks to make the block area twice the live data, or as near
+     it as the ceiling and calloc allow (GrowBy). Nothing if every chunk is
      refused: the collection may still have freed enough. *)
   PROCEDURE GrowAfterCollection;
-    VAR target: SYSTEM.ADDRESS; grown: BOOLEAN;
   BEGIN
     IF blockAreaBytes - liveBytesAtLastCollection < blockAreaBytes DIV 2 THEN
-      target := 2 * liveBytesAtLastCollection - blockAreaBytes;
-      grown := AddChunk(target);
-      IF ~grown & (target > chunkBytes) THEN grown := AddChunk(0) END
+      GrowBy(2 * liveBytesAtLastCollection - blockAreaBytes)
     END
   END GrowAfterCollection;
 
   (* A collection, a larger heap if it is wanted, and a block of need
-     bytes, 0 if there is still no room. *)
+     bytes, 0 if there is still no room - or if this is the last of
+     futileInARow futile collections in a row: ones after which the heap
+     did not grow and less than futileFreePercent per cent of the block
+     area is free (SetFutileCollectionLimit), so that a program at its
+     ceiling ends instead of collecting for every few bytes it gets. *)
   PROCEDURE CollectAndTake(need: SYSTEM.ADDRESS): SYSTEM.ADDRESS;
-    VAR block: SYSTEM.ADDRESS;
+    VAR block, areaBefore: SYSTEM.ADDRESS; collectionsBefore: LONGINT;
   BEGIN
     (* with no chunk at all there is nothing to collect *)
-    IF chunkHead # 0 THEN Collect; GrowAfterCollection END;
+    IF chunkHead # 0 THEN
+      collectionsBefore := collections;
+      Collect;
+      areaBefore := blockAreaBytes;
+      GrowAfterCollection;
+      IF (collections # collectionsBefore) & (futileFreePercent > 0) THEN
+        (* blockAreaBytes DIV 100 first: times 100 could overflow 32 bits *)
+        IF (blockAreaBytes = areaBefore)
+            & (blockAreaBytes - liveBytesAtLastCollection < blockAreaBytes DIV 100 * futileFreePercent) THEN
+          INC(futileCount);
+          IF futileCount >= futileInARow THEN futileCount := 0; RETURN 0 END
+        ELSE
+          futileCount := 0
+        END
+      END
+    END;
     block := TakeBlock(need);
     IF (block = 0) & AddChunk(need) THEN block := TakeBlock(need) END;
     RETURN block
@@ -990,6 +1049,25 @@ MODULE GarbageCollectedHeap;
     IF (bytes >= 1024) & (bytes <= maxChunkBytes) THEN chunkBytes := bytes END
   END SetChunkSize;
 
+  (* When Allocate gives up on a heap at its ceiling: after inARow
+     collections in a row that it started, each leaving less than
+     freePercent per cent of the block area free with the heap unable to
+     grow, the NEW goes to the out-of-memory hooks and then traps 11, even
+     if the last collection freed enough for it. With freePercent free a
+     collection traces about (100 - freePercent) / freePercent bytes for
+     every byte the program gets. The default is 2 and 5; freePercent 0
+     turns the rule off, and values outside 0..99, or an inARow below 1,
+     leave the setting as it was. A Collect the program calls is never
+     counted. (PLAN.md, "Ongoing implementation enhancements", 16.) *)
+  PROCEDURE SetFutileCollectionLimit*(freePercent, inARow: LONGINT);
+  BEGIN
+    IF (freePercent >= 0) & (freePercent <= 99) & (inARow >= 1) THEN
+      futileFreePercent := freePercent;
+      futileInARow := inARow;
+      futileCount := 0
+    END
+  END SetFutileCollectionLimit;
+
   (* How many entries the mark stack holds - a tiny one exercises the
      overflow fallback. Only effective before the first collection. *)
   PROCEDURE SetMarkStackCapacity*(entries: SYSTEM.ADDRESS);
@@ -1117,5 +1195,7 @@ BEGIN
   WHILE orderBias > 0 DO orderBias := orderBias * 2 END;
   heapLimit := defaultHeapLimit;
   chunkBytes := defaultChunkBytes;
-  markStackCapacity := defaultMarkStackEntries
+  markStackCapacity := defaultMarkStackEntries;
+  futileFreePercent := defaultFutileFreePercent;
+  futileInARow := defaultFutileInARow
 END GarbageCollectedHeap.

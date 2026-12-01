@@ -1,0 +1,29 @@
+;; Written by Claude, 2026-12-01, for the user's review (PLAN.md's
+;; "Ongoing implementation enhancements", 16, and the guest runs). Why
+;; this is right:
+;; - Case 0: the default rule. Grow lengthens a list, with seven garbage
+;;   records for each one kept, until the heap at its 2 MB ceiling gives
+;;   up after five futile collections in a row; the hook's line, "room
+;;   left", is the standard output, as on LLVM.
+;; - VMS's message for LIB$_INSVIRMEM, which GarbageCollectedHeap's
+;;   OutOfMemory signals by LIB$STOP when the hook (Report, which answers
+;;   FALSE) has made no room, in place of LLVM's "heap exhausted: NEW
+;;   cannot allocate the block (at <object>+0x<offset>)".
+;; - Then VMS's traceback, newest first: OutOfMemory, Allocate, Grow
+;;   (whose NEW of a garbage record is the one that fails), the body and
+;;   the program's start. Built from poc's objects, a routine is named
+;;   as its DST record names it, with its line (86, the NEW in Grow's FOR
+;;   loop; 104, the call of Grow). tools/vax-suite masks the code
+;;   addresses, and in GarbageCollectedHeap's two lines the routine and
+;;   line too, as "(a runtime routine)", since they move with any change
+;;   to the runtime.
+;; - The same under -O2 and -OC.
+%LIB-F-INSVIRMEM, insufficient virtual memory
+%TRACE-F-TRACEBACK, symbolic stack dump follows
+module name     routine name                     line       rel PC    abs PC
+
+GARBAGECOLLECTE (a runtime routine)                    xxxxxxxx  xxxxxxxx
+GARBAGECOLLECTE (a runtime routine)                    xxxxxxxx  xxxxxxxx
+GCFUTILE        GROW                               86      xxxxxxxx  xxxxxxxx
+GCFUTILE        GCFUTILE_INIT                     104      xxxxxxxx  xxxxxxxx
+GCFUTILE        GCFUTILE_MAIN                              xxxxxxxx  xxxxxxxx

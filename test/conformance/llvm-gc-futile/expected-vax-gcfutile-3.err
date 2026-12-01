@@ -1,0 +1,26 @@
+;; Written by Claude, 2026-12-01, for the user's review (PLAN.md's
+;; "Ongoing implementation enhancements", 16, and the guest runs). Why
+;; this is right:
+;; - Case 2: the rule turned off, then the out-of-range calls (100, 5),
+;;   (-1, 5) and (2, 0), which leave it off; the hook's line, "no room
+;;   left", is the standard output, as on LLVM.
+;; - VMS's message for LIB$_INSVIRMEM, which GarbageCollectedHeap's
+;;   OutOfMemory signals by LIB$STOP when the hook (Report, which answers
+;;   FALSE) has made no room, in place of LLVM's "heap exhausted: NEW
+;;   cannot allocate the block (at <object>+0x<offset>)".
+;; - Then VMS's traceback, newest first: OutOfMemory, Allocate, Grow
+;;   (whose NEW of a garbage record is the one that fails), the body and
+;;   the program's start. Built from MACRO-32, a routine is poc's VAX
+;;   symbol, with no line. tools/vax-suite masks the code addresses, and
+;;   in GarbageCollectedHeap's two lines the routine and line too, as "(a
+;;   runtime routine)", since they move with any change to the runtime.
+;; - The same under -O2 and -OC.
+%LIB-F-INSVIRMEM, insufficient virtual memory
+%TRACE-F-TRACEBACK, symbolic stack dump follows
+module name     routine name                     line       rel PC    abs PC
+
+GARBAGECOLLECTE (a runtime routine)                    xxxxxxxx  xxxxxxxx
+GARBAGECOLLECTE (a runtime routine)                    xxxxxxxx  xxxxxxxx
+GCFUTILE        GCFUTILE_GROW_EN6GG0CR                     xxxxxxxx  xxxxxxxx
+GCFUTILE        GCFUTILE_INIT                              xxxxxxxx  xxxxxxxx
+GCFUTILE        GCFUTILE_MAIN                              xxxxxxxx  xxxxxxxx

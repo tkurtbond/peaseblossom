@@ -247,7 +247,18 @@ has the full account; all probed against real voc 2026-09-19):
   answers TRUE it collects and tries again, and when none has made room it
   traps. A `NEW` while a hook runs traps 11 at once ("heap exhausted: NEW in
   an out-of-memory hook"); the table holds 16 hooks, and a 17th is trap 21
-  (`llvm-pointer-traps`, `vax-collector`). voc has neither. Only the *behavior* matches voc's; the exit statuses
+  (`llvm-pointer-traps`, `vax-collector`). A heap at its ceiling also gives
+  up before it is quite full (`PLAN.md`, "Ongoing implementation
+  enhancements", 16, 2026-12-01): when five collections in a row that
+  `Allocate` started have each left under 2% of the block area free, with
+  the heap unable to grow, that `NEW` goes to the hooks and then traps 11,
+  as HotSpot's "GC overhead limit exceeded" does, rather than collecting
+  for every few bytes it gets until nothing is left.
+  `GarbageCollectedHeap.SetFutileCollectionLimit(freePercent, inARow)`
+  changes the two numbers, and a `freePercent` of 0 turns the rule off; a
+  `Collect` the program calls is never counted. Below its ceiling, the
+  heap grows by as much as the ceiling leaves when the chunk it wants
+  does not fit (`llvm-gc-futile`). voc has neither. Only the *behavior* matches voc's; the exit statuses
   are poc's own numbering (voc's Halt codes come out as 246 for NIL, 251
   for a failed guard, 249 for `WITH`).
 - **`&` and `OR` always short-circuit** (Appendix A requires it; poc kept

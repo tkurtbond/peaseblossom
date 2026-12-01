@@ -1,0 +1,24 @@
+== -O2 case 0
+hook: the ceiling reached in a few collections from half of it, room left
+heap exhausted: NEW cannot allocate the block (at llvm-gc-futile+0x...)
+exit=11
+== -O2 case 1
+hook: the ceiling reached in a few collections from half of it, no room left
+heap exhausted: NEW cannot allocate the block (at llvm-gc-futile+0x...)
+exit=11
+== -O2 case 2
+hook: the ceiling reached in a few collections from half of it, no room left
+heap exhausted: NEW cannot allocate the block (at llvm-gc-futile+0x...)
+exit=11
+== -OC case 0
+hook: the ceiling reached in a few collections from half of it, room left
+heap exhausted: NEW cannot allocate the block (at llvm-gc-futile+0x...)
+exit=11
+== -OC case 1
+hook: the ceiling reached in a few collections from half of it, no room left
+heap exhausted: NEW cannot allocate the block (at llvm-gc-futile+0x...)
+exit=11
+== -OC case 2
+hook: the ceiling reached in a few collections from half of it, no room left
+heap exhausted: NEW cannot allocate the block (at llvm-gc-futile+0x...)
+exit=11

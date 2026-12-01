@@ -1855,9 +1855,15 @@ nothing - slow, but exact.
 THE POLICY. A collection runs when neither the free list nor a bump
 pointer can supply a request. If it leaves less than half of the
 block area free, the heap grows by one chunk big enough to make the
-block area twice the live data (GrowAfterCollection); if the request
-is still unsatisfied, by a chunk that holds it - either up to a
-ceiling (SetHeapLimit). When the ceiling stops it, Allocate calls the
+block area twice the live data (GrowAfterCollection), or, when the
+ceiling (SetHeapLimit) or calloc refuses that, by as much as they
+allow (GrowBy); if the request is still unsatisfied, by a chunk that
+holds it. At the ceiling, a collection that leaves under 2% of the
+block area free is futile, and the fifth in a row gives up
+(SetFutileCollectionLimit): otherwise a program whose live data
+nearly fills the ceiling would collect for every few bytes it got,
+for minutes, before a NEW found nothing at all. When the ceiling
+stops it, or futile collections do, Allocate calls the
 out-of-memory hooks (AddOutOfMemoryHook), newest first, collecting
 and trying again after each that answers TRUE, and when none has made
 room it traps 11 (OutOfMemory, in GarbageCollectedHeap.c): a NEW never
@@ -1984,6 +1990,18 @@ MODULE GarbageCollectedHeap;
   (* The size the heap grows by (a bigger request gets a chunk of its
      own size). Takes effect for the next chunk. *)
   PROCEDURE SetChunkSize*(bytes: SYSTEM.ADDRESS);
+
+  (* When Allocate gives up on a heap at its ceiling: after inARow
+     collections in a row that it started, each leaving less than
+     freePercent per cent of the block area free with the heap unable to
+     grow, the NEW goes to the out-of-memory hooks and then traps 11, even
+     if the last collection freed enough for it. With freePercent free a
+     collection traces about (100 - freePercent) / freePercent bytes for
+     every byte the program gets. The default is 2 and 5; freePercent 0
+     turns the rule off, and values outside 0..99, or an inARow below 1,
+     leave the setting as it was. A Collect the program calls is never
+     counted. (PLAN.md, "Ongoing implementation enhancements", 16.) *)
+  PROCEDURE SetFutileCollectionLimit*(freePercent: LONGINT; inARow: LONGINT);
 
   (* How many entries the mark stack holds - a tiny one exercises the
      overflow fallback. Only effective before the first collection. *)

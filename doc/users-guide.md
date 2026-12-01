@@ -1045,6 +1045,14 @@ that still reaches what it gives back, since the collector keeps whatever a
 variable or the stack still points to. `RemoveOutOfMemoryHook` takes one
 away; there is room for 16, and a seventeenth is trap 21.
 
+A heap at its ceiling gives up a little before it is quite full: when five
+collections in a row have each left less than 2% of the heap free, the
+`NEW` goes to the hooks, and then traps 11, even if there was room for it.
+Otherwise a program whose live data nearly fills the ceiling would spend
+nearly all its time collecting, for minutes, before stopping all the same.
+`GarbageCollectedHeap.SetFutileCollectionLimit(freePercent, inARow)` sets
+the two numbers; `SetFutileCollectionLimit(0, 5)` turns the rule off.
+
 ## 11. Coroutines
 
 A coroutine is a procedure running on a stack of its own, which can stop

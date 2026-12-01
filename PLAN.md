@@ -2877,7 +2877,11 @@ Those done while Phase 18 was current, 5-7, are in
         traceback.
 
 16. The collector thrashes at the heap ceiling (the user, 2026-11-20;
-    found in podoc). Not yet decided or started.
+    found in podoc). Proposed 2026-12-01 ("The proposal", below) and
+    accepted by the user as written the same day; measured the same day
+    ("Measured"), which found the cause elsewhere and adds part 0,
+    accepted by the user the same day. Built 2026-12-01 ("Built",
+    below).
     - **What was seen.** podoc (poc 0.15.0, `-OC`, atla) converting a
       45 MB file to JSON needs a little more than the default 1 GB
       heap limit. It ran for 6 min 15 s, nearly all of it user time,
@@ -2905,7 +2909,150 @@ Those done while Phase 18 was current, 5-7, are in
       removes `-trap-heap-exhausted`, which it might have gone with);
       whether a program can set it, as it can `SetHeapLimit` and
       `SetChunkSize`; the VAX's collector, which has the same
-      structure.
+      structure. The proposal below answers each, for the user to
+      accept or change.
+    - **What HotSpot does** (from its tuning guide and the
+      hotspot-gc-use list, 2018; not read in HotSpot's source). A
+      collection counts against the limit when more than
+      `GCTimeLimit` (98%) of the time went to collecting and less than
+      `GCHeapFreeLimit` (2%) of the heap is free after it;
+      `AdaptiveSizePolicyGCTimeLimitThreshold` (5) such collections in
+      a row throw "GC overhead limit exceeded", and one that does not
+      count resets the run. `-XX:-UseGCOverheadLimit` turns it off.
+    - **The proposal.**
+      1. *The rule.* A collection that `Allocate` starts is *futile*
+         when the heap did not grow after it (`GrowAfterCollection`'s
+         `AddChunk` refused, by the ceiling or because `calloc`, or on
+         the VAX `$EXPREG`, failed) and less than *p* percent of the
+         block area is free after it (`blockAreaBytes -
+         liveBytesAtLastCollection`). Futile collections are counted
+         in a row; one that is not futile, or a chunk added, sets the
+         count to 0. When the count reaches *n*, that `Allocate` gives
+         up: it takes no block even if one is free, sets the count to
+         0, and goes on as a request that found nothing does now: the
+         out-of-memory hooks, newest first, and then trap 11. A hook
+         that answers TRUE gets its collection as now, counted afresh.
+         `Collect` called by the program is never counted.
+      2. *Bytes, not time.* poc measures free space, not time: no
+         clock is read, the answer is the same on every run and on
+         both back ends, and the two say the same thing here. A
+         collection traces the live data, and the program allocates
+         until the free space is gone, so with *p*% free a collection
+         traces about (100 - *p*) / *p* bytes for each byte the program
+         gets: 49 at 2%, 19 at 5%.
+      3. *The numbers.* *n* = 5, as HotSpot's. *p* chosen by measuring
+         first: podoc's 45 MB conversion, with a temporary print of the
+         free fraction and the time of each collection, shows where
+         its 6 minutes go; *p* is then the smallest value that stops
+         it within a few seconds of reaching the ceiling, HotSpot's 2%
+         if that does. The record goes in this item.
+      4. *On by default*, on both back ends. It changes only a program
+         already at its ceiling with the heap unable to grow, and such
+         a program almost always ends in trap 11 anyway, only later.
+         One that would have crept through to its end now traps
+         sooner; it can raise its limit (`SetHeapLimit`, from a hook
+         too) or turn the rule off.
+      5. *Settable*: `GarbageCollectedHeap.SetFutileCollectionLimit(
+         freePercent, inARow: LONGINT)`, with `freePercent` 0 turning
+         the rule off and values outside 0..99 and `inARow` < 1 left
+         as they were; no option or environment variable (a program
+         that wants one reads it itself).
+      6. *The trap is item 15's*: status 11, the same message ("heap
+         exhausted: NEW cannot allocate the block"), and on the VAX
+         `LIB$STOP(LIB$_INSVIRMEM)`. A program can tell no difference
+         but the time, and the hooks need none. The alternative, a
+         message of its own ("5 collections in a row freed less than
+         2% of the heap"), would need a reason passed to `OutOfMemory`
+         and cannot be given on the VAX, whose message is VMS's.
+      7. *The VAX* gets the same rule in `AllocateNow`, where it matters
+         more: there `$EXPREG` is usually refused by the page file quota
+         long before the 1 GB ceiling, and each collection is slow on
+         the guest.
+    - **Measured** (2026-12-01, proposal part 3). podoc at `1b48b44`,
+      `-OC`, built by `main` at `f199862` with a temporary probe in
+      `CollectAndTake` (each collection's time, block area, live bytes,
+      growth), on MANUAL.txt (pandoc 3.10) ×150, 45,081,150 bytes,
+      `--wrap=none -f markdown -t json`, on atla, under a 4 GB cap:
+      - *As it is:* trap 11 after 606 s (6 min 15 s on 2026-11-20),
+        1218 collections. The heap was not at its ceiling: the first 18
+        collections, in 1.9 s, grew the block area to 682 MiB (live
+        500 MiB); at collection 18 the growth `GrowAfterCollection`
+        wanted (a block area twice the live data, 1000 MiB) passed the
+        1 GB ceiling, so it took its fallback, one default chunk (241 KiB
+        of block area), and did so after each of the next 1200
+        collections, which each traced 0.7 to 1 GB in 0.4 to 0.6 s and
+        left about 0.85% free (6 MiB, of which 0.25 MiB survived). The
+        heap crept up by one chunk per collection until, at 963 MiB of
+        block area, a 7.5 KB request found nothing.
+      - *Growing to the ceiling* (a prototype: when the doubling is
+        refused, add chunks up to what the ceiling leaves, each at most
+        `maxChunkBytes DIV 2`, instead of one default chunk): trap 11
+        after 8.1 s, 27 collections. Collection 19 took the block area
+        to 964 MiB; free after each then fell 26%, 14%, 7.7%, 4.5%,
+        2.8%, 1.9%, 1.4%, 1.1%, 1.0%, and the next request found
+        nothing.
+      - *That and the futile rule*, *p* = 2, *n* = 5: trap 11 after
+        7.8 s, the rule giving up after collection 27, one collection
+        before the request would have failed by itself.
+      So podoc's 6 minutes were the fallback's creep, not collections
+      at the ceiling; the futile rule alone would not have stopped it,
+      since the heap grew after each collection. *p* = 2 stands: the
+      free fraction passed through it on its way down, and a program
+      whose garbage keeps it at about 1% for good (as the creep did)
+      is what the rule is for.
+    - **Part 0, proposed after the measurement.** `GrowAfterCollection`
+      (both back ends; the VAX's has the same fallback): when the
+      ceiling refuses the chunk it wants, it adds what the ceiling
+      leaves, in chunks of at most `maxChunkBytes DIV 2`, and no
+      longer one default chunk; when calloc (`$EXPREG`) refuses, it
+      tries half as much, down to a default chunk. With it, "the heap
+      did not grow" in part 1 means the heap is at its ceiling or the
+      system gave no more. `llvm-gc-futile` gets a case for it: a
+      program whose live data passes half its limit reaches the
+      ceiling in a few collections, its `HeapBytes()` checked.
+    - **Tests.** `llvm-gc-futile` (and a VAX twin with its
+      `expected-vax`): a program with a small `SetHeapLimit` that keeps
+      a growing list while it churns garbage, and a hook that prints
+      `CollectionCount()` and answers FALSE: it traps 11 within a few
+      collections of reaching the ceiling, the count bounded. A second
+      run with `SetFutileCollectionLimit(0, 5)` reaches the hook only at
+      true exhaustion, with many more collections. `llvm-gc-collect`
+      section 6 and the heap-exhausted fixtures must pass unchanged.
+    - **Documents.** The collector's header comment (THE POLICY) in
+      both back ends, the Reference Guide
+      regenerated (`tools/rtl-reference update`), the User's Guide's
+      words on the heap limit, `doc/developer/language-extensions.md`'s
+      "Pointers, `NEW` and the runtime" and AGENTS.md's summary of it,
+      and a release-note item.
+    - **Built** (2026-12-01), on both back ends as proposed, parts 0-7.
+      - `GrowBy`, new in each `GarbageCollectedHeap`, is part 0:
+        `GrowAfterCollection` asks it for the growth it wants, and when
+        that one chunk is refused it adds what the ceiling leaves in
+        chunks of at most `maxChunkBytes DIV 2`, a refused one asked
+        again at half its size while that is at least a default chunk.
+      - The rule is `CollectAndTake`'s (the VAX's `AllocateNow` now
+        calls a `CollectAndTake` of its own): a collection counts only
+        if it ran (`CollectionCount` moved), and "the heap did not
+        grow" is the block area unchanged by `GrowAfterCollection`.
+        Every chunk added resets the count. The free fraction is
+        compared as `free < blockAreaBytes DIV 100 * p`, since
+        `blockAreaBytes * 100` could overflow a 32-bit address.
+      - `llvm-gc-futile` (cases 0-2, both size models): a 2 MB ceiling
+        of 2 KB chunks, a growing list with seven garbage records per
+        record kept. Its hook prints facts rather than counts, so that
+        one expected output serves every host: whether the ceiling came
+        within 12 collections of the heap passing half of it (6 on
+        x86-64; 94 with the old growth, checked by putting it back),
+        and whether the records made between the last two collections
+        were 50 or more ("room left", the rule on) or fewer ("no room
+        left", the rule off, and with out-of-range settings, which
+        leave it off). Its VAX twin is its lines in
+        `test/vax-suite.list`.
+      - Release-note item: "A `NEW` at the heap's ceiling gives up
+        sooner: the heap now grows to its ceiling at once instead of a
+        chunk per collection, and five collections in a row that leave
+        under 2% free end in the out-of-memory hooks and trap 11
+        (`GarbageCollectedHeap.SetFutileCollectionLimit`)."
 
 17. A VMS message file for poc's traps (the user, 2026-11-20; from item
     15). Decided in outline; the open points below are not, and nothing
