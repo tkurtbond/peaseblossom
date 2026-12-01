@@ -106,6 +106,18 @@ MODULE gc;
     END
   END Churn;
 
+  (* cuts every link of the list starting at first, so that a stale word
+     anywhere (a callee-saved register on arm64 holds the head) keeps one
+     node alive, not the list *)
+  PROCEDURE Unlink(first: SYSTEM.ADDRESS);
+    VAR node, next: SYSTEM.ADDRESS;
+  BEGIN
+    node := first;
+    WHILE node # 0 DO
+      next := NodeNext(node); SYSTEM.PUT(node, SYSTEM.VAL(SYSTEM.ADDRESS, 0)); node := next
+    END
+  END Unlink;
+
   (* the list starting at first, checked to hold n nodes valued n .. 1 *)
   PROCEDURE ListIsIntact(first: SYSTEM.ADDRESS; n: LONGINT): BOOLEAN;
     VAR node: SYSTEM.ADDRESS; expected: LONGINT;
@@ -211,10 +223,11 @@ BEGIN
   Check(13, count > 500);
   Check(14, count < 4000);
   Check(15, ListIsIntact(cursor, count));
+  Unlink(cursor);
   cursor := 0; address := 0;
   (* collect from here first: a NEW's collection deeper in the stack can
-     still see a stale word that holds the list (on i686 it does), and
-     the heap, still full, would then trap *)
+     still see a stale word (on i686 it does), and the heap, still full,
+     would then trap; with the list unlinked, such a word holds one node *)
   GarbageCollectedHeap.Collect;
   Churn(100);
   GarbageCollectedHeap.Collect;

@@ -1915,6 +1915,16 @@ Those fixed while Phase 18 was current, 8-10, are in
     SYS$OUTPUT at once; and find out why the exit handler's write is
     lost, which its status, now ignored, would tell.
 
+36. **`llvm-gc-collect` traps 11 on arm64** [fixed]. Found 2026-11-30
+    by rackhir's run of `b41e4f9` (item 15 of "Ongoing implementation
+    enhancements"): section 6 fills the heap with a list, lets it go and
+    collects, but `Churn`'s first `NEW` trapped 11. The module body kept
+    the list's head in a callee-saved register (x25) that nothing
+    cleared, so the conservative collector still found the whole list
+    and the heap stayed full. A fault of the test, not of the collector:
+    section 6 now unlinks the list (`Unlink`) before letting it go, so a
+    stale word anywhere keeps one node alive. Passed on atla and rackhir.
+
 ## Ongoing library enhancements
 
 Additions to the runtime library (`rtl/llvm`) that using poc on other
@@ -2663,12 +2673,14 @@ Those done while Phase 18 was current, 5-7, are in
       on the VAX, whose object language has no comdat. Bug 32 is fixed
       on its own, under "Ongoing bug fixing".
 
-15. A `NEW` the heap cannot satisfy always traps, with hooks (the
+15. A `NEW` the heap cannot satisfy always traps, with hooks [done] (the
     user, 2026-11-20; found in podoc, `~/Repos/Oberon/podoc`, which is
     built with `-trap-heap-exhausted`). Decided with the user the same
     day. **Built 2026-11-30** on the branch `oom-hooks` (as "Built", at
     the end of this item, says), and run on the VAX guest (fixtures
-    and suite). Replaces the first proposal of that day, kept below as the
+    and suite); merged into `main` as `b41e4f9` and pushed the same
+    day. rackhir passed it but for `llvm-gc-collect` (bug 36, fixed
+    in the test). Replaces the first proposal of that day, kept below as the
     alternative considered.
     - **The need.** `-trap-heap-exhausted` makes the code generated
       after each call to `GarbageCollectedHeap.Allocate` test the result
