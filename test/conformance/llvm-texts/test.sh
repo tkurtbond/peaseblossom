@@ -5,16 +5,16 @@
 # symbol files go before poc starts (see llvm-files).
 written="elements.Text plain.Text plain.Text.Bak lines.txt"
 rm -rf voc-files $written
-voc texts.mod -m >/dev/null
-./texts >voc-output
+voc TextsUse.mod -m >/dev/null
+./TextsUse >voc-output
 mkdir voc-files && mv $written voc-files
-rm -f *.c *.h *.o *.sym texts
+rm -f *.c *.h *.o *.sym TextsUse
 
 # Texts, Files and the rest are rtl modules: poc finds them through the
 # import path
 POC_IMPORT_PATH=../../../rtl/llvm
 export POC_IMPORT_PATH
-poc_build_run texts.mod
+poc_build_run TextsUse.mod
 cat result >poc-output
 cmp -s poc-output voc-output || echo "poc and voc disagree on texts" >>result
 for f in $written

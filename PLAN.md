@@ -1925,6 +1925,38 @@ Those fixed while Phase 18 was current, 8-10, are in
     section 6 now unlinks the list (`Unlink`) before letting it go, so a
     stale word anywhere keeps one node alive. Passed on atla and rackhir.
 
+37. **Fixtures write, or look for, files that differ only in case.** [fixed]
+    Found 2026-12-01 when the user asked for `AGENTS.md`'s rule "File
+    names that differ only in case" (a user on macOS, as bug 14). No
+    tracked paths collide, but on a case-insensitive file system:
+    `llvm-coroutines-c-callback` writes `callback.o`/`.ll` beside
+    `part/Callback.Mod`'s `Callback.o`/`.ll`, and its `IMPORT Callback`
+    finds `callback.mod` first, since poc tries the current directory
+    before the import path (`ModuleInterface.OpenFound`);
+    `llvm-i686-runtime` writes `llvm-trees-dispatch`'s `trees.o` and
+    `llvm-trees-strings`' `Trees.o` into one directory; and seven
+    programs import the runtime module they are named like, so would
+    find themselves: `coroutines.mod`, `instr.mod`, `oberon.mod`,
+    `outstr.mod`, `llvm-reals-module`'s `reals.mod`, `tasks.mod` and
+    `texts.mod`. Three more are named like `Reals` without importing it
+    (`llvm-reals` and both `module-interface-real-*`), which the rule
+    forbids too. Fixed: renamed `CallbackUse.mod`,
+    `treesdispatch.mod`, `CoroutinesUse.mod`, `InStrUse.mod`,
+    `OberonUse.mod`, `OutStrUse.mod`, `RealsUse.mod`, `TasksUse.mod`,
+    `TextsUse.mod`, `realarithmetic.mod` and `realconstants.mod`,
+    with their `MODULE` lines, `test.sh`, `llvm-i686-runtime/test.sh`,
+    `test/vax-suite.list` and the expected `.sym` text; the VAX
+    fixtures that copied five of them under the `…Use` names with `sed`
+    now copy them with `cp` (`vax-outstr`'s `awk` keeps its other
+    changes). New with it: `tools/check-file-names`,
+    run by `make check` and `check-stage1` (it skips a tree with no
+    `.git`, as on the hosts), fails on tracked or untracked paths that
+    differ only in case and on a module's file named like a runtime
+    module but for case; before the renames it named the ten programs.
+    Passed on atla (`VAX_GUEST=skip`), cymoril, artos and alerik; the
+    five `vax-*` fixtures that copy the programs are still to run on the
+    guest.
+
 ## Ongoing library enhancements
 
 Additions to the runtime library (`rtl/llvm`) that using poc on other
@@ -3055,9 +3087,9 @@ Those done while Phase 18 was current, 5-7, are in
         (`GarbageCollectedHeap.SetFutileCollectionLimit`)."
 
 17. A VMS message file for poc's traps (the user, 2026-11-20; from item
-    15). Decided in outline; the open points below are not, and nothing
-    is started. What follows was read in poc's VMS docs and recalled
-    from the VMS message utility, not tried on VMS.
+    15). Decided in outline, and its open points on 2026-12-01;
+    nothing is started. What follows was read in poc's VMS
+    docs and recalled from the VMS message utility, not tried on VMS.
     - **The need.** On VMS a poc trap writes its message and `$EXIT`s
       with `%X10000000 + 8*c + 2`: facility 0 (`SYSTEM`), message
       number *c*, severity error, DCL's message suppressed (bit 28).
@@ -3105,16 +3137,36 @@ Those done while Phase 18 was current, 5-7, are in
       with bit 15 set, and becomes `.AND. %X7FF8`; reference-guide.md,
       vax-vms-guide.md and the VAX tests that check statuses change with
       it. A release-note item.
-    - **To decide with the user.**
-      - The facility number. Customer facilities are not registered, so
-        a clash with other local software is possible, if unlikely.
-      - `HALT(c)`, which shares the traps' encoding today (so `HALT(4)`
-        looks like a NIL trap): stay in facility 0, or move to `POC`
-        with numbers that have no message.
-      - `-trap-location`'s per-site text, which a fixed message cannot
-        hold: poc keeps writing its own line first, or the message
-        takes an `!AS` argument when signalled.
-      - The messages' names.
+    - **Decided with the user (2026-12-01).**
+      - The facility number is 1292 (`%X50C`), one constant in poc's
+        source and in `POCMSG.MSG`. A trap's status is then
+        `%X1D0C8000 + 8*c + 2` (trap 4: `%X1D0C8022`).
+      - `HALT(c)`, *c* from 1 to 255, moves to `POC` as message number
+        256 + *c*, with no message behind it, so traps (2-21) and halts
+        no longer share numbers; `$GETMSG` gives `%NONAME-E-NOMSG` for a
+        halt. A DCL procedure takes `($STATUS .AND. %X7FF8) / 8`: below
+        256 a trap, else a halt of that less 256. `HALT(0)` stays
+        `SS$_NORMAL`; `Files`' 99 and `Modules.Halt` go as `HALT`.
+      - The names, as `POC$_<name>`: 2 `INDEX`, 3 `NOCASE`, 4 `NILREF`,
+        5 `GUARD`, 6 `NOWITH`, 7 `BADLEN`, 8 `ENTIER`, 9 `ARRSHORT`,
+        10 `ASSERT`, 11 `HEAPEXH`, 12 `NORETURN`, 13 `DYNTYPE`, 14
+        `RANGE` (one text for `SHORT`, `CHR` and `VAL`), 15 `ASTNEW`, 16
+        `COBODYRET`, 17 `COMISUSE`, 18 `CONOSTACK`, 19 `DEADLOCK`, 20
+        `TASKMISUSE`, 21 `HOOKFULL`; the texts are the trap table's,
+        `ASSERT`'s without its *n*.
+      - `-trap-location`'s text: poc keeps writing its own line to
+        `SYS$ERROR` first, unchanged (as on LLVM, so the fixtures still
+        compare the two back ends), and `$EXIT`s with bit 28 set as now;
+        the messages are fixed text with no FAO argument, serving only a
+        look-up of the status (`F$MESSAGE($STATUS)`, `$GETMSG`,
+        `Conditions.Message`). The traps with several texts get one
+        message each, generic for 17 ("misuse of Coroutines") and 20
+        ("misuse of Tasks"); poc's own line still names the case. Trap
+        11, which signals, prints poc's line, then VMS's
+        `%POC-F-HEAPEXH` and its traceback. Not chosen: signalling every
+        trap with the location as an `!AS` argument, which would change
+        the VAX's text from LLVM's and every VAX trap fixture's expected
+        output.
     - **To check on VMS.** That `$PUTMSG` and the last-chance handler
       find a message section linked into the shareable `POCRTL.EXE`, and
       into a program linked with `POCRTL.OLB`; that `MESSAGE` sets bits

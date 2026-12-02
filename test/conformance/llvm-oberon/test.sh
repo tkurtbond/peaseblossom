@@ -1,6 +1,6 @@
 #!/bin/sh
 . ../../testenv.sh
-# oberon.mod under poc and voc, both size models, with the same arguments:
+# OberonUse.mod under poc and voc, both size models, with the same arguments:
 # the same output. beyond.mod, poc's alone: where poc's Oberon differs from
 # voc's on purpose (an argument past 255 characters, the log's echo).
 run_oberon() {
@@ -8,9 +8,9 @@ run_oberon() {
 }
 for model in -O2 -OC
 do
-  voc $model oberon.mod -m >/dev/null
-  run_oberon ./oberon >"voc$model-output"
-  rm -f *.c *.h *.o *.sym oberon
+  voc $model OberonUse.mod -m >/dev/null
+  run_oberon ./OberonUse >"voc$model-output"
+  rm -f *.c *.h *.o *.sym OberonUse
 done
 POC_IMPORT_PATH=../../../rtl/llvm
 export POC_IMPORT_PATH
@@ -18,8 +18,8 @@ export POC_IMPORT_PATH
 for model in -O2 -OC
 do
   echo "== oberon $model" >>result
-  poc $model -o oberon.exe -build oberon.mod 2>&1 | grep -v '^semantic OK' >>result
-  run_oberon ./oberon.exe >poc-output
+  poc $model -o OberonUse.exe -build OberonUse.mod 2>&1 | grep -v '^semantic OK' >>result
+  run_oberon ./OberonUse.exe >poc-output
   cat poc-output >>result
   cmp -s poc-output "voc$model-output" \
     || echo "poc and voc disagree under $model" >>result

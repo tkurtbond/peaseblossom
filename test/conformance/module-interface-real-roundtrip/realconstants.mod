@@ -1,9 +1,9 @@
-MODULE reals;
+MODULE realconstants;
   (* Same idea as module-interface-real-write, but this fixture's own
      test.sh proves something stronger than a golden-diffed .sym: that
      FormatReal's output is a stable fixed point under
      text -> value -> text. poc -emit-interface twice in a row - the
-     second time treating the first run's own reals.sym as its input
+     second time treating the first run's own realconstants.sym as its input
      source (a .sym file is deliberately just ordinary module source,
      see ModuleInterface.Mod's own header comment) - must produce byte-
      identical output. This is the strongest evidence available that
@@ -23,4 +23,4 @@ MODULE reals;
     OneHundred* = 100.0;
     NegSmall* = -0.001;
 
-END reals.
+END realconstants.

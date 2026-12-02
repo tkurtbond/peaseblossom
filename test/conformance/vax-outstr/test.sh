@@ -3,8 +3,7 @@
 # PLAN.md Phase 17 step 3 (doc/developer/vax-macro32-backend.md, section
 # 19.9, proposals 3 and 4): OutStr on VAX/VMS. rtl/vax/OutStr.Mod must be
 # rtl/llvm's, but for its one line saying it is a copy. llvm-outstr's
-# outstr.mod, as OutStrUse.mod since VMS does not tell outstr from
-# OutStr, without the lines that build a value from IEEE 754's bits (a
+# OutStrUse.mod, without the lines that build a value from IEEE 754's bits (a
 # subnormal, the infinities, the NaNs), and with MAX and MIN of REAL and
 # LONGREAL, F_floating's and G_floating's largest, in their place. For
 # -O2 and -OC, built for the VAX and run there (vax_do, guest-run.com),
@@ -22,10 +21,10 @@ grep -v '^  (\* rtl/vax: a copy of rtl/llvm/OutStr.Mod' $rtl/OutStr.Mod >OutStr.
 cmp -s OutStr.copy ../../../rtl/llvm/OutStr.Mod || echo "rtl/vax/OutStr.Mod is not rtl/llvm's" >>result
 rm -f OutStr.copy
 awk '/bits32 := |bits64 := /{next}
-  {sub(/^MODULE outstr;/, "MODULE OutStrUse;"); sub(/^END outstr\./, "END OutStrUse."); print}
+  {print}
   /^  Real\(123456789\.0, 20\);/{print "  Real(MAX(REAL), 16); Real(MIN(REAL), 16);"}
   /^  LongReal\(6\.02214076D23, 30\);/{print "  LongReal(MAX(LONGREAL), 25); LongReal(MIN(LONGREAL), 25);"}' \
-  ../llvm-outstr/outstr.mod >OutStrUse.mod
+  ../llvm-outstr/OutStrUse.mod >OutStrUse.mod
 awk '/\|$/ { if (n % 2 == 0) first = $0; else if ($0 != first) print "differs: " first " / " $0; n++ }' guest-run.expected >>result
 rm -f OutStrUse.com
 for model in -O2 -OC; do

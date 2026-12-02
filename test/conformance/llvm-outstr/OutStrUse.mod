@@ -1,4 +1,4 @@
-MODULE outstr;
+MODULE OutStrUse;
   (* OutStr (Phase 15's "Ongoing library enhancements" 1): each case is
      written by Out, then by OutStr into a string that Out writes; the two
      lines must be the same (test.sh checks). Then appending to a string
@@ -101,4 +101,4 @@ BEGIN
   OutStr.IntAt(1, 0, s6, pos); OutStr.LnAt(s6, pos); ShowPos(s6, pos);
   (* a string onto itself *)
   u := "echo "; pos := 5; OutStr.StringAt(u, u, pos); ShowPos(u, pos)
-END outstr.
+END OutStrUse.

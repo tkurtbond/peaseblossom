@@ -9,11 +9,11 @@ export POC_IMPORT_PATH
 limit_memory() {
   ulimit -v 1000000 2>/dev/null || ulimit -d 1000000
 }
-poc -o llvm-tasks -build tasks.mod >result 2>&1
+poc -o llvm-tasks -build TasksUse.mod >result 2>&1
 (limit_memory; ./llvm-tasks) >>result 2>&1
 printf 'exit=%d\n' "$?" >>result
 echo "== -OC" >>result
-poc -OC -o llvm-tasks-oc -build tasks.mod >>result 2>&1
+poc -OC -o llvm-tasks-oc -build TasksUse.mod >>result 2>&1
 (limit_memory; ./llvm-tasks-oc) >>result 2>&1
 printf 'exit=%d\n' "$?" >>result
 rm -f *.sym llvm-tasks-oc

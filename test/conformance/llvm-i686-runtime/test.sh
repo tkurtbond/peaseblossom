@@ -60,7 +60,7 @@ check llvm-nested-gc nestedgc.mod
 check llvm-nested-import client.mod
 check llvm-predeclared predeclared.mod
 check llvm-multi-module client.mod
-check llvm-reals reals.mod
+check llvm-reals realarithmetic.mod
 check llvm-sets sets.mod
 check llvm-char-arrays chararrays.mod
 check llvm-string-consts client.mod
@@ -76,7 +76,7 @@ check llvm-pointers-multi-module client.mod
 check llvm-type-bound bound.mod
 check llvm-var-record-params varrec.mod
 check llvm-type-bound-multi-module client.mod
-check llvm-trees-dispatch trees.mod
+check llvm-trees-dispatch treesdispatch.mod
 check llvm-open-array-params openparams.mod
 check llvm-open-array-new opennew.mod
 check llvm-open-array-many-dimensions manydims.mod

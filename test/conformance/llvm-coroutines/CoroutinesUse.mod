@@ -1,4 +1,4 @@
-MODULE coroutines;
+MODULE CoroutinesUse;
   (* The generator from the survey's Ping; a copied record; a Transfer to
      the running coroutine; main resumed by a coroutine other than the one
      it last resumed. *)
@@ -59,4 +59,4 @@ BEGIN
   Out.String("main resumed by B"); Out.Ln;
   Coroutines.Transfer(main, b);
   Out.String("main resumed by A"); Out.Ln
-END coroutines.
+END CoroutinesUse.

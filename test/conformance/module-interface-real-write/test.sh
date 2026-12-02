@@ -1,5 +1,5 @@
 #!/bin/sh
 . ../../testenv.sh
-poc -emit-interface reals.mod >/dev/null
-cp reals.sym result
+poc -emit-interface realconstants.mod >/dev/null
+cp realconstants.sym result
 . ../../testresult.sh

@@ -151,6 +151,7 @@ check:
 	$(MAKE) stage2 || status=1; \
 	$(MAKE) check-strict || status=1; \
 	$(MAKE) check-o2 || status=1; \
+	tools/check-file-names || status=1; \
 	exit $$status
 
 # check without the suite under the voc-built poc: what tools/check-hosts
@@ -162,6 +163,7 @@ check-stage1:
 	$(MAKE) stage2 || status=1; \
 	$(MAKE) check-strict || status=1; \
 	$(MAKE) check-o2 || status=1; \
+	tools/check-file-names || status=1; \
 	exit $$status
 
 # Phase 11 D13: everything built with poc -opt 2 (clang -O2), including

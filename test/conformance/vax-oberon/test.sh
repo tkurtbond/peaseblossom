@@ -2,18 +2,15 @@
 . ../../testenv.sh
 # PLAN.md Phase 17 step 3 (doc/developer/vax-macro32-backend.md, section
 # 19.19, proposals 2 and 4): Oberon on VAX/VMS, with llvm-oberon's
-# oberon.mod, as OberonUse.mod since VMS does not tell oberon from Oberon,
-# and beyond.mod, built for the VAX under -O2 and -OC and run there as
-# foreign commands (vax_do, guest-run.com). They must print what
+# OberonUse.mod and beyond.mod, built for the VAX under -O2 and -OC and
+# run there as foreign commands (vax_do, guest-run.com). They must print what
 # llvm-oberon's expected shows for the model, but that beyond's argument
 # is 200 characters, not 300, since DCL takes a command line of at most
 # 255: "par 201".
 . ../../vaxfixture.sh
 rtl=../../../rtl/vax
 written="OberonUse.mar beyond.mar Oberon.mar Texts.mar Files.mar Modules.mar Platform.mar GarbageCollectedHeap.mar DecimalToReal.mar Reals.mar RealDigits.mar Out.mar LineOutput.mar FormattedOutput.mar FormattedText.mar"
-sed -e 's/^MODULE oberon;/MODULE OberonUse;/' -e 's/^END oberon\./END OberonUse./' \
-  ../llvm-oberon/oberon.mod >OberonUse.mod
-cp ../llvm-oberon/beyond.mod .
+cp ../llvm-oberon/OberonUse.mod ../llvm-oberon/beyond.mod .
 rm -f OberonUse.com beyond.com
 : >result
 # Built and run both ways, from MACRO-32 and from poc's objects (vax_build).

@@ -1,4 +1,4 @@
-MODULE tasks;
+MODULE TasksUse;
   (* Tasks (doc/developer/tasks.md, Phase 9): start, run, join, the run
      queue's order, Yield, Current, Done, a task that starts others, and
      many short tasks one after another, whose stacks must be given back. *)
@@ -95,4 +95,4 @@ BEGIN
   FOR k := 1 TO 100 DO NEW(short); short.n := k; Tasks.Start(short, Tasks.DefaultStackSize) END;
   Tasks.Join(short);
   Out.String("a hundred at once: "); Out.Int(total, 0); Out.Ln
-END tasks.
+END TasksUse.

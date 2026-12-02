@@ -527,6 +527,26 @@ still stops every task. Traps 19 (all blocked, no timer, descriptor or `Await`) 
 (misuse); on VMS no AST-level check (its cost), so a
 blocking call in an AST is undefined.
 
+## File names that differ only in case (decided with the user 2026-12-01)
+
+No two file names may differ only in case: macOS's default file system
+ignores case, as VMS does. This holds for tracked files and for what a
+build or fixture writes: two files in one directory (`callback.o` and
+`Callback.o`, from a program and a module it imports), and a file and a
+module poc looks for from its directory, since poc tries the current
+directory before the import path (`ModuleInterface.OpenFound`), so a
+program `texts.mod` importing `Texts` would find itself. Nor may a
+module's file (source, `.sym`, C part, object, MACRO-32) be named, but
+for case, like any module of the runtime (`rtl/llvm`, `rtl/vax`),
+whether or not it imports that module. `tools/check-file-names`, run by
+`make check`, checks both for what git tracks or would track. A program that
+exercises module `M` is named `MUse.mod` (`TextsUse.mod`), as the VAX
+fixtures' copies already are; one that does not is named for what it
+tests (`realarithmetic.mod`, not `reals.mod`). The one exception is a
+test of case itself, which writes such files into a directory it makes
+and skips that part where the second would overwrite the first
+(`vax-build`'s `VAXCASE.mod` and `VaxCase.mod`, `PLAN.md` bug 14).
+
 ## Branches (decided with the user 2026-11-16)
 
 Work goes on `main`; there is no long-lived dev branch. `main` already

@@ -1,4 +1,4 @@
-MODULE reals;
+MODULE realconstants;
   CONST
     Zero* = 0.0;
     Pi* = 3.14159265358979;
@@ -11,4 +11,4 @@ MODULE reals;
     Small* = 1.0E-100;
     OneHundred* = 100.0;
     NegSmall* = -0.001;
-END reals.
+END realconstants.

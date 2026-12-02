@@ -1,4 +1,4 @@
-MODULE reals;
+MODULE RealsUse;
 
   (* Reals under poc and voc: what the two agree on. Ten and the exact
      powers TenL(0..22), the exponent fields, ConvertL's digits below 1E18,
@@ -82,4 +82,4 @@ BEGIN
   Out.String("ConvertHL 1.0: "); HexL(1.0D0); Out.Ln;
   Out.String("ConvertHL -2.5: "); HexL(-2.5D0); Out.Ln;
   Out.String("ConvertHL 0.1: "); HexL(0.1D0); Out.Ln
-END reals.
+END RealsUse.

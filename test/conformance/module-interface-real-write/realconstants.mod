@@ -1,4 +1,4 @@
-MODULE reals;
+MODULE realconstants;
   (* 000-todo.org's "round-trip-safe float-to-text formatter" item:
      exported REAL/LONGREAL CONSTs, golden-diffed as the .sym file
      poc -emit-interface writes. Zero/Pi/Big/Tiny/Neg/LongPi/Huge/Small/
@@ -22,4 +22,4 @@ MODULE reals;
     NegSmall* = -0.001;
     Hidden = 2.5; (* unexported - must not appear in the .sym *)
 
-END reals.
+END realconstants.

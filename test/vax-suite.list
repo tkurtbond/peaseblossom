@@ -136,12 +136,12 @@ llvm-procedure-value-traps nilelement.mod -O2
 llvm-procedure-value-traps nilproper.mod -O2
 llvm-procedure-value-traps nilargument.mod -O2
 llvm-procedure-value-traps nilpointer.mod -O2
-llvm-reals reals.mod -O2
+llvm-reals realarithmetic.mod -O2
 llvm-sets sets.mod -O2
 llvm-sets sets.mod -OC
 llvm-short-circuit shortcircuit.mod -O2
 llvm-string-consts client.mod -O2
-llvm-trees-dispatch trees.mod -O2
+llvm-trees-dispatch treesdispatch.mod -O2
 llvm-trees-strings treesclient.mod -O2
 llvm-type-bound bound.mod -O2
 llvm-type-bound-multi-module client.mod -O2

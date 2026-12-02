@@ -1,4 +1,4 @@
-MODULE instr;
+MODULE InStrUse;
   (* InStr (Phase 15's "Ongoing library enhancements" 2). With the argument
      "in", reads standard input with In; with "instr", reads all of it into
      a string with In.Char, then the same tokens from the string with
@@ -94,4 +94,4 @@ BEGIN
     pos := 0; InStr.Line(short, "abcdef", pos); Status("Line in 4"); Out.Char(" "); Out.String(short); Out.Ln;
     InStr.Line(short, "abcdef", pos); Status("the rest"); Out.Char(" "); Out.String(short); Out.Ln
   END
-END instr.
+END InStrUse.

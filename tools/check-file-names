@@ -1,0 +1,54 @@
+#!/bin/sh
+# AGENTS.md, "File names that differ only in case": no two paths of the
+# tree may differ only in case, since macOS's default file system and VMS
+# ignore case, and no module's file may be named, but for case, like a
+# module of the runtime (rtl/llvm, rtl/vax), since poc looks in the
+# current directory before the import path. Checks what git tracks and
+# what it would track (untracked files not ignored); what fixtures write
+# is left to the rule.
+# Run by make check. Without git (a tree tools/check-hosts copied, a
+# release tarball) it says so and passes.
+#
+# usage: tools/check-file-names [<tree>]
+root=${1:-.}
+if ! git -C "$root" rev-parse --is-inside-work-tree >/dev/null 2>&1
+then
+  echo "check-file-names: SKIPPED, $root is not a git checkout"
+  exit 0
+fi
+# every path, and every directory above one, a line each
+paths=$(git -C "$root" ls-files --cached --others --exclude-standard |
+  awk -F/ '{ p = $1; print p; for (i = 2; i <= NF; i++) { p = p "/" $i; print p } }' |
+  LC_ALL=C sort -u)
+status=0
+clashes=$(printf '%s\n' "$paths" | awk '
+  { k = tolower($0); if (k in first) { if (!(k in shown)) { print first[k]; shown[k] = 1 } print } else first[k] = $0 }')
+if [ -n "$clashes" ]
+then
+  echo "check-file-names: paths that differ only in case:"
+  printf '%s\n' "$clashes" | sed 's/^/  /'
+  status=1
+fi
+# the runtime's module names, then each file of a kind poc reads or writes
+# for a module (source, interface, C part, object, MACRO-32, command
+# procedure) whose name up to its first "." is one of them in other case
+named=$(printf '%s\n' "$paths" | awk '
+  /^rtl\/(llvm|vax)\/[^\/]*\.Mod$/ { m = $0; sub(/^.*\//, "", m); sub(/\.Mod$/, "", m); module[tolower(m)] = m; next }
+  tolower($0) ~ /\.(mod|sym|c|ll|o|mar|obj|com)$/ { files[++n] = $0 }
+  END {
+    for (i = 1; i <= n; i++) {
+      s = files[i]; sub(/^.*\//, "", s); sub(/\..*$/, "", s)
+      k = tolower(s)
+      if ((k in module) && module[k] != s) print files[i] " (" module[k] ")"
+    }
+  }')
+if [ -n "$named" ]
+then
+  echo "check-file-names: files named like a runtime module but for case:"
+  printf '%s\n' "$named" | LC_ALL=C sort | sed 's/^/  /'
+  status=1
+fi
+if [ $status = 0 ]
+then echo "check-file-names: no file names differ only in case"
+fi
+exit $status

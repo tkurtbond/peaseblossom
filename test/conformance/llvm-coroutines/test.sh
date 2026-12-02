@@ -6,9 +6,9 @@
 # Under both size models: Init's stackSize is a LONGINT.
 POC_IMPORT_PATH=../../../rtl/llvm
 export POC_IMPORT_PATH
-poc_build_run coroutines.mod
+poc_build_run CoroutinesUse.mod
 echo "== -OC" >>result
-poc -OC -o llvm-coroutines-oc -build coroutines.mod >>result 2>&1
+poc -OC -o llvm-coroutines-oc -build CoroutinesUse.mod >>result 2>&1
 ./llvm-coroutines-oc >>result 2>&1
 printf 'exit=%d\n' "$?" >>result
 rm -f *.sym llvm-coroutines-oc

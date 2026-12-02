@@ -6,11 +6,11 @@
 POC_IMPORT_PATH=../../../rtl/llvm
 export POC_IMPORT_PATH
 exe=$(basename "$PWD")
-poc -o "$exe" -build outstr.mod >result 2>&1
+poc -o "$exe" -build OutStrUse.mod >result 2>&1
 "./$exe" >>result
 awk '/\|$/ { if (n % 2 == 0) first = $0; else if ($0 != first) print "differs: " first " / " $0; n++ }' result >differs
 cat differs >>result; rm -f differs
-poc -OC -o "$exe" -build outstr.mod >result.oc 2>&1
+poc -OC -o "$exe" -build OutStrUse.mod >result.oc 2>&1
 "./$exe" >>result.oc
 cmp -s result result.oc || { echo "-OC output differs:" >>result; cat result.oc >>result; }
 rm -f result.oc

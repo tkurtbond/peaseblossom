@@ -7,6 +7,6 @@
 # with the coroutine that set it (decision 6).
 POC_IMPORT_PATH=../../../rtl/llvm:part
 export POC_IMPORT_PATH
-poc_build_run callback.mod
+poc_build_run CallbackUse.mod
 rm -f *.sym part/*.sym part/*.o part/*.ll
 . ../../testresult.sh

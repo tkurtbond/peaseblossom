@@ -1,4 +1,4 @@
-MODULE reals;
+MODULE realarithmetic;
   (* PLAN.md Phase 9 step 2's compile+link+run+diff fixture for REAL/
      LONGREAL: arithmetic (+ - * and real division, including "/" on two
      integer operands, which is a real division), comparisons (all six
@@ -139,4 +139,4 @@ BEGIN
   r := 1.5; d := 0.25D0;
   IF ~(r + d = 1.75D0) THEN Out.String("FAIL 56 ") END;
   Out.String("OK")
-END reals.
+END realarithmetic.

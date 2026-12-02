@@ -1,4 +1,4 @@
-MODULE trees;
+MODULE treesdispatch;
   (* PLAN.md Phase 9 step 6's own capstone: Oberon2.pdf 10.2's worked
      example - Tree/Node with a bound Insert, CenterTree/CenterNode
      redefining it and calling back into Tree's through "^" - as a real
@@ -109,4 +109,4 @@ BEGIN
   found := plain.Search(9);
   IF found # NIL THEN found.Write ELSE Put("-") END;
   Out.Ln
-END trees.
+END treesdispatch.

@@ -1,4 +1,4 @@
-MODULE oberon;
+MODULE OberonUse;
 
   (* Oberon under poc and voc: the parameters (the program's arguments,
      read with a scanner as a command reads them), the log echoed to
@@ -43,4 +43,4 @@ BEGIN
     Out.String("clock ok")
   END;
   Out.Ln
-END oberon.
+END OberonUse.
