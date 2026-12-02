@@ -187,7 +187,7 @@ check-stage1:
 # too (VAX_TARGET_TESTS): -target vax-dec-vms refuses -opt and -lto, which
 # only the LLVM back end has (2026-10-27).
 VAX_TARGET_TESTS := $(filter vax-%,$(ALL_TESTS)) doc-vax-guide poc-import-wrong-module poc-vax-runtime-missing \
-  poc-vax-target-llvm-options semantic-vms-arguments
+  poc-vax-target-llvm-options semantic-reject-import-cycle semantic-vms-arguments
 OPT2_DIR := $(abspath $(BUILD_DIR)/opt2)
 OPT2_HOST_X87 := $(filter i386 i486 i586 i686,$(shell uname -m))
 OPT2_SKIP := poc-exit-status poc-output-streams poc-opt-level poc-usage poc-options-after-file \

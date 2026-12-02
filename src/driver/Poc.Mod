@@ -207,6 +207,11 @@ MODULE Poc;
     VisitedModule = POINTER TO VisitedModuleDesc;
     VisitedModuleDesc = RECORD
       name: SyntaxTree.Ident;
+      (* FALSE while the module's imports are being followed, so that an
+         import of it then is a cycle (ImportCycle; PLAN.md, "Ongoing bug
+         fixing" 38). The entries not done, newest first, are the path of
+         imports being followed. *)
+      done: BOOLEAN;
       next: VisitedModule
     END;
 
@@ -886,7 +891,9 @@ MODULE Poc;
      cycles can't reach here: a program whose own .sym-based CheckModule
      already succeeded (the precondition for this procedure ever being
      called at all, from BuildProgramModuleList below) has already had
-     every import edge in it checked for cycles by ResolveImport itself;
+     every import edge in it checked for cycles, among sources by
+     RegenerateInterfaces (ImportCycle) and among .sym files by
+     ResolveImport;
      this walk still guards against re-compiling an already-compiled
      module (the diamond case above), just never needs a "currently
      being visited" guard on top of that. *)
@@ -1256,6 +1263,37 @@ MODULE Poc;
     END
   END CheckVaxModuleName;
 
+  (* Appends ", which imports <name>" to message for each module not done
+     after stop on the list from w, oldest first: the rest of the path of
+     imports from stop back to the importer *)
+  PROCEDURE AppendCyclePath(w, stop: VisitedModule; VAR message: ARRAY OF CHAR);
+  BEGIN
+    IF w # stop THEN
+      AppendCyclePath(w.next, stop, message);
+      IF ~w.done THEN Strcat(message, ", which imports "); Strcat(message, w.name) END
+    END
+  END AppendCyclePath;
+
+  (* TRUE, and reported at imp, if importer's import imp is of a module
+     whose own imports are still being followed: a cycle, which would
+     otherwise end as "unknown imported module", the module's .sym not yet
+     written (PLAN.md, "Ongoing bug fixing" 38). A module importing itself
+     is left to the checker's "a module must not import itself". *)
+  PROCEDURE ImportCycle(imp: SyntaxTree.ImportNode; importer: ARRAY OF CHAR;
+                        visited: VisitedModule): BOOLEAN;
+    VAR v: VisitedModule; message: ARRAY 2048 OF CHAR;
+  BEGIN
+    IF imp.moduleName^ = importer THEN RETURN FALSE END;
+    v := visited;
+    WHILE (v # NIL) & (v.name # imp.moduleName^) DO v := v.next END;
+    IF (v = NIL) OR v.done THEN RETURN FALSE END;
+    COPY("cyclic module import: ", message); Strcat(message, importer);
+    Strcat(message, " imports "); Strcat(message, v.name);
+    AppendCyclePath(visited, v, message);
+    Diagnostics.Error(imp.line, imp.column, message);
+    RETURN TRUE
+  END ImportCycle;
+
   (* PLAN.md Phase 9 step 4a: brings <name>.sym (and, first, every
      transitive import's) up to date from real source, post-order, before
      anything is type-checked against it. A .sym now carries an imported
@@ -1288,6 +1326,7 @@ MODULE Poc;
       errorCountBefore: INTEGER; savedStrict: BOOLEAN; member: LibraryMember;
       name: SyntaxTree.Ident;
       wrongModule: ARRAY 600 OF CHAR; (* two SyntaxTree.Idents and the words *)
+      cyclic: BOOLEAN;
   BEGIN
     IF ~ok THEN RETURN END;
     COPY(moduleName, name);
@@ -1295,15 +1334,17 @@ MODULE Poc;
     v := visited;
     WHILE (v # NIL) & (v.name # name) DO v := v.next END;
     IF v # NIL THEN RETURN END;
-    NEW(v); COPY(name, v.name); v.next := visited; visited := v;
+    (* in progress (v.done FALSE) until its imports have been followed:
+       every RETURN below sets v.done first *)
+    NEW(v); COPY(name, v.name); v.done := FALSE; v.next := visited; visited := v;
     (* a library's module is used as the library has it (Phase 12 step 2c) *)
     member := FindMember(name);
-    IF (member = NIL) & (Libraries.FindModule(name) # NIL) THEN RETURN END;
+    IF (member = NIL) & (Libraries.FindModule(name) # NIL) THEN v.done := TRUE; RETURN END;
     IF membersOnly & (member = NIL) THEN
-      NotLibraryMember(name); ok := FALSE; RETURN
+      NotLibraryMember(name); ok := FALSE; v.done := TRUE; RETURN
     END;
     (* one given as its .sym and .o keeps that .sym (Phase 12 step 2f) *)
-    IF (member # NIL) & member.compiled THEN RETURN END;
+    IF (member # NIL) & member.compiled THEN v.done := TRUE; RETURN END;
     ReadModuleText(name, buffer, length, found, sourcePath);
     IF ~found THEN
       (* only a .sym (with its .o, Phase 12 step 2f): kept as it is, but its
@@ -1320,12 +1361,12 @@ MODULE Poc;
           END
         END
       END;
-      RETURN
+      v.done := TRUE; RETURN
     END;
     COPY(Diagnostics.fileName, savedFileName);
     COPY(sourcePath, Diagnostics.fileName); (* the file opened, as DiscoverModule *)
     savedStrict := Diagnostics.strict; Diagnostics.strict := FALSE; (* as DiscoverModule *)
-    errorCountBefore := Diagnostics.errorCount;
+    errorCountBefore := Diagnostics.errorCount; cyclic := FALSE;
     Parser.InitParser(parser, buffer, length);
     module := Parser.ParseModule(parser);
     IF Diagnostics.errorCount = errorCountBefore THEN
@@ -1339,7 +1380,9 @@ MODULE Poc;
       ELSE
         imp := module.imports;
         WHILE (imp # NIL) & ok DO
-          RegenerateInterfaces(imp.moduleName^, outputDir, visited, ok);
+          IF ImportCycle(imp, name, visited) THEN ok := FALSE; cyclic := TRUE
+          ELSE RegenerateInterfaces(imp.moduleName^, outputDir, visited, ok)
+          END;
           imp := imp.next
         END;
         IF ok THEN
@@ -1349,7 +1392,9 @@ MODULE Poc;
       END
     END;
     IF ~ok THEN
-      (* an import of this module already reported its own failure *)
+      (* an import of this module already reported its own failure, or
+         this module's import closed a cycle, reported here *)
+      IF cyclic THEN ReportImportedErrors(name, Diagnostics.errorCount - errorCountBefore) END
     ELSIF Diagnostics.errorCount > errorCountBefore THEN
       ReportImportedErrors(name, Diagnostics.errorCount - errorCountBefore);
       ok := FALSE
@@ -1361,7 +1406,8 @@ MODULE Poc;
       END;
       ok := FALSE
     END;
-    COPY(savedFileName, Diagnostics.fileName); Diagnostics.strict := savedStrict
+    COPY(savedFileName, Diagnostics.fileName); Diagnostics.strict := savedStrict;
+    v.done := TRUE
   END RegenerateInterfaces;
 
   (* Unlinks and returns the entry for the module called name from the
@@ -1547,7 +1593,9 @@ MODULE Poc;
       regenerated := TRUE;
       IF Diagnostics.errorCount = 0 THEN
         ModuleInterface.SetInterfaceDir(outputDir);
-        visited := NIL;
+        (* the module itself is in progress while its imports are followed,
+           so that an import of it is a cycle (ImportCycle) *)
+        NEW(visited); COPY(module.name^, visited.name); visited.done := FALSE;
         imp := module.imports;
         WHILE (imp # NIL) & regenerated DO
           RegenerateInterfaces(imp.moduleName^, outputDir, visited, regenerated);

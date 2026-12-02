@@ -1,0 +1,4 @@
+MODULE ThreeA;
+IMPORT ThreeB;
+BEGIN ThreeB.P
+END ThreeA.
