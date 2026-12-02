@@ -1,0 +1,53 @@
+$ poc -build ../Prog.mod helper.c
+poc: helper.c: a module's part in C is not named on the command line; poc compiles <Module>.c found beside <Module>.Mod with the module
+exit=1
+$ poc -build ../Prog.mod nosuch.c
+poc: nosuch.c: a module's part in C is not named on the command line; poc compiles <Module>.c found beside <Module>.Mod with the module
+exit=1
+$ poc -build ../Prog.mod ../Other.mod
+poc: ../Other.mod: a build takes after the program's file only object files (.o) that poc did not compile
+poc: ../Other.mod holds a module: poc finds the modules a module imports itself, through the import path, and -compile takes several files
+exit=1
+$ poc ../Prog.mod Other.sym
+poc: Other.sym: a build takes after the program's file only object files (.o) that poc did not compile
+exit=1
+$ poc ../Prog.mod nosuch.txt
+poc: nosuch.txt: a build takes after the program's file only object files (.o) that poc did not compile
+exit=1
+$ poc ../Prog.mod Other.o
+poc: Other.o is a module's object, found through the import path; it is not linked again
+exit=1
+$ poc -build ../Prog.mod notes.txt
+poc: notes.txt: a build takes after the program's file only object files (.o) that poc did not compile
+exit=1
+$ poc -check ../Prog.mod nosuch.c
+poc: nosuch.c: a module's part in C is not named on the command line; poc compiles <Module>.c found beside <Module>.Mod with the module
+exit=1
+$ poc -check ../Prog.mod notes.txt
+poc: notes.txt: -check takes one file, a module's source
+exit=1
+$ poc -emit-llvm-ir ../Prog.mod ../Other.mod
+poc: ../Other.mod: -emit-llvm-ir takes one file, a module's source
+poc: ../Other.mod holds a module: poc finds the modules a module imports itself, through the import path, and -compile takes several files
+exit=1
+$ poc -show-interface ../Prog.mod Other.o
+poc: Other.o: -show-interface takes one file, a module's source
+exit=1
+$ poc -dump-tokens ../Prog.mod Other.sym
+poc: Other.sym: -dump-tokens takes one file, a module's source
+exit=1
+$ poc helper.cpp
+poc: helper.cpp: a module's part in C++ is not named on the command line; poc compiles <Module>.cpp found beside <Module>.Mod with the module
+exit=1
+$ poc -check helper.c
+poc: helper.c: a module's part in C is not named on the command line; poc compiles <Module>.c found beside <Module>.Mod with the module
+exit=1
+$ poc -compile ../Prog.mod helper.cpp
+poc: helper.cpp: a module's part in C++ is not named on the command line; poc compiles <Module>.cpp found beside <Module>.Mod with the module
+exit=1
+$ poc -library progs ../Prog.mod helper.c
+poc: helper.c: a module's part in C is not named on the command line; poc compiles <Module>.c found beside <Module>.Mod with the module
+exit=1
+$ poc -build ../Prog.mod
+exit=0
+Prog ran

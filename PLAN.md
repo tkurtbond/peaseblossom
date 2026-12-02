@@ -861,41 +861,8 @@ Those fixed while Phase 18 was current, 8-10, are in
 38. An import cycle among source modules is reported as an unknown
     module [fixed]: `doc/history/ongoing-work.md`.
 
-39. **`-build` ignores a file after the program's file that it does not
-    take.** Found 2026-12-02. `CollectBuildFiles` (`src/driver/Poc.Mod`)
-    takes `.obj`, `.opt` and `.cld` files, and for the LLVM back end a `.o`
-    with no `.sym` beside it, and has no `ELSE`: anything else is skipped
-    without a word, even a file that does not exist. `poc -build hello.mod
-    helper.c`, `poc -build hello.mod nosuchfile.c` and `poc -build
-    hello.mod Other.mod` each build `Hello` alone, with status 0. A C file
-    is a module's part only as `<M>.c` beside `<M>.Mod`, and a second
-    module is compiled only if the first imports it, so each was most
-    likely a mistake that should have been reported. `-compile` and
-    `-library` read such a file as a module's source and report its
-    syntax errors (a `.c` gets "expected 'MODULE'"). Wider than `-build`:
-    every one-file command (a file alone, `-build`, `-check`,
-    `-emit-llvm-ir`, the `-dump-` and `-emit-` commands, `-show-interface`)
-    collects what follows its file the same way and drops what it does not
-    take: `poc -check hello.mod nosuch.c` and `poc -emit-llvm-ir hello.mod
-    nosuch.c` say nothing of it, and the VAX's `-build` drops a `.o`.
-    Decided with the user 2026-12-02: (1) after a one-file command's file,
-    any argument not of a kind that command takes is an error naming the
-    file and the kinds it takes (a missing file, a second source, a
-    `.sym`, a `.o` for vax-dec-vms, which names `.obj`); (2) a second file
-    holding a module adds that `-build` compiles a program's imports
-    itself and `-compile` takes several; (3) a `.c` or `.cpp` given to any
-    command, `-compile` and `-library` too, gets its own message: a
-    module's C part is not named on the command line, poc compiles `<M>.c`
-    found beside `<M>.Mod`; (4) poc(1) gets the table below; (5) a fixture
-    with each case, on both targets. Before committing, the user's
-    projects' makefiles (`~/Repos/Oberon`) are searched for a poc command
-    given a file it would now refuse. The table goes under poc(1)'s
-    description of *file*: what poc does with a file by its extension, for
-    each command. Today that is told command by command
-    (`.o` under `-build` and `-library`, `.sym` under `-compile`, `.cld`,
-    `.obj`, `.opt` and `.mar` under vax-dec-vms, `.opt` under `-link`, C
-    parts under FILES), and that any other file is read as a module's
-    source only follows from "A *file* is a module's source".
+39. `-build` ignores a file after the program's file that it does not
+    take [fixed]: `doc/history/ongoing-work.md`.
 
 40. On VAX/VMS, after a warning's or an error's traceback, every line Out
     writes is lost when SYS$OUTPUT is a file it had not opened yet

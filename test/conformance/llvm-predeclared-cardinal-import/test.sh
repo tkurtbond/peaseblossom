@@ -13,7 +13,7 @@ exe=$(basename "$PWD")
 for model in -O2 -OC
 do
   echo "== $model" >>result
-  poc $model -o "$exe" -build ModelUse.mod ModelLib.mod WidthTypes.mod 2>&1 | grep -v '^semantic OK' >>result
+  poc $model -o "$exe" -build ModelUse.mod 2>&1 | grep -v '^semantic OK' >>result
   "./$exe" >>result
   echo "== ModelLib.sym" >>result
   cat ModelLib.sym >>result

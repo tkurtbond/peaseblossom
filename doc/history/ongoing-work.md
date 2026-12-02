@@ -765,6 +765,63 @@ were current are in those phases' records, `doc/history/phases/`.
     hand also `-compile`, `-emit-llvm-ir`, and the VAX target's
     `-compile` and `-library` of a cycle.
 
+39. **[fixed] `-build` ignores a file after the program's file that it does not
+    take.** Found 2026-12-02. `CollectBuildFiles` (`src/driver/Poc.Mod`)
+    takes `.obj`, `.opt` and `.cld` files, and for the LLVM back end a `.o`
+    with no `.sym` beside it, and has no `ELSE`: anything else is skipped
+    without a word, even a file that does not exist. `poc -build hello.mod
+    helper.c`, `poc -build hello.mod nosuchfile.c` and `poc -build
+    hello.mod Other.mod` each build `Hello` alone, with status 0. A C file
+    is a module's part only as `<M>.c` beside `<M>.Mod`, and a second
+    module is compiled only if the first imports it, so each was most
+    likely a mistake that should have been reported. `-compile` and
+    `-library` read such a file as a module's source and report its
+    syntax errors (a `.c` gets "expected 'MODULE'"). Wider than `-build`:
+    every one-file command (a file alone, `-build`, `-check`,
+    `-emit-llvm-ir`, the `-dump-` and `-emit-` commands, `-show-interface`)
+    collects what follows its file the same way and drops what it does not
+    take: `poc -check hello.mod nosuch.c` and `poc -emit-llvm-ir hello.mod
+    nosuch.c` say nothing of it, and the VAX's `-build` drops a `.o`.
+    Decided with the user 2026-12-02: (1) after a one-file command's file,
+    any argument not of a kind that command takes is an error naming the
+    file and the kinds it takes (a missing file, a second source, a
+    `.sym`, a `.o` for vax-dec-vms, which names `.obj`); (2) a second file
+    holding a module adds that `-build` compiles a program's imports
+    itself and `-compile` takes several; (3) a `.c` or `.cpp` given to any
+    command, `-compile` and `-library` too, gets its own message: a
+    module's C part is not named on the command line, poc compiles `<M>.c`
+    found beside `<M>.Mod`; (4) poc(1) gets the table below; (5) a fixture
+    with each case, on both targets. Before committing, the user's
+    projects' makefiles (`~/Repos/Oberon`) are searched for a poc command
+    given a file it would now refuse. The table goes under poc(1)'s
+    description of *file*: what poc does with a file by its extension, for
+    each command. Today that is told command by command
+    (`.o` under `-build` and `-library`, `.sym` under `-compile`, `.cld`,
+    `.obj`, `.opt` and `.mar` under vax-dec-vms, `.opt` under `-link`, C
+    parts under FILES), and that any other file is read as a module's
+    source only follows from "A *file* is a module's source".
+    Fixed as decided: in `src/driver/Poc.Mod`, `CollectBuildFiles`
+    ends in `NotTakenAfterFile`, which names the file and what the
+    command takes after its file (a build for vax-dec-vms: `.cld`,
+    `.obj` and `.opt`; an LLVM build: `.o` that poc did not compile;
+    any other command: one file, a module's source) and, when
+    `HoldsModule` finds the file's text starts with `MODULE` (after
+    blanks and comments; never a `.sym`), adds that poc finds a module's
+    imports itself through the import path and that `-compile` takes
+    several. `IsCFile` and `NotForCFiles` refuse a `.c` or `.cpp` before
+    anything else, given alone, after a one-file command's file, or to
+    `-compile` and `-library` (`ReadMembers`): a module's part in C or
+    C++ is not named, poc compiles the `<Module>.c` or `<Module>.cpp`
+    beside `<Module>.Mod`; for vax-dec-vms, poc compiles no C. poc(1)'s
+    description of *file* has the table of file kinds by ending and
+    command. New fixtures `poc-file-arguments` (the LLVM back end, ending
+    with the program built and run) and `vax-file-arguments` (the VAX
+    target, no guest), each case refused with status 1. The user's
+    projects' makefiles in `~/Repos/Oberon` and `~/Repos/RPG/Tools`
+    give poc no file it now refuses; one fixture did,
+    `llvm-predeclared-cardinal-import`, which named its program's
+    imports after it and now leaves poc to find them.
+
 40. **[fixed] On VAX/VMS, after a warning's or an error's traceback, every
     line Out writes is lost when SYS$OUTPUT is a file it had not opened
     yet.**

@@ -1,0 +1,36 @@
+$ poc -target vax-dec-vms -build ../Prog.mod helper.o
+poc: helper.o: a build for vax-dec-vms takes after the program's file only command tables (.cld), object files (.obj) and options files (.opt)
+exit=1
+$ poc -target vax-dec-vms ../Prog.mod helper.c
+poc: helper.c: poc compiles no C for vax-dec-vms
+exit=1
+$ poc -target vax-dec-vms -build ../Prog.mod ../Other.mod
+poc: ../Other.mod: a build for vax-dec-vms takes after the program's file only command tables (.cld), object files (.obj) and options files (.opt)
+poc: ../Other.mod holds a module: poc finds the modules a module imports itself, through the import path, and -compile takes several files
+exit=1
+$ poc -target vax-dec-vms -build ../Prog.mod nosuch.sym
+poc: nosuch.sym: a build for vax-dec-vms takes after the program's file only command tables (.cld), object files (.obj) and options files (.opt)
+exit=1
+$ poc -target vax-dec-vms -check ../Prog.mod notes.txt
+poc: notes.txt: -check takes one file, a module's source
+exit=1
+$ poc -emit-macro32 ../Prog.mod helper.o
+poc: helper.o: -emit-macro32 takes one file, a module's source
+exit=1
+$ poc -emit-vax-object ../Prog.mod ../Other.mod
+poc: ../Other.mod: -emit-vax-object takes one file, a module's source
+poc: ../Other.mod holds a module: poc finds the modules a module imports itself, through the import path, and -compile takes several files
+exit=1
+$ poc -target vax-dec-vms -check helper.c
+poc: helper.c: poc compiles no C for vax-dec-vms
+exit=1
+$ poc -target vax-dec-vms -compile ../Prog.mod helper.cpp
+poc: helper.cpp: poc compiles no C for vax-dec-vms
+exit=1
+$ poc -target vax-dec-vms -library progs ../Prog.mod helper.c
+poc: helper.c: poc compiles no C for vax-dec-vms
+exit=1
+helper.c
+helper.cpp
+helper.o
+notes.txt
