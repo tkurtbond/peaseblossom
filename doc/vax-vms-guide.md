@@ -585,7 +585,7 @@ of traps says what each covers), with one more, 15:
 | 4 | `NIL pointer dereference` | `%X10000022` |
 | 5 | `type guard failed` | `%X1000002A` |
 | 6 | `no matching WITH guard` | `%X10000032` |
-| 7 | `Too many, or negative number of, elements in dynamic array` | `%X1000003A` |
+| 7 | `Too many, or zero or negative number of, elements in dynamic array` | `%X1000003A` |
 | 8 | `ENTIER argument out of range for LONGINT` | `%X10000042` |
 | 9 | `open array assigned to an array too short for it` | `%X1000004A` |
 | 10 | `assertion failed`, or `assertion failed (n)` | `%X10000052` |

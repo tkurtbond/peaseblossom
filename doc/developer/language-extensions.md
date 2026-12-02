@@ -355,10 +355,11 @@ like voc's), outermost dimension first:
   and a NIL `p` is the usual NIL trap.
 - **`NEW(p, n0, ..., nk-1)`** allocates it, one length per open dimension.
   Like voc a length that is not positive - zero included, though the report
-  says nothing - traps, exit 7 ("Too many, or negative number of, elements
-  in dynamic array", voc's Halt(-20)); so does a size that overflows, which
-  voc silently wraps. A heap that cannot supply the block is not a trap:
-  the pointer is NIL, as for a record. voc rejects a *constant*
+  says nothing - traps, exit 7 ("Too many, or zero or negative number of,
+  elements in dynamic array": voc's Halt(-20), whose message does not say
+  zero); so does a size that overflows, which voc silently wraps. A heap
+  that cannot supply the block traps 11, as for a record (item 15 of
+  `PLAN.md`'s "Ongoing implementation enhancements"). voc rejects a *constant*
   length <= 0 at compile time ("illegal value of constant"), and so does poc
   since Phase 11 ("constant length of NEW must be positive"; `SYSTEM.NEW(v, n)`
   with a constant `n <= 0` too, which voc lets by); a length that is not
@@ -856,7 +857,7 @@ trap's condition value is `%X10000002` plus 8 times the status (16-20 are
 | 4 | NIL dereference: `p^`, `p.f`, `p[i]`, `NIL IS T`, `NIL(T)`, a NIL `WITH` variable, a call of a NIL procedure value, a type-bound call on a NIL receiver (`llvm-pointer-traps`, `llvm-procedure-value-traps`) | `NIL pointer dereference` | Halt(-10), 246 |
 | 5 | Failed type guard (`llvm-pointer-traps`) | `type guard failed` | Halt(-5), 251 |
 | 6 | `WITH` with no matching branch and no `ELSE` (`llvm-pointer-traps`) | `no matching WITH guard` | Halt(-7), 249 |
-| 7 | `NEW(p, n, ...)` or `SYSTEM.NEW(v, n)` with a length that is not positive, or a size that overflows the address space (`llvm-open-array-traps`, `llvm-system-new-trap`) | `Too many, or negative number of, elements in dynamic array` | `NEW`: Halt(-20), 236; `SYSTEM.NEW(v, 0)` is no trap |
+| 7 | `NEW(p, n, ...)` or `SYSTEM.NEW(v, n)` with a length that is not positive, or a size that overflows the address space (`llvm-open-array-traps`, `llvm-system-new-trap`) | `Too many, or zero or negative number of, elements in dynamic array` | `NEW`: Halt(-20), 236; `SYSTEM.NEW(v, 0)` is no trap |
 | 8 | `ENTIER` of a value that does not fit a `LONGINT`, an infinity or a NaN (`llvm-entier-trap`) | `ENTIER argument out of range for LONGINT` | none: wraps |
 | 9 | An open array assigned to a fixed array with fewer elements (`llvm-array-assign-trap`) | `open array assigned to an array too short for it` | Halt(-2), 254 |
 | 10 | A failed `ASSERT(x)` or `ASSERT(x, n)` (`llvm-assert`) | `assertion failed`, or `assertion failed (n)` | "Assertion failure." and " ASSERT code n."; exit `n`, 255 for none or 0 |

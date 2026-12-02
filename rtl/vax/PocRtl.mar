@@ -81,7 +81,7 @@ POC_TX_3:	.ASCIC	/no matching CASE label/
 POC_TX_4:	.ASCIC	/NIL pointer dereference/
 POC_TX_5:	.ASCIC	/type guard failed/
 POC_TX_6:	.ASCIC	/no matching WITH guard/
-POC_TX_7:	.ASCIC	/Too many, or negative number of, elements in dynamic array/
+POC_TX_7:	.ASCIC	/Too many, or zero or negative number of, elements in dynamic array/
 POC_TX_8:	.ASCIC	/ENTIER argument out of range for LONGINT/
 POC_TX_9:	.ASCIC	/open array assigned to an array too short for it/
 POC_TX_10:	.ASCIC	/assertion failed/

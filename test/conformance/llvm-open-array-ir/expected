@@ -180,7 +180,7 @@ LN:
   %tN = or i1 %tN, %tN
   br i1 %tN, label %LN, label %LN
 LN:
-  call void @write(i32 2, ptr @.trap.arraylength, i64 59)
+  call void @write(i32 2, ptr @.trap.arraylength, i64 67)
   call void @exit(i32 7)
   unreachable
 LN:
@@ -217,7 +217,7 @@ LN:
   %tN = or i1 %tN, %tN
   br i1 %tN, label %LN, label %LN
 LN:
-  call void @write(i32 2, ptr @.trap.arraylength, i64 59)
+  call void @write(i32 2, ptr @.trap.arraylength, i64 67)
   call void @exit(i32 7)
   unreachable
 LN:
@@ -248,7 +248,7 @@ LN:
   %tN = or i1 %tN, %tN
   br i1 %tN, label %LN, label %LN
 LN:
-  call void @write(i32 2, ptr @.trap.arraylength, i64 59)
+  call void @write(i32 2, ptr @.trap.arraylength, i64 67)
   call void @exit(i32 7)
   unreachable
 LN:
@@ -336,7 +336,7 @@ LN:
   ret void
 }
 @.trap.nilderef = private unnamed_addr constant [25 x i8] c"NIL pointer dereference\0A\00"
-@.trap.arraylength = private unnamed_addr constant [60 x i8] c"Too many, or negative number of, elements in dynamic array\0A\00"
+@.trap.arraylength = private unnamed_addr constant [68 x i8] c"Too many, or zero or negative number of, elements in dynamic array\0A\00"
 @.trap.noreturn = private unnamed_addr constant [51 x i8] c"function procedure reached its END without RETURN\0A\00"
 @.arraydesc.1 = internal constant { i32, i32, i32, [1 x ptr], [1 x i32] } {
   i32 4,
@@ -526,7 +526,7 @@ LN:
   %tN = or i1 %tN, %tN
   br i1 %tN, label %LN, label %LN
 LN:
-  call void @write(i32 2, ptr @.trap.arraylength, i64 59)
+  call void @write(i32 2, ptr @.trap.arraylength, i64 67)
   call void @exit(i32 7)
   unreachable
 LN:
@@ -558,7 +558,7 @@ LN:
   %tN = or i1 %tN, %tN
   br i1 %tN, label %LN, label %LN
 LN:
-  call void @write(i32 2, ptr @.trap.arraylength, i64 59)
+  call void @write(i32 2, ptr @.trap.arraylength, i64 67)
   call void @exit(i32 7)
   unreachable
 LN:
@@ -585,7 +585,7 @@ LN:
   %tN = or i1 %tN, %tN
   br i1 %tN, label %LN, label %LN
 LN:
-  call void @write(i32 2, ptr @.trap.arraylength, i64 59)
+  call void @write(i32 2, ptr @.trap.arraylength, i64 67)
   call void @exit(i32 7)
   unreachable
 LN:
@@ -673,7 +673,7 @@ LN:
   ret void
 }
 @.trap.nilderef = private unnamed_addr constant [25 x i8] c"NIL pointer dereference\0A\00"
-@.trap.arraylength = private unnamed_addr constant [60 x i8] c"Too many, or negative number of, elements in dynamic array\0A\00"
+@.trap.arraylength = private unnamed_addr constant [68 x i8] c"Too many, or zero or negative number of, elements in dynamic array\0A\00"
 @.trap.noreturn = private unnamed_addr constant [51 x i8] c"function procedure reached its END without RETURN\0A\00"
 @.arraydesc.1 = internal constant { i64, i64, i64, [1 x ptr], [1 x i64] } {
   i64 8,

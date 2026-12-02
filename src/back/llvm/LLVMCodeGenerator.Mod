@@ -244,7 +244,7 @@ MODULE LLVMCodeGenerator;
        the report leaves open), so poc traps rather than hand back a
        block too small for the lengths it records. *)
     lengthTrapGlobal = "@.trap.arraylength";
-    lengthTrapMsg = "Too many, or negative number of, elements in dynamic array";
+    lengthTrapMsg = "Too many, or zero or negative number of, elements in dynamic array";
     lengthTrapExitCode = 7;
     (* Phase 11 step 3 (inventory A4): ENTIER(x) whose value does not fit a
        LONGINT - too large, too small, infinite or a NaN. The report defines
