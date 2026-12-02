@@ -87,6 +87,7 @@ VAXCALLS_OK_LUJHJ2VF:
 	.EXTERNAL	POC_HMUL
 	.EXTERNAL	POC_HDIV
 	.EXTERNAL	POC_HMOD
+	.EXTERNAL	POC_LINES_HANDLER
 
 ; for traps: poc's runtime routine (Phase 16), and the module's name
 	.EXTERNAL	POC_TRAP
@@ -284,7 +285,9 @@ L_10:
 POC_K1_9CE080321D81572D == 0
 
 ; the program's start: the module's initializer, then SS$_NORMAL
+; (first its frame's handler, POC_LINES_HANDLER: PLAN.md, bug 35)
 	.ENTRY	VAXCALLS_MAIN, ^M<>
+	MOVAB	G^POC_LINES_HANDLER, (FP)
 	CALLS	#0, VAXCALLS_INIT
 	MOVL	#1, R0
 	RET

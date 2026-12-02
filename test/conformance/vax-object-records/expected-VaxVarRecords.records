@@ -5,9 +5,9 @@ record 2 HDR
   LNM "Peaseblossom poc"
 record 3 HDR, 38 bytes
   SRC "../vax-var-records/VaxVarRecords.mod"
-record 4 GSD, 492 bytes
+record 4 GSD, 482 bytes
   PSC .  ABS  . align 0 flags 0000 size 000000
-  PSC POC_CODE align 2 flags 00E9 size 0002FC
+  PSC POC_CODE align 2 flags 00E9 size 000303
   PSC POC_CONST align 3 flags 00A9 size 00000E
   PSC POC_DATA align 3 flags 0188 size 000064
   PSC POC_ADDR align 2 flags 0089 size 000024
@@ -20,12 +20,13 @@ record 4 GSD, 492 bytes
   SYM GARBAGECOLLECTEDHEAP_INIT flags 0000 reference
   SYM GARBAGECOLLECTEDHEAP_S_EA118OLO flags 0000 reference
   SYM POC_K1_E6C7C3444E50227B flags 0000 reference
+  SYM POC_LINES_HANDLER flags 0000 reference
   SYM POC_ROOTS flags 0000 reference
   SYM POC_TRAP flags 0000 reference
   SYM VAXRECLIB_COUNT_44VCVTIG flags 0000 reference
   SYM VAXRECLIB_INIT flags 0000 reference
+record 5 GSD, 61 bytes
   SYM VAXRECLIB_NODEDESC_BIFELNCS flags 0000 reference
-record 5 GSD, 29 bytes
   SYM VAXRECLIB_PAIR_DJFN0SFL flags 0000 reference
 record 6 TIR, 485 bytes
   STA_PB 1 0
@@ -191,10 +192,13 @@ record 7 TIR, 488 bytes
   STA_GBL VAXRECLIB_COUNT_44VCVTIG
   STO_PICR
   store immediate 3
-record 8 TIR, 188 bytes
+record 8 TIR, 211 bytes
   STA_PB 3 66
   STO_LD
-  store immediate 5
+  store immediate 4
+  STA_GBL POC_LINES_HANDLER
+  STO_PICR
+  store immediate 3
   STA_GBL GARBAGECOLLECTEDHEAP_INIT
   STO_PICR
   store immediate 4
@@ -240,7 +244,7 @@ record 9 TBT, 250 bytes
   DST routine begin at 1+000000D4 name VAXVARRECORDS_INIT
   DST routine end size 0000020D
   DST routine begin at 1+000002E1 name VAXVARRECORDS_MAIN
-  DST routine end size 0000001B
+  DST routine end size 00000022
   DST line numbers
     PC 1+00000000
     line 17 at 1+00000000

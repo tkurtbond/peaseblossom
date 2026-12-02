@@ -390,6 +390,7 @@ POC_MODULE_HEAD:
 	$JPIDEF
 	$LNMDEF
 	$SSDEF
+	$STSDEF
 
 ; a fixed-length string descriptor of the length bytes at text, made on
 ; the stack, its address in R1
@@ -500,6 +501,22 @@ POC_LINES_EXIT_STATUS:
 	CALLS	#2, POC_PUT_ERROR_LINE
 	CLRL	(R2)
 20$:	RET
+
+; POC_LINES_HANDLER(signal, mechanism): the handler of the program's
+; start, as rtl/vax/PocRtl.mar's (PLAN.md, bug 35): for a severe
+; condition Out's and Err's lines are written now, by POC_LINES_EXIT,
+; which clears them, if POC_LINES_REGISTER has kept them (a program
+; without Out has none); the condition is always resignalled
+	.ENTRY	POC_LINES_HANDLER, ^M<>
+	TSTL	POC_LINES+4
+	BEQL	10$
+	MOVL	4(AP), R0
+	EXTZV	#STS$V_SEVERITY, #STS$S_SEVERITY, 4(R0), R1
+	CMPL	R1, #STS$K_SEVERE
+	BNEQ	10$
+	CALLS	#0, POC_LINES_EXIT
+10$:	MOVL	#SS$_RESIGNAL, R0
+	RET
 
 ; Platform's and Modules' services (rtl/vax/Platform.Mod and Modules.Mod;
 ; design section 15, proposals 3 to 8). A name is passed as its address

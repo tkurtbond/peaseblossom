@@ -44,6 +44,9 @@ VAXLOOPS_N_P63MJPFF:
 VAXLOOPS_DONE_E069NPR7:
 	.BLKB	1
 
+; the symbols it uses of other modules
+	.EXTERNAL	POC_LINES_HANDLER
+
 ; the module's initializer: once only
 	.PSECT	POC_CODE
 	.ENTRY	VAXLOOPS_INIT, ^M<>
@@ -115,7 +118,9 @@ L_8:
 POC_K1_121C530E979510F9 == 0
 
 ; the program's start: the module's initializer, then SS$_NORMAL
+; (first its frame's handler, POC_LINES_HANDLER: PLAN.md, bug 35)
 	.ENTRY	VAXLOOPS_MAIN, ^M<>
+	MOVAB	G^POC_LINES_HANDLER, (FP)
 	CALLS	#0, VAXLOOPS_INIT
 	MOVL	#1, R0
 	RET

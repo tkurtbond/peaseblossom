@@ -42,6 +42,9 @@ L_INITIALISED:
 VAXINCDEC_WORDS_AOOQQ24B:
 	.BLKB	8
 
+; the symbols it uses of other modules
+	.EXTERNAL	POC_LINES_HANDLER
+
 ; for traps: poc's runtime routine (Phase 16), and the module's name
 	.EXTERNAL	POC_TRAP
 	.PSECT	POC_CONST
@@ -155,7 +158,9 @@ L_DONE:
 POC_K1_911B5649E2AA3AAB == 0
 
 ; the program's start: the module's initializer, then SS$_NORMAL
+; (first its frame's handler, POC_LINES_HANDLER: PLAN.md, bug 35)
 	.ENTRY	VAXINCDEC_MAIN, ^M<>
+	MOVAB	G^POC_LINES_HANDLER, (FP)
 	CALLS	#0, VAXINCDEC_INIT
 	MOVL	#1, R0
 	RET

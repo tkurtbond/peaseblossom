@@ -103,6 +103,7 @@ L_ROOTS:
 	.EXTERNAL	VAXFIELDS_NAMED_42L5LUQ2
 	.EXTERNAL	VAXFIELDS_INIT
 	.EXTERNAL	POC_K1_8E4A546BF262CCD5
+	.EXTERNAL	POC_LINES_HANDLER
 	.EXTERNAL	GARBAGECOLLECTEDHEAP_INIT
 	.EXTERNAL	GARBAGECOLLECTEDHEAP_S_EA118OLO
 
@@ -391,8 +392,10 @@ L_BODY:
 POC_K1_B052432AA28A368D == 0
 
 ; the program's start: the module's initializer, then SS$_NORMAL
-; (first the collector's, and the stack's base, its frame's: section 15)
+; (first its frame's handler, POC_LINES_HANDLER: PLAN.md, bug 35)
+; (then the collector's, and the stack's base, its frame's: section 15)
 	.ENTRY	VAXFIELDSUSE_MAIN, ^M<>
+	MOVAB	G^POC_LINES_HANDLER, (FP)
 	CALLS	#0, G^GARBAGECOLLECTEDHEAP_INIT
 	PUSHL	FP
 	CALLS	#1, G^GARBAGECOLLECTEDHEAP_S_EA118OLO

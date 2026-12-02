@@ -85,6 +85,7 @@ L_ROOTS:
 ; the symbols it uses of other modules
 	.EXTERNAL	POC_ROOTS
 	.EXTERNAL	GARBAGECOLLECTEDHEAP_A_A8NV38EI
+	.EXTERNAL	POC_LINES_HANDLER
 	.EXTERNAL	GARBAGECOLLECTEDHEAP_INIT
 	.EXTERNAL	GARBAGECOLLECTEDHEAP_S_EA118OLO
 
@@ -295,8 +296,10 @@ L_8:
 POC_K1_461BBE93A84E8AE5 == 0
 
 ; the program's start: the module's initializer, then SS$_NORMAL
-; (first the collector's, and the stack's base, its frame's: section 15)
+; (first its frame's handler, POC_LINES_HANDLER: PLAN.md, bug 35)
+; (then the collector's, and the stack's base, its frame's: section 15)
 	.ENTRY	VAXTRAPS_MAIN, ^M<>
+	MOVAB	G^POC_LINES_HANDLER, (FP)
 	CALLS	#0, G^GARBAGECOLLECTEDHEAP_INIT
 	PUSHL	FP
 	CALLS	#1, G^GARBAGECOLLECTEDHEAP_S_EA118OLO

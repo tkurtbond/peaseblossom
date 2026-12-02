@@ -33,6 +33,7 @@
 	$IODEF
 	$PSLDEF
 	$SSDEF
+	$STSDEF
 
 ; a fixed-length string descriptor of the length bytes at text, made on
 ; the stack, its address in R1
@@ -774,7 +775,14 @@ POC_LINES_EXIT_STATUS:
 5$:	PUSHL	(R2)
 	PUSHL	POC_LINES
 	CALLS	#2, POC_PUT_LINE
-	CLRL	(R2)
+	BLBS	R0, 8$
+	; not written, as when VMS's traceback holds SYS$OUTPUT, a file
+	; (RMS$_FLK): written to SYS$ERROR instead, so that it is not lost
+	; silently (PLAN.md, bug 35, proposal 3)
+	PUSHL	(R2)
+	PUSHL	POC_LINES
+	CALLS	#2, POC_PUT_ERROR_LINE
+8$:	CLRL	(R2)
 10$:	MOVL	POC_LINES+12, R2
 	TSTL	(R2)
 	BEQL	20$
@@ -786,7 +794,8 @@ POC_LINES_EXIT_STATUS:
 
 ; POC_WRITE_LINES: Out's and Err's lines written now, as POC_LINES_EXIT
 ; writes them, if LineOutput has registered them; for a routine about to
-; end the program by LIB$STOP (GarbageCollectedHeap's OutOfMemory). VMS's
+; end the program by LIB$STOP (GarbageCollectedHeap's OutOfMemory), and
+; for POC_LINES_HANDLER, below, on any severe condition. VMS's
 ; traceback opens SYS$OUTPUT itself when the program has not, and the exit
 ; handler's line is then lost; written first, it is kept, and the
 ; traceback goes to SYS$ERROR only (PLAN.md, "Ongoing implementation
@@ -796,6 +805,28 @@ POC_LINES_EXIT_STATUS:
 	BEQL	10$
 	CALLS	#0, POC_LINES_EXIT
 10$:	RET
+
+; POC_LINES_HANDLER(signal, mechanism): the condition handler of the
+; program's start, which <MAIN>_MAIN establishes in its own frame (PLAN.md,
+; bug 35, proposal 2). For a severe condition, a fault such as FLTDIV_F
+; or an access violation, or any LIB$STOP, which makes its condition
+; severe, Out's and Err's lines are written now, by POC_WRITE_LINES,
+; before VMS's message and traceback, which would otherwise take
+; SYS$OUTPUT first and lose them. Any other condition leaves them, since
+; the program goes on (SS$_UNWIND among them: its severity is warning).
+; The condition is always resignalled, so the message and traceback are
+; VMS's. A handler the program establishes in its module's body, or
+; below, is offered the condition first. A coroutine's stack is chained
+; to this frame (POC_COROUTINE_FRAME's chain, the stack base), and an
+; AST's frames to those it interrupted, so their conditions reach it too
+	.ENTRY	POC_LINES_HANDLER, ^M<>
+	MOVL	4(AP), R0
+	EXTZV	#STS$V_SEVERITY, #STS$S_SEVERITY, 4(R0), R1
+	CMPL	R1, #STS$K_SEVERE
+	BNEQ	10$
+	CALLS	#0, POC_WRITE_LINES
+10$:	MOVL	#SS$_RESIGNAL, R0
+	RET
 
 	.PSECT	POC_CONST
 POC_OUT_NAME:

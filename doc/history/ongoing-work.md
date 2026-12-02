@@ -571,6 +571,123 @@ were current are in those phases' records, `doc/history/phases/`.
     asking for the name without `@`; `llvm-gc-collect`, built for x86_64
     and for i686 (`llvm-i686-runtime`), is its test.
 
+35. **[fixed] On VAX/VMS, a fault or `LIB$STOP` loses the line Out is
+    keeping when the program has written nothing to SYS$OUTPUT yet**. Found
+    2026-11-30, running `llvm-heap-exhausted` on the guest ("Ongoing
+    implementation enhancements", 15): `Out.String("before ")` and then
+    `LIB$STOP` printed VMS's message and traceback, in the SYS$OUTPUT
+    file and the SYS$ERROR one, and no "before ". The exit handler
+    (`POC_LINES_EXIT`) runs, but VMS's traceback has opened SYS$OUTPUT
+    first, and the line it writes is lost: the file has one version, the
+    traceback's. After a whole line has been written, the kept line does
+    come out, after the traceback, which then goes to SYS$ERROR only (a
+    guest probe, cases 0 to 3, with and without the heap). Item 15's
+    `OutOfMemory` writes the lines first (`POC_WRITE_LINES`). Any other
+    severe condition still loses the line: a fault (`FLTOVF_F` in
+    `llvm-entier-trap`'s case 5, whose `expected-vax` note records the
+    traceback's place) or a `LIB$STOP` in a program's or VMS's own
+    code.
+
+    Proposals (2026-12-01, for the user's approval; nothing built yet):
+
+    - **The likely cause.** In the suite SYS$OUTPUT is a disk file
+      (`DEFINE/USER_MODE SYS$OUTPUT <run>.OUT`), not a process-permanent
+      file. On its first call `LIB$PUT_OUTPUT` opens the existing file at
+      its end, or creates one (VMS 5.0 LIB$ manual, LIB-311), and VMS's
+      traceback opens SYS$OUTPUT too (Internals and Data Structures 5.2,
+      5.7.1). Whichever opens it first keeps it open for writing until
+      the image's rundown, and the other's open fails: the traceback
+      first loses the exit handler's line (this bug), Out first sends
+      the traceback to SYS$ERROR only (the probe's cases after a whole
+      line, and `expected-vax-entiertrap-8.out`'s note). A terminal,
+      process-permanent, should then lose nothing.
+    - **Proposal 1: confirm it.** A guest probe, with a copy of
+      `PocRtl.mar` whose `POC_LINES_EXIT` writes `LIB$PUT_OUTPUT`'s
+      status to SYS$ERROR, run with SYS$OUTPUT a file defined
+      `/USER_MODE` and with it a command procedure's `/OUTPUT=` log
+      (process-permanent). Expected: a file-locked status (`RMS$_FLK`)
+      in the first, the line kept in the second.
+
+      Run 2026-12-01, confirmed: a program writes "before " and divides
+      a `REAL` by zero (`FLTDIV_F`). With SYS$OUTPUT a file defined
+      `/USER_MODE`, the exit handler's `LIB$PUT_OUTPUT` returned
+      `%X0001828A`, `RMS$_FLK`, and the file held only the message and
+      traceback. With SYS$OUTPUT the procedure's `/OUTPUT=` log, it
+      returned `%X00000001`, and "before " came out, after the
+      traceback. The cause above is the cause. Proposals 2 and 3
+      approved by the user 2026-12-02.
+    - **Proposal 2: the fix, a handler in `<MAIN>_MAIN`'s frame.**
+      `POC_LINES_HANDLER`, in `PocRtl.mar`, calls `POC_WRITE_LINES` for a
+      condition of severity severe (4) other than `SS$_UNWIND`, and
+      always returns `SS$_RESIGNAL`, so VMS's message and traceback stay
+      as they are, and the kept line comes out before them, in its
+      place. Severe only: `LIB$STOP` forces every condition to severe
+      before calling each handler (LIB$ manual, LIB-395), a fault such as
+      `FLTDIV_F` or an access violation is severe, and a warning or
+      error continues, so writing then would split the line. The code
+      generator puts `MOVAB G^POC_LINES_HANDLER, (FP)` first in
+      `<MAIN>_MAIN` (7 bytes in every program). The module body runs in
+      `<MAIN>_INIT`'s frame, so a handler the program establishes there
+      (`Conditions.Establish`) is offered the condition first; a
+      condition in an AST searches the frames the AST interrupted, so it
+      reaches this one too. The proposal had `CoroutineSwitch.mar` set
+      the same handler in each new stack's first frame, thinking a
+      coroutine's frames end at `POC_COROUTINE_START`; built otherwise, a
+      coroutine needs nothing of its own. `Coroutines.Init` gives each new
+      stack a first frame whose saved FP is the main stack's base,
+      `GarbageCollectedHeap.StackBase()`, the frame of `<MAIN>_MAIN`, so
+      the search goes on from a coroutine's frames into main's and finds
+      the handler there (which covers `Tasks`); and the frame the proposal
+      meant is gone by `RET` before `POC_COROUTINE_START` runs. Seen on the
+      guest: a fault in a coroutine keeps its line, and the traceback
+      names the coroutine's body, `COROUTINES` and `COROUTINESWITCH`.
+      `OutOfMemory`'s own `POC_WRITE_LINES` stays; the handler's call
+      then writes nothing. All 68 main modules' `expected-vax*.mar`, and
+      their `.image` files (MACRO's, by `tools/vax-macro-image`, which
+      poc's objects match), changed, and were approved by the user
+      2026-12-02.
+    - **Proposal 3: a fallback.** When `POC_LINES_EXIT`'s write of Out's
+      line fails, it writes the line to SYS$ERROR instead, so no line is
+      lost silently (its status is now ignored). Seen on the guest, with
+      SYS$OUTPUT a file in a directory that does not exist: the line came
+      out in the SYS$ERROR file.
+    - **The fixture, `vax-kept-line`** (approved by the user 2026-12-02):
+      `KeptLine.mod` writes "before " and then, by its argument, ends
+      normally (0), faults in its body (1), calls `LIB$STOP` (2), faults
+      in a coroutine (3) or signals a warning and goes on (4); built by
+      `poc -build`, run on the guest with SYS$OUTPUT and SYS$ERROR two
+      files, every version of each shown, and last case 0 with SYS$OUTPUT
+      in a directory that does not exist. Cases 0 to 3 keep the line in
+      SYS$OUTPUT, before the traceback, which goes to SYS$ERROR; the last
+      run writes it to SYS$ERROR. Case 4 loses all of Out's output, the
+      kept line and the line after it: bug 40. `make test-vax` passed
+      2026-12-02, 696 runs, none failed.
+    - **Considered and rejected.** `POC_LINES_REGISTER` opening SYS$OUTPUT
+      at once: it needs a RMS stream of poc's own in place of
+      `LIB$PUT_OUTPUT`, which would clash with a program's own calls of
+      it, and the traceback would go to SYS$ERROR only in every program
+      using Out, changing many expected files. A `LIB$INITIALIZE`
+      routine establishing the handler: the 5.0 LIB$ manual (chapter 7)
+      discourages it, and its psect must be in the main image, not the
+      POCRTL shareable one. `$SETEXV`: the primary and secondary vectors
+      are called before the program's own handlers, and the last-chance
+      one is never reached, since the catch-all handler exits first.
+
+    Fixed as proposed (2 and 3): `POC_LINES_HANDLER` and
+    `POC_LINES_EXIT`'s fallback in `rtl/vax/PocRtl.mar`, the `MOVAB` in
+    `VaxCodeGenerator.Mod`, `doc/developer/vax-macro32-backend.md`
+    section 6. `tools/vax-runtime-stub.mar`, which the guest fixtures
+    link in place of the runtime, has the handler too, writing only once
+    `POC_LINES_REGISTER` has kept the lines (a program without Out has
+    none). The new `.MAR` lines move the line numbers in the fixtures'
+    debugger scripts and logs (`.dbg`, `.log`) and in the VAX/VMS Guide's
+    `faultdebug` session, and the object dumps (`.records`) and
+    `vax-library`'s count of universal symbols (693) change; all
+    approved by the user 2026-12-02. The gate passed on atla, cymoril,
+    artos and alerik (560 fixtures each, check-opt2 on atla), but for
+    `vax-tasks-terminal` on atla in `make check`, a tick 1.4 s late on
+    the busy guest, which passed in check-opt2 and again alone.
+
 36. **`llvm-gc-collect` traps 11 on arm64** [fixed]. Found 2026-11-30
     by rackhir's run of `b41e4f9` (item 15 of "Ongoing implementation
     enhancements"): section 6 fills the heap with a list, lets it go and

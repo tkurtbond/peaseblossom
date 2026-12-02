@@ -5,9 +5,9 @@ record 2 HDR
   LNM "Peaseblossom poc"
 record 3 HDR, 19 bytes
   SRC "VaxDebugTypes.mod"
-record 4 GSD, 434 bytes
+record 4 GSD, 456 bytes
   PSC .  ABS  . align 0 flags 0000 size 000000
-  PSC POC_CODE align 2 flags 00E9 size 0005EC
+  PSC POC_CODE align 2 flags 00E9 size 0005F3
   PSC POC_CONST align 3 flags 00A9 size 00001E
   PSC POC_DATA align 3 flags 0188 size 0000C8
   PSC POC_ADDR align 2 flags 0089 size 000070
@@ -20,6 +20,7 @@ record 4 GSD, 434 bytes
   SYM VAXDEBUGTYPES_POINT3_IQ29820P flags 000A section 4 value 00000010
   SYM VAXDEBUGTYPES_POINT_OETDOS9G flags 000A section 4 value 00000000
   SYM VAXDEBUGTYPES_SEGMENT_35MRVHN7 flags 000A section 4 value 00000038
+  SYM POC_LINES_HANDLER flags 0000 reference
   SYM POC_ROOTS flags 0000 reference
   SYM POC_TRAP flags 0000 reference
 record 5 TIR, 494 bytes
@@ -273,7 +274,7 @@ record 7 TIR, 476 bytes
   STA_PW 3 152
   STO_LD
   store immediate 4
-record 8 TIR, 480 bytes
+record 8 TIR, 482 bytes
   STA_PB 3 104
   STO_LD
   store immediate 2
@@ -339,7 +340,10 @@ record 8 TIR, 480 bytes
   store immediate 22
   STA_PB 3 116
   STO_LD
-  store immediate 12
+  store immediate 4
+  STA_GBL POC_LINES_HANDLER
+  STO_PICR
+  store immediate 10
   STA_PB 2 0
   CTL_SETRB
   store immediate 30
@@ -378,10 +382,10 @@ record 8 TIR, 480 bytes
   STA_PB 4 56
   STO_PIDR
   store immediate 12
+record 9 TIR, 31 bytes
   STA_PB 4 72
   STO_PIDR
   store immediate 16
-record 9 TIR, 10 bytes
   STA_PB 4 92
   STO_PIDR
   store immediate 4
@@ -500,7 +504,7 @@ record 21 DBG, 9 bytes
 record 22 TBT, 144 bytes
   DST routine end size 0000009F
   DST routine begin at 1+000005E1 name VAXDEBUGTYPES_MAIN
-  DST routine end size 0000000B
+  DST routine end size 00000012
   DST line numbers
     PC 1+00000000
     line 34 at 1+00000000

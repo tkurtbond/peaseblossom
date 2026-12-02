@@ -428,7 +428,12 @@ Proposal, one `.mar` file per module:
   with a bare `.END`. The main module is the program's last (the one
   named on poc's command line). It is a routine, not a jump into
   `_INIT`, so that Phase 16 can run the modules' cleanup there first.
-  Done (step 8).
+  Done (step 8). Since 2026-12-02 (`PLAN.md`, "Ongoing bug fixing", 35)
+  its first instruction is `MOVAB G^POC_LINES_HANDLER, (FP)`, which makes
+  `PocRtl.mar`'s `POC_LINES_HANDLER` its frame's condition handler: on a
+  severe condition it writes the lines Out and Err are keeping, then
+  resignals, so that VMS's traceback, which would take SYS$OUTPUT first,
+  does not lose them.
 - `.IDENT` carries the module key, so a map or `ANALYZE/OBJECT` shows which
   `.sym` the object was built from.
 
@@ -2223,7 +2228,8 @@ program prints the same on Linux and on the guest.
   imports' initializers, and the collector reads the list from
   `POC_ROOT_TABLES`.
 - *The program's start*, when the program calls `NEW`, calls the
-  collector's initializer and then `SetStackBase` with its own `FP`,
+  collector's initializer (after setting its frame's handler, §6) and
+  then `SetStackBase` with its own `FP`,
   before the main module's initializer. Since 2026-10-28 (`PLAN.md`,
   "Ongoing bug fixing", 11) it does so too when the program has
   `GarbageCollectedHeap`, or a module from a library whose manifest says

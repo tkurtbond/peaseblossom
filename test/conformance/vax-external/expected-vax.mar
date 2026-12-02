@@ -59,6 +59,7 @@ VAXEXTERNAL_CODE_NGHGJDGI:
 	.EXTERNAL	SYS$SETEF
 	.EXTERNAL	LIB$FREE_EF
 	.EXTERNAL	SYS$EXIT
+	.EXTERNAL	POC_LINES_HANDLER
 
 ; the module's initializer: once only
 	.PSECT	POC_CODE
@@ -93,7 +94,9 @@ L_BODY:
 POC_K1_3EA65217A00D7991 == 0
 
 ; the program's start: the module's initializer, then SS$_NORMAL
+; (first its frame's handler, POC_LINES_HANDLER: PLAN.md, bug 35)
 	.ENTRY	VAXEXTERNAL_MAIN, ^M<>
+	MOVAB	G^POC_LINES_HANDLER, (FP)
 	CALLS	#0, VAXEXTERNAL_INIT
 	MOVL	#1, R0
 	RET

@@ -43,6 +43,9 @@ VAXBLOCKMOVES_Y_HTCVJJI4:
 VAXBLOCKMOVES_R_HTCVJHE5:
 	.BLKB	200
 
+; the symbols it uses of other modules
+	.EXTERNAL	POC_LINES_HANDLER
+
 ; its string constants
 	.PSECT	POC_CONST
 L_STR_1:
@@ -97,7 +100,9 @@ L_BODY:
 POC_K1_B5EBF521476B9DA5 == 0
 
 ; the program's start: the module's initializer, then SS$_NORMAL
+; (first its frame's handler, POC_LINES_HANDLER: PLAN.md, bug 35)
 	.ENTRY	VAXBLOCKMOVES_MAIN, ^M<>
+	MOVAB	G^POC_LINES_HANDLER, (FP)
 	CALLS	#0, VAXBLOCKMOVES_INIT
 	MOVL	#1, R0
 	RET
