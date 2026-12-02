@@ -26,7 +26,12 @@
 #      as MACRO-32, is a line of the .mar.
 #   B  each VAX fixture's vax_mar line: -emit-macro32 with its options
 #   C  each fixture whose test.sh runs only poc [-strict] [-O2|-OC] -check
-#      <file>, those commands in order, each with -target vax-dec-vms
+#      <file>, those commands in order, each with -target vax-dec-vms and
+#      -import-path ../rtlsymo2 (../rtlsymoc under -OC): rtl/vax's
+#      interfaces, since -check reads an import only from a .sym, never
+#      from its source. They are made here, under each size model
+#      (-emit-macro32, its .mar thrown away), and the guest gets the same
+#      files, in [.GUESTPOC.RTLSYMO2] and [.GUESTPOC.RTLSYMOC]
 #
 # -only keeps the fixtures whose names match the regular expression (grep's).
 # Each item is a directory of its own on the guest, [.GUESTPOC.<id>],
@@ -132,7 +137,8 @@ for t in "$conformance"/*/test.sh; do
   body=$(grep -v '^[[:space:]]*#\|^\. \|^[[:space:]]*$\|^: >result$' "$t")
   [ -n "$body" ] || continue
   echo "$body" | grep -qv '^poc \(-strict \|-O2 \|-OC \)*-check [A-Za-z0-9_./-]* >>*result 2>&1$' && continue
-  echo "$body" | sed 's/^poc \(.*\) -check \([^ ]*\) .*/\1 -target vax-dec-vms -check \2/; s/^poc -check \([^ ]*\) .*/-target vax-dec-vms -check \1/' \
+  echo "$body" | sed 's/^poc \(.*\) -check \([^ ]*\) .*/\1 -target vax-dec-vms -check \2/; s/^poc -check \([^ ]*\) .*/-target vax-dec-vms -check \1/' |
+    sed 's/^\(.*-OC .*\)-check /\1-import-path ..\/rtlsymoc -check /; / -import-path /!s/-check /-import-path ..\/rtlsymo2 -check /' \
     >"$work/cmds"
   add_item C "$fixture" . check
 done
@@ -182,6 +188,26 @@ cp "$ROOT/rtl/vax/PocRtl.mar" "$uploads/V1F1.TXT"; echo "V1F1.TXT POCRTL.MAR" >>
 k=0
 for f in "$ROOT"/rtl/vax/*.Mod; do
   cp "$f" "$uploads/RTLF$k.TXT"; echo "RTLF$k.TXT $(upper "$(basename "$f")")" >>"$work/rtl.moves"; k=$((k + 1))
+done
+
+# group C's interfaces of rtl/vax, under each size model, as V1 would
+# write them; on the guest as RSO2F<k>.TXT and RSOCF<k>.TXT
+: >"$work/rtlsym.moves"
+for model in O2 OC; do
+  lower=$(echo "$model" | tr A-Z a-z)
+  d=$work/host/rtlsym$lower
+  mkdir -p "$d"
+  for f in "$ROOT"/rtl/vax/*.Mod; do
+    poc -$model -target vax-dec-vms -import-path "$d" -import-path "$ROOT/rtl/vax" -output-dir "$d" \
+      -emit-macro32 "$f" >/dev/null 2>"$work/rtlsym.err" \
+      || { echo "vax-guest-poc: rtl/vax's interfaces did not build under -$model:" >&2; cat "$work/rtlsym.err" >&2; exit 1; }
+  done
+  rm -f "$d"/*.mar
+  k=0
+  for f in "$d"/*.sym; do
+    cp "$f" "$uploads/RS${model}F$k.TXT"
+    echo "RS${model}F$k.TXT RTLSYM$model $(upper "$(basename "$f")")" >>"$work/rtlsym.moves"; k=$((k + 1))
+  done
 done
 
 # the objects' creation time, on both sides
@@ -236,7 +262,10 @@ $ RES = HOME + "RESULTS.TXT"
 $ GOSUB REMOVE_TREE
 $ CREATE/DIRECTORY [.GUESTPOC.POC]
 $ CREATE/DIRECTORY [.GUESTPOC.RTL]
+$ CREATE/DIRECTORY [.GUESTPOC.RTLSYMO2]
+$ CREATE/DIRECTORY [.GUESTPOC.RTLSYMOC]
 DCL
+  while read -r up dir name; do echo "\$ RENAME/NOLOG $up [.GUESTPOC.$dir]$name"; done <"$work/rtlsym.moves"
   while read -r up name; do echo "\$ RENAME/NOLOG $up [.GUESTPOC.POC]$name"; done <"$work/v1.moves"
   while read -r up name; do echo "\$ RENAME/NOLOG $up [.GUESTPOC.RTL]$name"; done <"$work/rtl.moves"
   cat <<'DCL'
