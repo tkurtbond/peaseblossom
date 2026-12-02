@@ -354,7 +354,7 @@ MODULE Modules;
     | -13: Say("Arithmetic overflow/underflow.")
     | -14: Say("Invalid function argument.")
     | -15: Say("Internal error, e.g. Type descriptor size mismatch.")
-    | -20: Say("Too many, or negative number of, elements in dynamic array.")
+    | -20: Say("Too many, or zero or negative number of, elements in dynamic array.")
     ELSE
     END
   END SayHaltCode;

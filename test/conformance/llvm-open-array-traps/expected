@@ -23,19 +23,19 @@ ANIL pointer dereference
 
 exit=4
 == zerolength
-AToo many, or negative number of, elements in dynamic array
+AToo many, or zero or negative number of, elements in dynamic array
 
 exit=7
 == negativelength
-AToo many, or negative number of, elements in dynamic array
+AToo many, or zero or negative number of, elements in dynamic array
 
 exit=7
 == zeroinner
-AToo many, or negative number of, elements in dynamic array
+AToo many, or zero or negative number of, elements in dynamic array
 
 exit=7
 == overflow
-AToo many, or negative number of, elements in dynamic array
+AToo many, or zero or negative number of, elements in dynamic array
 
 exit=7
 == toobig

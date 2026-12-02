@@ -1,3 +1,10 @@
+;; Changed by Claude, 2026-12-01, for the zero-length NEW message fix
+;; (rtl/vax/Modules.Mod); reviewed by the user, 2026-12-01. What changed:
+;; - Halt's text for code -20 is now "Too many, or zero or negative
+;;   number of, elements in dynamic array.", which MACRO-32's line length
+;;   makes poc split over two .ASCII lines (L_STR_24); its length, with
+;;   the 0X, is 68 where it was 60 (MOVL #68, -4(FP)).
+;; The rest is as reviewed before:
 ;; Written by Claude, 2026-10-14, for Phase 17 (design section 20,
 ;; proposal 8, approved by the user); reviewed by the user, 2026-10-14. It
 ;; replaces the file the user reviewed on 2026-10-13. Why this is right:
@@ -216,7 +223,8 @@ L_STR_23:
 	.ASCII	/Internal error, e.g. Type descriptor size mismatch./
 	.BYTE	0
 L_STR_24:
-	.ASCII	/Too many, or negative number of, elements in dynamic array./
+	.ASCII	/Too many, or zero or negative number of, elements in dynamic/
+	.ASCII	/ array./
 	.BYTE	0
 L_STR_25:
 	.ASCII	/Terminated by Halt(/
@@ -2005,7 +2013,7 @@ L_216:
 ; line 357
 	MOVL	#2, -12(FP)
 	MOVAB	L_STR_24, -8(FP)
-	MOVL	#60, -4(FP)
+	MOVL	#68, -4(FP)
 	CALLG	-12(FP), MODULES_SAY_QN767FT7
 	JMP	L^L_200
 L_199:

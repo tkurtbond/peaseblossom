@@ -1,4 +1,4 @@
 a block of 16 bytes
-Too many, or negative number of, elements in dynamic array
+Too many, or zero or negative number of, elements in dynamic array
 
 exit=7

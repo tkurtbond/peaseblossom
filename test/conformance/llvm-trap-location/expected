@@ -20,7 +20,7 @@ exit=5
 traplocation.mod:48:8: no matching WITH guard (in traplocation, module body)
 exit=6
 == -O2 case 7
-traplocation.mod:50:16: Too many, or negative number of, elements in dynamic array (in traplocation, module body)
+traplocation.mod:50:16: Too many, or zero or negative number of, elements in dynamic array (in traplocation, module body)
 exit=7
 == -O2 case 8
 traplocation.mod:51:32: ENTIER argument out of range for LONGINT (in traplocation, module body)
@@ -68,7 +68,7 @@ exit=5
 traplocation.mod:48:8: no matching WITH guard (in traplocation, module body)
 exit=6
 == -OC case 7
-traplocation.mod:50:16: Too many, or negative number of, elements in dynamic array (in traplocation, module body)
+traplocation.mod:50:16: Too many, or zero or negative number of, elements in dynamic array (in traplocation, module body)
 exit=7
 == -OC case 8
 traplocation.mod:51:32: ENTIER argument out of range for LONGINT (in traplocation, module body)

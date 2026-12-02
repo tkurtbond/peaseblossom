@@ -681,7 +681,7 @@ reported at the index, and a NIL pointer or procedure at the designator.
 | 4 | A `NIL` dereference: `p^`, `p.f`, `p[i]`, `NIL IS T`, `NIL(T)`, a `NIL` `WITH` variable, a call of a `NIL` procedure value, a type-bound call on a `NIL` receiver | `NIL pointer dereference` |
 | 5 | A type guard that fails | `type guard failed` |
 | 6 | `WITH` with no matching branch and no `ELSE` | `no matching WITH guard` |
-| 7 | `NEW(p, n, ...)` or `SYSTEM.NEW(v, n)` with a length that is not positive, or a size beyond the address space | `Too many, or negative number of, elements in dynamic array` |
+| 7 | `NEW(p, n, ...)` or `SYSTEM.NEW(v, n)` with a length that is not positive, or a size beyond the address space | `Too many, or zero or negative number of, elements in dynamic array` |
 | 8 | `ENTIER` of a value that does not fit a `LONGINT`, an infinity or a NaN | `ENTIER argument out of range for LONGINT` |
 | 9 | An open array assigned to a fixed array with fewer elements | `open array assigned to an array too short for it` |
 | 10 | `ASSERT` whose condition is `FALSE` | `assertion failed`, or `assertion failed (n)` |
