@@ -10,8 +10,8 @@ MODULE KeptLine;
        1  an access violation in the module's body
        2  LIB$STOP of SS$_ABORT
        3  an access violation in a coroutine
-       4  LIB$SIGNAL of a warning, SS$_ENDOFFILE, after which the program
-          goes on and ends its line, a warning left alone (lost: bug 40) *)
+       4  LIB$SIGNAL of a warning, SS$_ENDOFFILE: the program goes on, and
+          its lines go to SYS$ERROR, the traceback has SYS$OUTPUT (bug 40) *)
   IMPORT SYSTEM, Args, Coroutines, Out;
 
   CONST
@@ -43,6 +43,7 @@ BEGIN
     Coroutines.Transfer(main, worker)
   ELSIF case = 4 THEN
     Signal(endOfFile);
-    Out.String("after"); Out.Ln
+    Out.String("after"); Out.Ln;
+    Out.String("next"); Out.Ln
   END
 END KeptLine.

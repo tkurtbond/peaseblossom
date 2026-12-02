@@ -56,6 +56,9 @@ module name     routine name                     line       rel PC    abs PC
 KEPTLINE        KEPTLINE_INIT                      45      xxxxxxxx  xxxxxxxx
 KEPTLINE        KEPTLINE_MAIN                              xxxxxxxx  xxxxxxxx
 -- SYS$ERROR
+- ;2
+before after
+next
 - ;1
 %SYSTEM-W-ENDOFFILE, end of file
 %TRACE-W-TRACEBACK, symbolic stack dump follows

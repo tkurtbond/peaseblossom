@@ -3,10 +3,10 @@
 # PLAN.md, bug 35: on VAX/VMS the line Out is keeping is not lost when the
 # program ends by a severe condition, a fault or LIB$STOP, in its body or
 # in a coroutine, before it has written anything to SYS$OUTPUT, a file;
-# a warning is left alone (and its traceback still loses Out's lines: bug
-# 40); and when SYS$OUTPUT cannot be written at all,
-# the exit handler writes the line to SYS$ERROR (see KeptLine.mod and
-# guest-run.com). Built by poc -build with -link COROUTINESWITCH.OBJ, the
+# a warning is left alone, and when its traceback has taken SYS$OUTPUT,
+# Out's lines go to SYS$ERROR (bug 40); and when SYS$OUTPUT cannot be
+# written at all, the exit handler's line goes to SYS$ERROR (see
+# KeptLine.mod and guest-run.com). Built by poc -build with -link COROUTINESWITCH.OBJ, the
 # switch, which guest-run.com assembles from rtl/vax/CoroutineSwitch.mar,
 # and run on the guest (vax_do), with the code addresses masked
 # (vax_mask). Only poc's own objects, not vax_build's two ways: MACRO's
