@@ -1870,7 +1870,7 @@ Those fixed while Phase 18 was current, 8-10, are in
       a whole row, a whole field array and a variable index still use
       the copy.
 
-33. **`vax-asts-heap` can count too few collections**. Found
+33. **`vax-asts-heap` can count too few collections** [fixed]. Found
     2026-11-20, in the 0.15.0 gate on atla (`tools/check-hosts`): the
     objects build's run of `AstHeap` printed "collections during the
     run: 2" for the expected "3 or more", twice in `guest-run.com`; the
@@ -1880,7 +1880,12 @@ Those fixed while Phase 18 was current, 8-10, are in
     program's own checks (bad batches, bad lists) were 0. To fix: have
     the main line run until a number of collections has happened (with a
     limit of passes), or ask for "1 or more", which still shows
-    collections while ASTs allocate.
+    collections while ASTs allocate. Fixed: the main line goes on past
+    its 200 batches until 3 collections have happened
+    (`collectionsWanted`), but never past 2000 batches (`batchLimit`,
+    about 20 s), so the count no longer depends on how fast the guest
+    runs. `make test-vax-asts` (each of its five fixtures 20 times)
+    passed.
 
 34. **[fixed] A module that declares `GarbageCollectedHeap.Allocate` as
     an external and also allocates gets it declared twice in its `.ll`**.

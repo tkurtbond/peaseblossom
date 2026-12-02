@@ -11,6 +11,9 @@ MODULE AstHeap;
   CONST
     batchNodes = 16;
     wanted = 200; (* batches checked before the end *)
+    collectionsWanted = 3; (* and collections, so the count does not
+      depend on how fast the guest runs (PLAN.md, bug 33) *)
+    batchLimit = 2000; (* but never more batches than this, about 20 s *)
     ownNodes = 500;
     tick = -100000; (* 10 ms, as a delta time in 100-ns units *)
 
@@ -54,7 +57,9 @@ MODULE AstHeap;
 BEGIN
   collectionsBefore := GarbageCollectedHeap.CollectionCount();
   status := SetTimer(0, tick, Tick, 0, 0);
-  WHILE checked < wanted DO
+  WHILE ((checked < wanted)
+         OR (GarbageCollectedHeap.CollectionCount() - collectionsBefore < collectionsWanted))
+        & (checked < batchLimit) DO
     own := NIL;
     FOR i := 1 TO ownNodes DO NEW(node); node.value := i; node.next := own; own := node END;
     sum := 0; count := 0; node := own;
@@ -82,9 +87,10 @@ BEGIN
   Out.String("bad batches: "); Out.Int(badBatches, 0); Out.Ln;
   Out.String("bad lists of the main line: "); Out.Int(badOwn, 0); Out.Ln;
   Out.String("collections during the run: ");
-  (* how many depends on how the timer falls among the main line's NEWs
-     (4 to 6 seen); enough to show collections while ASTs allocate *)
-  IF GarbageCollectedHeap.CollectionCount() - collectionsBefore >= 3 THEN Out.String("3 or more")
+  (* the main line goes on until there have been collectionsWanted, so
+     fewer means batchLimit came first *)
+  IF GarbageCollectedHeap.CollectionCount() - collectionsBefore >= collectionsWanted THEN
+    Out.Int(collectionsWanted, 0); Out.String(" or more")
   ELSE Out.Int(GarbageCollectedHeap.CollectionCount() - collectionsBefore, 0)
   END;
   Out.Ln
