@@ -577,13 +577,15 @@ released with four fixes as **Peaseblossom 0.2.0 on 2026-10-04** (tag
 `v0.2.0`, made as `doc/developer/DEVELOPER.md` section 7 says). Read-only
 parameters, `OutStr` and `InStr`, and one fix, from `PLAN.md`'s
 "Ongoing" sections, were released as **Peaseblossom 0.3.0 on
-2026-10-05** (tag `v0.3.0`; the record is in `PLAN.md`, "Peaseblossom
-0.3.0"), and **0.3.1** followed the same day with one fix (`-install-library`
-over a copy an older poc wrote; tag `v0.3.1`). Libraries that record
+2026-10-05** (tag `v0.3.0`; the record is in
+`doc/history/phases/phase-15.md`, "Peaseblossom 0.3.0"), and **0.3.1**
+followed the same day with one fix (`-install-library` over a copy an older
+poc wrote; tag `v0.3.1`). Libraries that record
 their link arguments, C++ parts, a complete `-help`, the documents as
 HTML and PDF, and a fix were released as **Peaseblossom 0.4.0 on
-2026-10-06** (tag `v0.4.0`; the record is in `PLAN.md`, "Peaseblossom
-0.4.0"), and **0.4.1** followed the same day with one fix (`ORD` of a
+2026-10-06** (tag `v0.4.0`; the record is in
+`doc/history/phases/phase-15.md`, "Peaseblossom 0.4.0"), and **0.4.1**
+followed the same day with one fix (`ORD` of a
 `SET` under `-OC`; tag `v0.4.1`). Objects reused when up to date,
 `SYSTEM.ADDRESS` and an integer type of its width included in each other,
 `-lto` on 32-bit NetBSD, and two fixes were released as **Peaseblossom
@@ -592,7 +594,7 @@ The unsigned integer types (`SYSTEM.CARD8`..`CARD64`, `SYSTEM.CARD`), the
 new end of a `FOR` loop (both in "Language extensions beyond
 Oberon2.pdf"), `make doc-all` and three fixes were released as
 **Peaseblossom 0.6.0 on 2026-10-14** (tag `v0.6.0`; the record is in
-`PLAN.md`, "Peaseblossom 0.6.0").
+`doc/history/releases.md`, "Peaseblossom 0.6.0").
 Phase 15, the VAX/VMS MACRO-32 backend, writes MACRO-32 for Phase 8's
 slice, each fixture reviewed by the user, assembled and mostly run on the
 SIMH VAX (closed 2026-10-08, on the `vax` branch;
@@ -619,24 +621,26 @@ new work goes on `main`. The VAX/VMS back end
 options after the file name, `SYSTEM.VAL(SYSTEM.ADDRESS, E)` of an
 external procedure and the runtime module `Directories` were released as
 **Peaseblossom 0.7.0 on 2026-10-17** (tag `v0.7.0`, with the two VAX/VMS
-kits; the record is in `PLAN.md`, "Peaseblossom 0.7.0"). Phase 18, the
-`-emit-` options given together and `make check-o2` were released as
-**Peaseblossom 0.8.0 on 2026-10-21** (tag `v0.8.0`, with the kits; the
-record is in `PLAN.md`, "Peaseblossom 0.8.0"). poc in far less
-memory, most of all on VAX/VMS (`doc/developer/vms-memory-results.md`),
+kits; the record is in `doc/history/releases.md`, "Peaseblossom 0.7.0").
+Phase 18, the `-emit-` options given together and `make check-o2` were
+released as **Peaseblossom 0.8.0 on 2026-10-21** (tag `v0.8.0`, with the
+kits; the
+record is in `doc/history/releases.md`, "Peaseblossom 0.8.0"). poc in far
+less memory, most of all on VAX/VMS (`doc/developer/vms-memory-results.md`),
 was released as **Peaseblossom 0.9.0 on 2026-10-24** (tag `v0.9.0`, with
-the kits; the record is in `PLAN.md`, "Peaseblossom 0.9.0"). Object
-files on the command line, external variables, the VAX link's options
-from `-link` and `.opt` files, and one fix were released as
+the kits; the record is in `doc/history/releases.md`, "Peaseblossom
+0.9.0"). Object files on the command line, external variables, the VAX
+link's options from `-link` and `.opt` files, and one fix were released as
 **Peaseblossom 0.10.0 on 2026-10-28** (tag `v0.10.0`, with the kits; the
-record is in `PLAN.md`, "Peaseblossom 0.10.0"), and **0.10.1**
-followed the same day with one fix (a library's manifest records which
-of its modules allocate; tag `v0.10.1`). The predeclared unsigned types
+record is in `doc/history/releases.md`, "Peaseblossom 0.10.0"), and
+**0.10.1** followed the same day with one fix (a library's manifest
+records which of its modules allocate; tag `v0.10.1`). The predeclared
+unsigned types
 and `VAL`, libraries without a shared object, a function called as a
 statement refused, and four fixes were released as **Peaseblossom 0.11.0
 on 2026-11-02** (tag `v0.11.0`, with the kits; the record is in
-`PLAN.md`, "Peaseblossom 0.11.0"), and **0.11.1** followed on
-2026-11-06 with one fix (a string literal in an array index; tag
+`doc/history/releases.md`, "Peaseblossom 0.11.0"), and **0.11.1** followed
+on 2026-11-06 with one fix (a string literal in an array index; tag
 `v0.11.1`), and **0.11.2** on 2026-11-07 with `BUILDVIAOBJ.COM` in the
 VAX/VMS base kit (tag `v0.11.2`). The runtime modules `Coroutines`
 and `Tasks`, Debian packages and the examples kit were released as
@@ -647,8 +651,9 @@ stacks), and the runtime module `StopRequests` and five fixes as
 **0.14.0** the same day, and indexing a string constant, `In.Peek`,
 `OutStr`'s `At` twins, `-march=i686` for 32-bit x86 Linux and seven
 fixes as **0.15.0** on 2026-11-20 (tags `v0.12.0`, `v0.13.0`,
-`v0.13.1`, `v0.14.0`, `v0.15.0`; the records are in `PLAN.md`). Bugs found by using
-poc on other programs are fixed as they come (`PLAN.md`, "Ongoing bug
+`v0.13.1`, `v0.14.0`, `v0.15.0`; the records are in
+`doc/history/releases.md`). Bugs found by using poc on other programs are
+fixed as they come (`PLAN.md`, "Ongoing bug
 fixing"), and the runtime-library additions and language extensions it
 shows are wanted are made the same way (`PLAN.md`, "Ongoing library
 enhancements" and "Ongoing language enhancements"). The phases were renumbered twice on 2026-10-02, and older

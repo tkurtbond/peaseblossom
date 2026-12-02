@@ -1,0 +1,1695 @@
+# Ongoing work: fixed bugs and done enhancements
+
+The items of `PLAN.md`'s "Ongoing" sections that are fixed or done,
+moved here from `PLAN.md` on 2026-12-02 and since as each is finished,
+with their numbers, under the same section headings. `PLAN.md` keeps a
+line for each, so a reference such as "bug 37" or "implementation
+enhancement 16" still leads here. Those finished while Phases 14-18
+were current are in those phases' records, `doc/history/phases/`.
+
+## Ongoing bug fixing
+
+11. **[fixed] On the VAX, a program whose main module calls no `NEW`
+    got no collector setup, even when a library module it uses
+    allocates.** Found 2026-10-28 by poDateTime's VAX port, with 0.10.0:
+    `TimeZones.FromFile`, from the prebuilt `podatetime` library, lost
+    the zone it was building to a collection (an ACCVIO under `-OC`).
+    The driver set `VaxCodeGenerator.withCollector`, which makes
+    `<MAIN>_MAIN` call `GarbageCollectedHeap`'s initializer and
+    `SetStackBase(FP)`, only when a module compiled in that run called
+    `NEW`. A library module's `.sym` cannot say whether it does, so
+    `stackBase` stayed 0 and no collection marked from the stack. Now a
+    library's manifest says which of its modules allocate (`module
+    <Module> <key> allocates`, else `-`: their generated code calls
+    `GarbageCollectedHeap.Allocate`, by `NEW` or `SYSTEM.NEW`), and a
+    library without it is refused ("rebuild it"). Both back ends use it
+    (`Poc.NeedsCollector`), so LLVM's `AddRuntimeModules` no longer adds
+    the collector to every program with a module from a library while a
+    library has `GarbageCollectedHeap`: a program using only poc-rtl's
+    `Out` now links without it. Fixture `vax-collector-library`:
+    HOLDLIB's manifest, `MAIN_MAIN` from `-emit-macro32` and `-build`
+    against a library that allocates and none against one that does not,
+    and on the guest, objects held only by a local survive the
+    collections the library forces (without the fix the run fails with
+    `%X10000022`); the expected manifests of `llvm-cxx-part` (its
+    `greeter` no longer needs `poc-rtl`), `llvm-libraries`,
+    `llvm-using-modules`, `poc-object-files`, `vax-library`,
+    `vax-library-object-files` and `vax-options-files`.
+
+12. **[fixed] An import of a file that declares another module got a
+    false error.** Found 2026-11-01, asking how module names and file
+    names relate. A module is named by the identifier after `MODULE`,
+    and an import finds `<Name>.Mod` or `<Name>.mod` by the name
+    imported, so `IMPORT Named` of a `Named.Mod` holding `MODULE Other`
+    can never work. poc said "unknown imported module: Named" and then
+    "no Named.Mod, Named.mod or Named.sym in the current directory", of
+    a directory that has that file. Now `RegenerateInterfaces` compares
+    the two: "Named.Mod:1:1: error: this file declares module Other, so
+    it cannot be imported as Named". A name differing only in case
+    differs, which also gives this message where a case-insensitive
+    file system finds the file for the wrong spelling. A file named on
+    the command line, or a library's member, may still have any name:
+    its outputs are named after its module. Fixture
+    `poc-import-wrong-module`.
+
+13. **[fixed] That failure left a `.sym` behind.** Found with 12: the
+    file's interface was written before the import was found to fail,
+    under the name the file declares, so the failed build above left an
+    `Other.sym`, which no command had asked for and a later `IMPORT
+    Other` would have read. The check of 12 comes first, so nothing
+    is written. `poc-import-wrong-module` lists the `.sym` files after
+    each failure.
+
+14. **[fixed] Two tracked files differed only in case, so the repository
+    would not check out on a case-insensitive file system.** Reported
+    by a user on macOS, 2026-11-01:
+    `test/conformance/vax-build/VAXCASE.mod` and `VaxCase.mod`, which
+    `vax-build` compiles to show that two modules with the same VMS
+    init symbol are refused. git showed one as modified from the start.
+    The fixture now writes them, with `VaxBuildCase.mod`, into a
+    directory it makes, and compares that part with `expected-case`.
+    Where the second file would overwrite the first it says `SKIPPED:`
+    and goes on, its `result` the same on every host.
+
+15. **A function procedure can be called as a statement** [fixed]. Found
+    2026-11-01 writing `semantic-reject-predeclared-val`: `VAL(CARDINAL,
+    n)` alone as a statement was accepted, and so, in a probe, are
+    `F()`, `F`, a procedure value's `pv()`, a type-bound `r.M()`,
+    `ABS(n)`, `MAX(INTEGER)`, `ODD(n)` and `SYSTEM.VAL(LONGINT, n)`, in
+    0.10.1 too. `poc -build` gives a program that throws the result away.
+    The report keeps the two apart (section 10: a function procedure is
+    activated by a function designator as a constituent of an expression,
+    a proper one by a procedure call), and voc refuses it, err 55,
+    "procedure call of a function". The check belongs in the checking
+    of a call statement, for user and predeclared procedures both; it
+    should say which procedure, and it needs a `semantic-reject-` fixture.
+    voc's refusal keeps it out of `src/`, which Stage 0 compiles, but not
+    out of what only poc compiles, so `rtl/llvm`, `rtl/vax` and the
+    fixtures may have calls to correct. Fixed:
+    `SemanticActions.CheckCallStatement` says "a function procedure cannot
+    be called as a statement" and the name, for ordinary, external,
+    type-bound and predeclared procedures and procedure values. `rtl/llvm`,
+    `rtl/vax` and the VMS libraries had no such call, and one fixture did
+    (`llvm-nested-basic`). Fixture `semantic-reject-function-statement`.
+
+16. **An error found while writing a `.sym` leaves the file behind, and
+    the compile carries on** [fixed]. Found 2026-11-01 with the refusals of the
+    predeclared unsigned types (`exportedval.mod` in
+    `semantic-reject-predeclared-val`): `ModuleInterface.Write` reports
+    the error but still registers the file and returns TRUE, so `poc
+    -compile` exits 1 with the `.sym`, `.ll` and `.o` written, and the
+    `.sym` holds a line the error said could not be written. A later
+    `IMPORT` would read it, as in 13. The older errors raised there
+    (`ModuleInterface.PrintConstValue`) take the same path. `Write` should
+    leave nothing behind and its callers stop, as they do for an error
+    before it; the fixture should then list the files after each refusal.
+    Fixed: after its dry passes `Write` makes one more with errors
+    reported, and makes the file only if that found none; its three
+    callers stop and say how many errors there were, for a module
+    regenerated for an importer too. `poc -check` writes no interface, so
+    it still passes a module whose interface would be refused, and
+    `semantic-reject-predeclared-val` shows `-emit-interface`, `-build` and
+    an importer's `-compile` leaving only the sources.
+
+17. **`-compile` calls the file it was given an imported module** [fixed]. Found
+    2026-11-01 with 16: an error in the command-line file itself, with
+    nothing imported, prints `1 error(s) in imported module bad` and then
+    `1 error(s)` under `poc -compile bad.mod`, where `-build` and `-check`
+    print only `1 error(s)`. The file is checked through the code that
+    regenerates an importer's modules (`RegenerateInterfaces` in
+    `src/driver/Poc.Mod`), whose message assumes an importer. Only the
+    message is wrong: the exit status is 1 and nothing is written.
+    Fixed: `ReportImportedErrors` prints that line only for a module that is
+    not named on the command line, so `-compile`, `-library` and the VAX's
+    two say only the total for such a file, whoever imports it.
+    `module-import-error-path` and `vax-module-name-length` show them.
+
+18. **A string literal in an array index is never emitted** [fixed]. Found
+    2026-11-06 by besm2_cg_po's tests (`~/Repos/RPG/Tools/besm2_cg_po`,
+    `test/TestModel.Mod` and `test/TestWindow.Mod`), with 0.11.0
+    (0c335b8). A string passed to a procedure called inside an index,
+    `a[F("ab")] := 1` or `x := a[F("ab")]`, is referenced in the `.ll`
+    but its constant is never defined, so clang refuses the module:
+    "use of undefined value '@.str.IdxStr.L7.C7'", and `poc: build
+    failed`. Under `-O2` and `-OC` both. The smallest program:
+
+    ```
+    MODULE IdxStr;
+    VAR a: ARRAY 4 OF INTEGER;
+    PROCEDURE F(s: ARRAY OF CHAR): INTEGER;
+    BEGIN RETURN SHORT(LEN(s)) MOD 4
+    END F;
+    BEGIN
+      a[F("ab")] := 1
+    END IdxStr.
+    ```
+
+    (`poc -OC -o idx IdxStr.Mod`). The string literals are probably
+    collected by a walk that does not go into an index's expression.
+    Until it is fixed, besm2_cg_po computes the index into a variable
+    first (`i := F("ab"); a[i] := 1`). It needs an `llvm-` fixture, and
+    a look at the VAX back end for the same gap.
+    Fixed (2026-11-06): the walk was
+    `LLVMCodeGenerator.CollectStringConstants`, which went into a call's
+    arguments but not a designator's selectors, an assignment's target,
+    a call statement's procedure designator or a set constructor's
+    elements; it now goes into all four (`CollectDesignatorStrings`,
+    `CollectSetElements`), and so does the walk that allocates the stack
+    slots of structured literals, which is the same one. The VAX back end
+    never had the gap: the same program, run by `tools/vax-suite` from
+    MACRO-32 and from objects under `-O2` and `-OC`, printed what it
+    should while the host build still failed. Fixture
+    `llvm-string-in-index` (`-O2` and `-OC`; the index on either side of
+    `:=`, two-dimensional, of a field, of a local, in a set and in a call
+    through a procedure variable), also in `test/vax-suite.list`.
+
+19. **`vax-coroutines-asts` depends on how fast the guest runs** [fixed]. Found
+    2026-11-14, in Tasks Phase 9's gate: with atla busy with `make check`
+    and three hosts' copies, the objects way printed "collections during
+    the run: 2" where the fixture expects "3 or more"; the macro32 way,
+    and the rerun in the same `make check`, passed. The program stops
+    after 200 batches of its 10 ms timer AST, about 2 s of the guest's
+    clock, so how much the coroutines allocate in that time, and so how
+    many collections run, follows from how fast SIMH runs. A likely fix:
+    the main loop goes on until it has both its batches and 3 collections,
+    so the count is a condition of the run's end, not of its speed.
+    Seen again 2026-11-14 in Phase 10's gate, the objects way on atla,
+    with a rerun that passed, and 2026-11-16 in bug 22's full run.
+    Fixed 2026-11-16: the main loop goes on past its 200 batches until
+    there have been 3 collections and 10 lists of the coroutines, but
+    never past 2000 batches (about 20 s of the guest's clock), so that a
+    run that can't get them still ends and prints its counts rather than
+    hanging. The expected output is unchanged.
+
+20. **TaskInput takes a failed mailbox read for the end of the input** [fixed].
+    Found 2026-11-14, in Tasks Phase 12's `vax-tasks-examples`: a
+    feeder's mailbox made with a maximum message of 64 bytes (`$CREMBX`)
+    gave the spawned Clock "end of input" at its first read, before
+    anything was written. TaskInput reads a mailbox by `$QIO` into its
+    buffer of 512 bytes, the read fails, and `ReadRecord` sets `atEnd` on
+    any failure but `SS$_BUFFEROVF`; the subprocess's DCL then read the
+    commands meant for Clock, and its `STOP` ended the subprocess. With a
+    maximum of 1024 (the fixture's fix) it works. A likely fix: read at
+    most the mailbox's maximum message size (`DVI$_DEVBUFSIZ`, asked for
+    with the device class), and make a failure other than the end of
+    file an error, not the end. The status the read returns is still to
+    be seen.
+    Seen 2026-11-16, by a probe on the guest: a `$QIOW` read asking for
+    more than a mailbox's largest message (512 or 65 of a 64-byte
+    mailbox) fails at the call itself with SS$_MBTOOSML (412), IOSB
+    untouched, and leaves the message queued, so a read of 64 then gets
+    it; `$GETDVIW`'s DVI$_DEVBUFSIZ gives the 64, by name or by channel.
+    Fixed the same day: `Choose` asks a mailbox for DVI$_DEVBUFSIZ, and
+    `ReadRecord` reads at most that, or 512 if it is larger. Any other
+    failure stays the end of the input, not an error: the interface has
+    only `Done` to say so, and `rtl/llvm/TaskInput.Mod` takes an error
+    for the end too. `vax-tasks-examples`' ClockFeeder makes its mailbox
+    with 64-byte messages again, which is the regression test.
+
+21. **[fixed] valgrind's memcheck can't follow a program's coroutines**. Found
+    2026-11-15 by posockets (`~/Repos/Oberon/posockets`), Phase 4, with
+    0.12.0 and valgrind 3.27.1 on Fedora 44 (x86-64): its `TestTasks`,
+    twenty connections served by tasks in one program, gave memcheck's
+    limit of 10,000,000 errors, and a program of two tasks that only
+    `Tasks.Yield`, with nothing of posockets, gave 23 from 15 contexts.
+    memcheck warns "client switching stacks?" at the switches, then
+    reports uninitialised values and invalid reads on the coroutine
+    stacks. `--max-stackframe` doesn't help. `CoroutinesNewStack`
+    (`rtl/llvm/Coroutines.c`) `mmap`s each stack and doesn't tell
+    valgrind it is one. A likely fix, not yet tried:
+    `VALGRIND_STACK_REGISTER(low, high)` there and
+    `VALGRIND_STACK_DEREGISTER` in `CoroutinesFreeStack`, from
+    `<valgrind/valgrind.h>` (a few instructions when not under
+    valgrind), behind `#ifdef` where the header may be missing. Until
+    then posockets runs its task tests under `valgrind --tool=none
+    --track-fds=yes`, for open descriptors only, so memcheck checks
+    nothing a task runs. Analysed 2026-11-15
+    (`doc/developer/coroutines-under-valgrind.md`): a switch between two
+    neighbouring coroutine stacks is taken for a push or a pop;
+    registering the stacks, tried, leaves 0 errors. The plan copies
+    `valgrind.h` into `rtl/llvm` and keeps each stack's id in its
+    descriptor. Fixed 2026-11-15 so, with the fixture
+    `llvm-coroutines-valgrind` (0 errors from the two-task program,
+    `Primes 50` and `Queens`; skipped where there is no valgrind).
+
+22. **Tasks' deadlines on VAX/VMS move when the clock is set** [fixed]. Found
+    2026-11-16, planning "Ongoing library enhancements" 7 with the user.
+    `rtl/vax/TaskWaiting.Now` reads `$GETTIM`, the system clock, which
+    on VMS 5.5-2 is local time, set with `$SETIME` at the changes of
+    daylight saving time (on the user's production VAX, every night
+    from a NIST time server). `Tasks` measures its deadlines and timers
+    with `Now` (`rtl/vax/Tasks.Mod`), so when the clock is set back an
+    hour a deadline comes an hour late, and set forward, an hour early;
+    `Wait`'s own `$SETIMR` is a delta time and is not affected. The fix
+    is poDateTime's (its Q8, `src/vax/TimePlatform.Mod`): read
+    `EXE$GL_ABSTIM_TICS`, the 10 ms ticks since boot, through
+    `SYS.STB`, counting its wraps every 497 days. How POCRTL, or a
+    program using `Tasks`, gets linked with `SYS.STB` is part of the
+    fix. A fixture can't set the guest's clock unprivileged, so it
+    checks only that `Now` never decreases and follows elapsed time.
+    Fixed 2026-11-16: `Now` reads the cell, declared as an external
+    variable, and counts its wraps. `SYS.STB` comes by
+    `-link 'SYS$SYSTEM:SYS.STB/SELECTIVE_SEARCH'`, with no change to the
+    driver: given when `POCRTL` is built (the GNUmakefile, the kits,
+    every fixture that builds its own), it is recorded in `POCRTL`'s
+    manifest, so it reaches `POCRTL`'s own shareable link and every
+    program and library linked against `POCRTL`; a program that takes
+    `Tasks` from `rtl/vax`'s source names it beside
+    `COROUTINESWITCH.OBJ` (the *VAX/VMS Guide*, "Tasks"). Only an
+    image that refers to the cell takes a version dependency (checked
+    by `ANALYZE/IMAGE`: a program linked with the line but not with
+    `TaskWaiting` has an empty system version array; one using `Tasks`
+    has `SYS$K_STABLE` 1.80 alone), so `POCRTL.EXE` and a program that
+    links `TaskWaiting` must be linked again only if that category's
+    major version changes. Without the line, the link fails on the undefined
+    `EXE$GL_ABSTIM_TICS` (checked). `vax-tasks-time` checks that `Now`
+    never goes back over 10000 reads, and moves within 20 ms of the
+    system time over a 500 ms sleep.
+
+23. **TaskInput on POSIX takes a read that EINTR interrupts for the end
+    of the input** [fixed]. Found 2026-11-16, while weighing an error
+    report for bug 20: `doc/developer/tasks.md` said `Platform`'s C
+    retries a read that EINTR interrupts, but `PlatformRead` retries
+    nothing (only `PlatformWrite` does), and `Fill` set `atEnd` on any
+    failure, so a signal caught by a handler installed without
+    `SA_RESTART`, arriving while the read blocked, ended the program's
+    input for good. Unlikely, since the read follows a poll that found
+    the descriptor readable, but possible if another process takes the
+    data between them. Fixed the same day: `Fill` waits and reads again
+    after EINTR. Checked with strace, which made the first read of
+    standard input fail with EINTR: before, `input lines` printed only
+    `end`; after, every line. `llvm-tasks-input` now makes that check
+    where strace can inject faults, and skips it, saying so, elsewhere.
+    VMS has no EINTR, so `rtl/vax/TaskInput.Mod` is unchanged.
+
+24. **`Platform.GetClock`'s first call overruns a small task stack on
+    NetBSD amd64 and OpenBSD i386** [fixed]. Found 2026-11-16, checking
+    first for "Ongoing library enhancements" 7. `PlatformGetClock` calls
+    `localtime`, and libc loads the local time zone on the first
+    `localtime` or `gmtime` of the process (on NetBSD the UTC zone too,
+    on `gmtime`), reading the zone file into buffers on the stack. Probes
+    of one `GetClock` in a task of each size found that NetBSD amd64 and
+    OpenBSD i386 need more than 32 KiB, and 48 KiB is enough; a 16 KiB
+    task, the least, overran its guard page (SIGSEGV). It was the same as
+    pogemini's `gmtime_r`. A `GetClock` on the main stack first avoided
+    it. Fixed the same day: `CoroutinesNewStack` (`rtl/llvm/Coroutines.c`)
+    calls `localtime` and `gmtime` once, before the first coroutine
+    stack is made, so still on main's stack; later calls reuse what was
+    loaded, unless `TZ` changes. The fixture `llvm-tasks-clock` calls
+    `GetClock` first in a 16 KiB task, with the local zone and with
+    `TZ=Europe/London`.
+
+25. **`In.Int`, `In.LongInt`, `InStr.Int` and `InStr.LongInt` truncate a
+    number too large for their variable and still set `Done`** [fixed]. Found
+    2026-11-18, surveying the bindings' integer conversions
+    (`doc/developer/sized-integers-and-cardinals-reviewd.md`). Each reads
+    a `HUGEINT` and stores `SYSTEM.VAL(INTEGER, h)` or
+    `SYSTEM.VAL(LONGINT, h)` (`rtl/llvm/In.Mod:118, 125`,
+    `rtl/llvm/InStr.Mod:81, 90`, `rtl/vax/In.Mod:125, 132`). Under `-O2`,
+    `In.Int(i)` reading `70000` gives `i = 4464` with `In.Done` TRUE
+    (reproduced on atla). A value that does not fit should leave
+    `Done` FALSE, as a malformed number does. Fixed 2026-11-18, in both
+    back ends' `In` and `InStr`: a number outside the variable's range is
+    Done FALSE, value 0, as one that is not a number; `In` has read past
+    it, `InStr` leaves `pos` where it was. This was a documented choice,
+    voc's (`In.Mod`'s list of differences said Int and LongInt keep the
+    low bits); the list now says poc's differ. `llvm-in-extra` checks
+    `In` under `-O2`, `llvm-instr` `InStr` under both models, and their
+    VAX twins the same on the guest.
+
+26. **`Files` on 32-bit targets truncates a seek position of 2^32 or
+    more, so it seeks to the wrong place** [fixed]. Found 2026-11-18, in the same
+    survey; from the code, not yet reproduced (it needs an i386 host and
+    a file over 4 GiB). `Files.PositionStream`
+    (`rtl/llvm/Files.Mod:262`) passes `SYSTEM.VAL(SYSTEM.ADDRESS,
+    position)` to `fseek`, whose offset is a C `long`: under `-OC` on
+    i386 a 64-bit `LONGINT` position is cut to 32 bits, so position
+    2^32 + k seeks to k, and one from 2^31 is a negative offset (a
+    "seek failed" trap). A file's length is capped at `MAX(LONGINT)`,
+    not `MAX(SYSTEM.ADDRESS)`. Either `fseeko`/`ftello` with a 64-bit
+    `off_t` through `Files.c`, or a check that fails a position above
+    what `long` holds. Fixed 2026-11-18 with the check: `PositionStream`
+    fails ("seek failed") a position above the largest word, so a file
+    is limited to what both a `LONGINT` and a `long` hold, as `Files`'
+    header now says (`OpenOld` already refused a longer file, whose
+    `ftell` fails). Large files on 32-bit systems would need
+    `fseeko`/`ftello` and, on Linux, `_FILE_OFFSET_BITS=64` for `fopen`
+    and `fwrite` too; not done. Not reproduced, for the reason above.
+
+27. **`MAX(SYSTEM.ADDRESS)` and `MIN(SYSTEM.ADDRESS)` are refused** ("MAX/MIN
+    requires a basic type or SET") [fixed]. Found 2026-11-18, fixing bug 26.
+    `AGENTS.md` makes `ADDRESS` an integer type, and `MAX`/`MIN` take
+    `SYSTEM.CARDn`, `SYSTEM.INTn` and even `SYSTEM.CARD`, as wide as
+    `ADDRESS` (checked), but not `ADDRESS` itself.
+    `GarbageCollectedHeap` and now `Files` compute it in their module
+    bodies by doubling until the value wraps.
+    - Fixed (2026-11-18): `ConstantEvaluator.MaxMinBound` gives `ADDRESS`
+      the bounds of a signed integer of the target's word size (`2^31 - 1`
+      and `-2^31` on 32-bit LLVM targets and the VAX, `2^63 - 1` and
+      `-2^63` on 64-bit), typed `ADDRESS`, folded and exported as any other
+      `MAX`/`MIN`. The fixture `llvm-max-min-address` checks them on the
+      host against the doubled bounds, through a `.sym`, and as the 32-bit
+      and 64-bit targets write them; `vax-max-min-address` as the VAX
+      writes them (apart, since `make check-opt2` gives poc `-opt 2`,
+      which the VAX target refuses).
+    - Still to do (the user, 2026-11-18): `GarbageCollectedHeap`
+      (`rtl/llvm`, `rtl/vax`) and `rtl/llvm/Files.Mod` keep the doubling
+      for now, so that a released poc without this fix (a `BOOTSTRAP_POC`,
+      or an installed poc on the VAX guest) still compiles them; their
+      comments say so. Once a release has this fix, replace the doubling
+      with `MIN(SYSTEM.ADDRESS)` and `MAX(SYSTEM.ADDRESS)`.
+
+28. **The collector frees an object of a record with no fields while it
+    is still reachable, on 64-bit targets** [fixed]. Found 2026-11-18 by
+    pogeminilib (`~/Repos/Oberon/pogeminilib`, its PLAN.md, Phase 4),
+    with 0.14.0 under `-OC` on Fedora 44 (x86-64): an abstract
+    `Waiter`, an extension of an empty record held in a global, was
+    swept, and a later method call on it crashed. `Allocate`
+    (`rtl/llvm/GarbageCollectedHeap.Mod`) takes a `dataSize` of 0, and
+    `BlockBytesFor(0)` is the two header words alone, `2 * word`: 16 on
+    a 64-bit target, exactly one granule. The data address, block + 2
+    words, is then the next block's start, so `MarkCandidate`'s
+    `FindBlock` finds that block for it and marks it, and the empty
+    object's own block stays unmarked and is swept. On a 32-bit target
+    the words are 8 bytes, rounded up to the 16-byte granule, so the
+    address stays inside its block (from the code; not run on i386).
+    Shown by
+    this program: after the collections the empty record's header
+    reads free (64), the one-field record's in use (34), and `e.Hi()`
+    segfaults:
+
+    ```
+    MODULE RD;
+    IMPORT SYSTEM, Out;
+    TYPE E = POINTER TO ED; ED = RECORD END;
+      F = POINTER TO FD; FD = RECORD x: LONGINT END;
+    VAR e: E; f: F; i: LONGINT; c: POINTER TO ARRAY OF CHAR; h: SYSTEM.ADDRESS;
+    PROCEDURE (e: E) Hi(): INTEGER; BEGIN RETURN 1 END Hi;
+    BEGIN
+      NEW(e); NEW(f);
+      FOR i := 1 TO 200 DO NEW(c, 300000) END; c := NIL;
+      SYSTEM.GET(SYSTEM.VAL(SYSTEM.ADDRESS, e) - 16, h); Out.Int(h, 0); Out.Ln;
+      SYSTEM.GET(SYSTEM.VAL(SYSTEM.ADDRESS, f) - 16, h); Out.Int(h, 0); Out.Ln;
+      Out.Int(e.Hi(), 0); Out.Ln
+    END RD.
+    ```
+
+    pogeminilib works round it with a field in the empty record.
+    - Fixed (2026-11-18): `Allocate` gives a `dataSize` of 0 one byte,
+      so every object's data address lies inside its own block (16 more
+      bytes per empty object on 64-bit, nothing on 32-bit), and
+      `TraceBlock` no longer looks up a NIL pointer field. Fixture
+      `llvm-gc-empty-record`. `doc/developer/collector-empty-records.md`
+      has the analysis, the other fixes tried, and their costs in time
+      and memory: poc itself allocates no empty objects, and marking
+      runs 2.6% fewer instructions.
+
+29. **`tools/bench/gc-compare.sh`'s poc-ir workload stops at once**
+    [fixed]. Found
+    2026-11-18 measuring bug 28's fix: its import path is
+    `src/front`, `src/back/llvm` and `rtl/llvm` only, so poc cannot find
+    the VAX back end's modules (`src/back/vax`, `src/back/vax/host`) or
+    `src/driver`, `src/driver/llvm` and `build/gen`, emits nothing, and
+    the script, under `set -e`, ends after printing gcbench's rows with
+    no message. It should use the same import path as
+    `tools/bootstrap/stage1`, with `-clear-library-path
+    -clear-import-path`.
+    - Fixed (2026-11-18): the workload uses `tools/bootstrap/stage1`'s
+      import path (the directories the old tree has), and
+      `-clear-library-path -clear-import-path` where the tree's poc has
+      them, for gcbench too. A failure is reported with the end of
+      poc's output. The IR is compared without the lines that name
+      interface keys (`-key.`), which hash `.sym` files whose layout
+      differs between versions of poc while the code is the same.
+
+30. **Three stray tokens before `MODULE` crash poc with a NIL pointer
+    dereference** [fixed]. Found 2026-11-19, with 0.14.0 (a410135) on
+    x86_64, researching UTF-8 support: a source file that starts with a
+    UTF-8 byte order mark (`EF BB BF`) crashes poc. The bytes need not
+    be invalid: any three tokens, or invalid characters, before `MODULE`
+    do it (`###`, `)))`, `# # #`, the three BOM bytes, and the same
+    followed by a newline). One or two (`##`, `EF`, `EF BB`) give
+    ordinary errors and exit status 1. The smallest program:
+
+    ```
+    ###MODULE B; END B.
+    ```
+
+    `poc -check` (or `-compile`) prints the parse errors, then dies,
+    with exit status 4:
+
+    ```
+    C.Mod:1:1: error: expected 'MODULE'
+    C.Mod:1:2: error: expected an identifier
+    C.Mod:1:3: error: expected ';'
+    C.Mod:1:4: error: expected 'END'
+    C.Mod:1:12: error: expected '.'
+    NIL pointer dereference
+    ```
+
+    Whether poc should skip a leading BOM is a separate question, taken
+    up in the UTF-8 research
+    (`~/Repos/Oberon/pounicode/docs/developer/adding-utf8-reading-to-poc.md`).
+    - Cause: the stray tokens are not the point. The parser takes the
+      three as `MODULE`, the module's name and `;`; the name, not an
+      identifier, is NIL after `ExpectIdent` reports it, and the `END
+      B` that follows does name one. `Parser.ReportEndName`, comparing
+      the two, gave up only when the END's name was NIL and dereferenced
+      the block's. `MODULE 1; END B.` and `MODULE B; PROCEDURE 1; END
+      P; END B.` crash the same way, with no stray tokens. One or two
+      stray tokens shift the parse so that the END has no name.
+    - Fixed (2026-11-19): `ReportEndName` reports nothing when either
+      name is missing; `ExpectIdent` has reported the error. Fixture
+      `parser-reject-unnamed-end` has the module, the procedure, `###`
+      and the byte order mark.
+
+31. **The VAX back end refuses a structured constant indexed with a
+    variable** [fixed]. Found 2026-11-19, with 0.14.0 (a410135), by
+    another session: `squares[i]`, with `CONST squares = Squares{0, 1,
+    4, 9}` and `i` a variable, gives "the VAX backend cannot lower this
+    yet: this designator as a value"; so do `points[i].x`,
+    `named.values[i]` and `grid[i]` passed to an open array. A
+    constant index works, since the front end folds it, and the LLVM
+    back end takes them all: it addresses the constant's private global
+    as a variable (`LLVMCodeGenerator`, "Structured constants"). The VAX
+    back end has the storage too, `L_CONST_<n>` in `POC_CONST`
+    (`StructuredOperand`, 2026-10-11), but used it only to copy the
+    whole constant or pass its address: `Designator` took only a
+    variable's name, and `Locate`, which applies the selectors, started
+    from `Variable(obj)`.
+    - Fixed (2026-11-19): `Locate` starts from `StructuredOperand` for a
+      record or array constant, and `Designator` passes such a constant
+      with selectors to it, so its elements and fields are selected as a
+      variable's are, index checks included. Fixture
+      `vax-structured-constant-index` (its `expected-vax.mar` reviewed
+      by the user, 2026-11-19), its program in `test/vax-suite.list`
+      under `-O2` and `-OC`; `vax-macro32-backend.md` says so.
+
+32. **The LLVM back end does not fold a selector on a structured constant
+    in a statement** [fixed].
+    Found 2026-11-19, with 0.14.0 (a410135) on x86_64, testing
+    re-exported structured constants ("Ongoing implementation
+    enhancements", 14). `squares[2]`, with `CONST squares = Squares{0,
+    1, 4, 9}`, and `o.y`, with `CONST o = M3.Point{x := 5, y := 6}`, in
+    a statement are loads from the module's private copy
+    (`@L.-const.<n>`), with a run-time index check on constants
+    (`icmp sge i8 1, 0`, `icmp slt i8 1, 2`), not the constants 4 and 6.
+    The same with an imported constant (`M3.origin.x`,
+    `M3.identity[1,1]`) and a re-exported one (`M2.origin.x`, M2
+    declaring `origin* = M3.origin`). In a constant declaration it is
+    folded: `CONST ox = M3.origin.x` is 0.
+    - The language says they are constants:
+      `doc/developer/record-and-array-literals.md` makes a selector of a
+      structured constant, with constant indexes, a constant expression,
+      folded like any other, and says the importer folds `M.Origin.x`.
+      The front end does: `ConstantEvaluator.IsConstantExpr` is TRUE of
+      `squares[2]` and `o.y`, and `Evaluate` gives 4 and 6.
+    - The VAX back end folds them already (checked 2026-11-19):
+      `VaxCodeGenerator`'s expression code asks `IsConstantExpr` of every
+      expression first, so `i := squares[2]` is `MOVW #4, ...` and `o.y`
+      is pushed as `#6`, with no `L_CONST_<n>`.
+    - The LLVM back end does not: `GenerateExpr`
+      (`src/back/llvm/LLVMCodeGenerator.Mod`) folds only unary, binary
+      and set expressions and some calls, through
+      `GenerateFoldedInteger`, and only to an integer or a set; a
+      designator goes to `GenerateDesignatorValue`, which addresses the
+      constant's global.
+    - The cost: a copy of the constant in every module that selects from
+      it, even when every selector is constant, and the checks and loads
+      at `-O0` (LLVM folds them when optimizing, the global being
+      constant and its initializer known).
+    - To fix, in the LLVM back end only: in `GenerateExpr`'s designator
+      branch, a designator with selectors that `IsConstantExpr` says is
+      constant, and whose type is not a record or an array
+      (`identity[1]` still needs the global), is emitted as its folded
+      value, as on the VAX: of any basic type, not only an integer or a
+      set (a `REAL`, `CHAR` or `BOOLEAN` field too), so no copy is made
+      unless the constant is passed, selected whole or indexed with a
+      variable. A fixture: a local, an imported and a re-exported
+      constant, a record field of each basic type, a one- and a
+      two-dimensional index, with the IR showing no `-const.` global and
+      no index check; the VAX fixture `vax-structured-constant-index`
+      already covers a variable index there.
+    - Fixed (2026-11-19): `GenerateFoldedSelection`, called from
+      `GenerateExpr`'s designator branch, emits such a selection with
+      `EmitConstantValue` when `IsConstantExpr` says it is constant and
+      its value is neither a record nor an array. Fixture
+      `llvm-structured-constant-selection` (a local, an imported and a
+      re-exported constant; a field of each basic type; one- and
+      two-dimensional indexes) checks the values and that the folding
+      procedure's IR has no `-const.` global and no index check, while
+      a whole row, a whole field array and a variable index still use
+      the copy.
+
+33. **`vax-asts-heap` can count too few collections** [fixed]. Found
+    2026-11-20, in the 0.15.0 gate on atla (`tools/check-hosts`): the
+    objects build's run of `AstHeap` printed "collections during the
+    run: 2" for the expected "3 or more", twice in `guest-run.com`; the
+    fixture passed when rerun alone. How many collections come depends
+    on where the 10 ms timer AST falls among the main line's `NEW`s (4
+    to 6 seen when it was written), so the count says nothing wrong; the
+    program's own checks (bad batches, bad lists) were 0. To fix: have
+    the main line run until a number of collections has happened (with a
+    limit of passes), or ask for "1 or more", which still shows
+    collections while ASTs allocate. Fixed: the main line goes on past
+    its 200 batches until 3 collections have happened
+    (`collectionsWanted`), but never past 2000 batches (`batchLimit`,
+    about 20 s), so the count no longer depends on how fast the guest
+    runs. `make test-vax-asts` (each of its five fixtures 20 times)
+    passed.
+
+34. **[fixed] A module that declares `GarbageCollectedHeap.Allocate` as
+    an external and also allocates gets it declared twice in its `.ll`**.
+    Found 2026-11-30, making `llvm-gc-collect` call the allocator
+    through such an external ("Ongoing implementation enhancements", 15,
+    which puts `Allocate` in `GarbageCollectedHeap.c`; the module then
+    declares it as an exported external, so a module can also import it):
+    `LLVMCodeGenerator`'s final `declare` of the allocator asked
+    `HasDeclaredExternal` for `"@GarbageCollectedHeap.Allocate"`, but
+    the externals are recorded by their linkage names, without the `@`,
+    so it never matched and clang refused the second `declare`. Fixed by
+    asking for the name without `@`; `llvm-gc-collect`, built for x86_64
+    and for i686 (`llvm-i686-runtime`), is its test.
+
+36. **`llvm-gc-collect` traps 11 on arm64** [fixed]. Found 2026-11-30
+    by rackhir's run of `b41e4f9` (item 15 of "Ongoing implementation
+    enhancements"): section 6 fills the heap with a list, lets it go and
+    collects, but `Churn`'s first `NEW` trapped 11. The module body kept
+    the list's head in a callee-saved register (x25) that nothing
+    cleared, so the conservative collector still found the whole list
+    and the heap stayed full. A fault of the test, not of the collector:
+    section 6 now unlinks the list (`Unlink`) before letting it go, so a
+    stale word anywhere keeps one node alive. Passed on atla and rackhir.
+
+37. **Fixtures write, or look for, files that differ only in case.** [fixed]
+    Found 2026-12-01 when the user asked for `AGENTS.md`'s rule "File
+    names that differ only in case" (a user on macOS, as bug 14). No
+    tracked paths collide, but on a case-insensitive file system:
+    `llvm-coroutines-c-callback` writes `callback.o`/`.ll` beside
+    `part/Callback.Mod`'s `Callback.o`/`.ll`, and its `IMPORT Callback`
+    finds `callback.mod` first, since poc tries the current directory
+    before the import path (`ModuleInterface.OpenFound`);
+    `llvm-i686-runtime` writes `llvm-trees-dispatch`'s `trees.o` and
+    `llvm-trees-strings`' `Trees.o` into one directory; and seven
+    programs import the runtime module they are named like, so would
+    find themselves: `coroutines.mod`, `instr.mod`, `oberon.mod`,
+    `outstr.mod`, `llvm-reals-module`'s `reals.mod`, `tasks.mod` and
+    `texts.mod`. Three more are named like `Reals` without importing it
+    (`llvm-reals` and both `module-interface-real-*`), which the rule
+    forbids too. Fixed: renamed `CallbackUse.mod`,
+    `treesdispatch.mod`, `CoroutinesUse.mod`, `InStrUse.mod`,
+    `OberonUse.mod`, `OutStrUse.mod`, `RealsUse.mod`, `TasksUse.mod`,
+    `TextsUse.mod`, `realarithmetic.mod` and `realconstants.mod`,
+    with their `MODULE` lines, `test.sh`, `llvm-i686-runtime/test.sh`,
+    `test/vax-suite.list` and the expected `.sym` text; the VAX
+    fixtures that copied five of them under the `…Use` names with `sed`
+    now copy them with `cp` (`vax-outstr`'s `awk` keeps its other
+    changes). New with it: `tools/check-file-names`,
+    run by `make check` and `check-stage1` (it skips a tree with no
+    `.git`, as on the hosts), fails on tracked or untracked paths that
+    differ only in case and on a module's file named like a runtime
+    module but for case; before the renames it named the ten programs.
+    Passed on atla (`VAX_GUEST=skip`), cymoril, artos and alerik; the
+    five `vax-*` fixtures that copy the programs passed on the guest.
+
+38. **An import cycle among source modules is reported as an unknown
+    module.** [fixed] Found 2026-12-01, from `000-todo.org`, with 0.15.0 on
+    x86_64. With `A.Mod` importing `B` and `B.Mod` importing `A`, `poc
+    -build A.Mod` says "A.Mod:1:18: error: unknown imported module: B",
+    a note that there is no `B.Mod` in the current directory, where
+    there is one, and "1 error(s) in imported module A", though A is
+    the command line's module. A cycle of three is the same, and so
+    are `-emit-*` and `-library L A.Mod B.Mod C.Mod` (which names C's
+    import of A). `-check` and `-emit-interface`, which read only
+    `.sym` files, are right to say there is no `B.sym`. The cause: the
+    driver's `RegenerateInterfaces` keeps a `visited` list so that a
+    diamond import is done once, but it does not tell a module still in
+    progress from one done, and the command line's module is never in
+    it. So B's import of A reads `A.Mod` as an import, A's import of B
+    finds B visited and returns with no `B.sym`, and checking A finds
+    no B. The checker has "cyclic module import" for `.sym` files
+    (`SemanticActions.ResolveImport`), but the driver never gets there.
+    - Proposal: each `VisitedModule` records whether it is done, the
+      command line's module (and each `-library` member as it starts)
+      is put on the list in progress, and before an import is followed
+      one still in progress is the error "cyclic module import: A
+      imports B, which imports A" at that import, the chain read off
+      the entries in progress (they are the path being followed). The
+      summary then names the module as the others do. Fixture
+      `semantic-reject-import-cycle`: cycles of one (the existing
+      "must not import itself"), two and three, by `-build` and
+      `-library`; on the VAX target too, as the driver is shared.
+    Fixed as proposed (`2e73d9e`, the merge of `155c0fe`):
+    `VisitedModuleDesc.done`, and `ImportCycle` and `AppendCyclePath`
+    in `Poc.Mod`'s `RegenerateInterfaces`. The new fixture
+    `semantic-reject-import-cycle` is in `VAX_TARGET_TESTS`, since its
+    `-target vax-dec-vms` case refuses `check-opt2`'s `-opt`. Passed on
+    atla (`make check`, `check-opt2`), cymoril, artos and alerik; by
+    hand also `-compile`, `-emit-llvm-ir`, and the VAX target's
+    `-compile` and `-library` of a cycle.
+
+## Ongoing library enhancements
+
+3.  OutStr should have versions of the appropriate procedures that
+    take a parameter `VAR pos: LONGINT` so the routines don't have to
+    keep iterating over the earlier elements of the strings.  Those
+    procedures would first check that `pos` points to the null
+    character that ends the string. If it does, it inserts there.  If
+    it doesn't, it moves forward to where that string ends and then
+    inserts.  When the procedures return, `pos` points to the position
+    of the new end-of-string null character. [done]
+    - Done (2026-11-18): each `OutStr` procedure has a twin, its name
+      with `At` added (`CharAt`, `StringAt`, `LnAt`, `IntAt`, `HexAt`,
+      `CardAt`, `CardHexAt`, `RealAt`, `LongRealAt`), whose last
+      parameter is `VAR pos: LONGINT`, as above. A `pos` outside the
+      string, or with no 0X after it, starts the search from the
+      string's beginning, as the others do (the user, 2026-11-18); a 0X
+      at `pos` is taken for the end without a look before it. The
+      others now call their twins. Fixtures `llvm-outstr` and
+      `vax-outstr` (in `rtl/vax` too, a copy kept the same).
+
+4.  An Oakwood `Coroutines` module on both back ends [done] (the user,
+    2026-11-13; Phase 19's candidate 7, option B of
+    `doc/research/concurrency-survey.md`, whose section 8 probed it):
+    `Init` and `Transfer`, plus `Free` and `DefaultStackSize`, a hook for
+    suspended stacks in each `GarbageCollectedHeap`, a context switch in
+    C for x86-64, i386 and arm64 and in MACRO-32 for the VAX, and trap
+    statuses 16-18. No compiler change. The plan, eight decisions
+    (accepted by the user 2026-11-13) and six phases, the first of them
+    probes (pofltk, debuggers, the VAX's quota), is in
+    `doc/developer/coroutines.md`. Implemented 2026-11-13 in `rtl/llvm`
+    and `rtl/vax` (fixtures `llvm-coroutines-*`, `vax-coroutines-*`),
+    with the User's Guide's chapter 11 and the VAX/VMS Guide's
+    "Coroutines".
+
+5.  A `Tasks` module on both back ends [done] (the user, 2026-11-14; Phase
+    19's candidate 7, option C of `doc/research/concurrency-survey.md`,
+    whose section 10 records its probes): cooperative tasks over
+    `Coroutines`, the same Oberon source in `rtl/llvm` and `rtl/vax`,
+    with Mesa conditions, mutexes, channels, `Select`, `Sleep`, `After`,
+    events a signal handler or an AST may post, a replaceable idle step
+    (for pofltk), `AwaitReadable`/`AwaitWritable` on POSIX, a
+    `TaskInput` module, and trap statuses 19 and 20. No compiler
+    change. The plan, fourteen decisions (decided 2026-11-14, Phase 8)
+    and seven phases (7-13), is in `doc/developer/tasks.md`; the work
+    is on the `tasks` branch. Implemented 2026-11-14 in `rtl/llvm` and
+    `rtl/vax` (fixtures `llvm-tasks-*`, `vax-tasks-*`), with the User's
+    Guide's chapter 12 and its examples, and the VAX/VMS Guide's
+    "Tasks".
+
+6.  Timed descriptor waits in `Tasks` [done] (the user, 2026-11-15, for
+    posockets' deadlines and a server's stop, `~/Repos/Oberon/posockets/
+    PLAN.md`): `AwaitReadableFor(fd, ms)` and `AwaitWritableFor(fd, ms)`
+    return whether `fd` became ready before `ms` passed.
+    `doc/developer/tasks.md`, decision 15; fixtures `llvm-tasks-timed`
+    and `llvm-tasks-traps`' cases 17 and 18.
+
+7.  System services beyond voc's `Platform` [done] (the user, 2026-11-16,
+    after pogemini's rc scripts). A plan: its decisions were accepted by the
+    user on 2026-11-16, and revised the same day once poDateTime was
+    found to have the clocks. The names were chosen by the user on
+    2026-11-16: `StopRequests` for the module and **pounix** for the
+    Unix library. All four steps are done (2026-11-16).
+
+    **Why.** The programs built on poc so far each carry C for the same
+    operating-system services, because poc can't name `struct stat`,
+    `struct sigaction`, `struct passwd`, the `O_*` and `S_IS*` macros
+    or `errno` portably across Linux, the BSDs, i386 and amd64:
+
+    | Where | What its C does |
+    |---|---|
+    | pogemini `GemServer.c` | catches SIGTERM and SIGINT once each, and makes a UTC timestamp by hand |
+    | pogemini `GemUser.c` | becomes another user: `getpwnam`, `initgroups`, `setgid`, `setuid` |
+    | pogemini `GemFiles.c` | `realpath`, `open` with `O_NOFOLLOW`/`O_NONBLOCK`/`O_CLOEXEC`, a file's kind by `fstat` |
+    | polibtls `Tls.c` | a monotonic clock in ms; whether a descriptor is non-blocking |
+    | posockets `Sockets.c` | sockets, plus another monotonic clock and ignoring SIGPIPE |
+    | polibtls `test/TestPeers.c`, copied as pogemini `test/Child.c` | runs a child process without a shell, waits for it, kills it |
+
+    So some of it is already written twice: the monotonic clock, and
+    the child-process helper. The lessons are scattered too: the
+    timestamp is made by hand because the first `gmtime_r` loads the
+    UTC zone with `tzload`, which needs more than 64 KiB of stack on
+    NetBSD and 32 KiB on OpenBSD, more than a task's stack, and
+    overran it.
+
+    **Decisions** (accepted by the user 2026-11-16):
+
+    1. **`Platform` keeps voc's interface**, and gets no extension
+       module (`PlatformEx`). This is the same reasoning as
+       Directories (7e25bbb):
+       - its stated purpose is that a program written against voc's
+         `Platform` compiles unchanged;
+       - Stage 0 is built by voc against voc's own `Platform`;
+       - every module in `rtl/` has an implementation in `rtl/llvm`
+         and `rtl/vax`.
+
+       A single extension module would also mix services VMS can give
+       with ones it can't.
+    2. **Portable services become small `rtl` modules, one per concern**,
+       each with the same interface in `rtl/llvm` and `rtl/vax`, as
+       `Directories` is, **unless a library already gives them**. poc's
+       own source doesn't need them, so they need no `rtl/voc` version
+       unless that changes. Of the candidates, only stop requests are
+       left for `rtl`.
+    3. **Services that only make sense on Unix go in a library outside
+       poc**, a sibling of posockets, made when a second program needs
+       them. It is to be called pounix (the user, 2026-11-16).
+
+    **Clocks: poDateTime, not `rtl`** (revised 2026-11-16). A clock
+    module was first proposed for `rtl`. poDateTime
+    (`~/Repos/Oberon/poDateTime`, all six steps done, on Linux, the
+    BSDs and VAX/VMS 5.5-2) already has one: `Clocks.Monotonic`,
+    `Clocks.Now` as an `Instant`, and `TimeStrings`' ISO 8601 and RFC
+    3339 forms. So polibtls, posockets and pogemini take poDateTime
+    as a dependency instead, in place of their own monotonic clocks
+    and pogemini's hand-made timestamp. Its design
+    (`doc/date-time-design.md`) settled the VAX's side, which the user
+    confirmed from the production VAX they maintain:
+    - **VAX/VMS 5.5-2 has no UTC** (Q7, Q22). The system clock is local
+      time, set with `$SETIME` at the changes of daylight saving time
+      (on the user's VAX, every night from a NIST time server); there
+      is no `SYS$TIMEZONE_DIFFERENTIAL`. `Clocks.Now` turns local time
+      into UTC through the `TZ` logical's POSIX rule, or, without one,
+      `Fixed(0)`, when `Now` is really local time.
+    - **The monotonic clock is `EXE$GL_ABSTIM_TICS`** (Q8), 10 ms ticks
+      since boot, read through `SYS.STB` by an unprivileged program,
+      with its wraps every 497 days counted. Setting the clock doesn't
+      move it.
+
+    `rtl/vax/TaskWaiting.Now` still reads `$GETTIM`, so Tasks' deadlines
+    on VMS move when the clock is set; that is "Ongoing bug fixing" 22,
+    since Tasks can't import a library.
+
+    **To check before the programs move to poDateTime:** that
+    `Clocks.Now` and `TimeStrings`' ISO 8601 formatting run in a 16 KiB
+    task on NetBSD and OpenBSD. On Unix `Clocks.Now` takes the UTC path
+    (`clock_gettime`, no `localtime`); `TimeStrings`' stack use is not
+    yet measured. [done 2026-11-16: a probe used up a 16 KiB task's
+    stack in 256-byte frames until it hit the guard page, with and
+    without `Clocks.Now` and `TimeStrings.Instant`; they cost 3 frames
+    on NetBSD and OpenBSD, amd64 and i386, and 6 on FreeBSD and Linux,
+    so at most about 2 KiB.]
+
+    **Candidate for `rtl` (decision 2): stop requests**, now
+    `StopRequests` (done; below). It would catch the requests to stop and let the program
+    ask which came, 0 if none:
+    - on Unix, SIGTERM and SIGINT;
+    - on VMS, perhaps Ctrl-C or Ctrl-Y through an AST.
+
+    Each is caught only once, so that a second request ends the
+    program at once (pogemini's `SA_RESETHAND`).
+    - **Waking a task:** an option to post a `Tasks.Event` on a
+      request, so that a server waiting in `Tasks` learns of it at
+      once. Done through a procedure the program installs, so that the
+      module doesn't import `Tasks`.
+    - **Rules:** it follows the rules of "Threads and signal handlers"
+      (c67aad2) for what a handler may do.
+    - **Platform's interface stays:** `Platform.SetInterruptHandler`
+      (voc's, SIGINT only) is unchanged.
+    - **Users:** pogemini's `GemServer.catch` and `caught`.
+    - **VMS:** what VMS offers to match SIGTERM is to be found out.
+
+    **Candidates for the Unix library (decision 3):**
+    - becoming another user, all-or-nothing, with a check that root
+      can't be regained;
+    - running a child process with its arguments as a list, with no
+      shell and so no quoting, then waiting for it and killing it.
+      pogemini runs `openssl` through `Platform.System`, so through the
+      shell;
+    - `realpath`, opening with flags, a file's kind, whether a
+      descriptor is non-blocking.
+
+    **pounix's first contents: what pogemini's C becomes** (with the
+    user, 2026-11-16). The aim is that pogemini keeps no C of its own,
+    and that the next program takes these services from pounix rather
+    than from a copy of pogemini's C. The services go to pounix; what
+    is pogemini's policy stays in pogemini, rewritten in Oberon on
+    pounix:
+    - **To pounix:**
+      - users, all of `GemUser.c`: whether the process runs as root,
+        and becoming another user for good (`getpwnam`, then
+        `initgroups`, `setgid`, `setuid`, then a check that root can't
+        be regained); perhaps also looking up a user's IDs and home on
+        its own;
+      - `realpath` (`gemfiles_resolve`);
+      - files by descriptor, the general part of `GemFiles.c`: opening
+        with flags (`O_RDONLY`, `O_NONBLOCK`, `O_NOFOLLOW`,
+        `O_CLOEXEC`), a file's kind by `fstat` (regular, directory,
+        other), reading into a buffer with `EINTR` retried, closing,
+        and a failure's cause as a few kinds from `errno` (no such
+        file, not permitted, other);
+      - child processes: running a command from a list of arguments,
+        with no shell, then waiting for it or killing it, for
+        `GemCert`'s `openssl`, which now goes through the shell by
+        `Platform.System`. This already has more than one user: the C
+        helpers polibtls's `test/TestPeers.c` (`Spawn`, `Wait`,
+        `ReadLine`, `Kill`) and pogemini's `test/Child.c`.
+    - **Stays in pogemini, in Oberon:** a file must lie under the
+      capsule's root once resolved; a hidden name (beginning with ".")
+      is never served; which failures count as "not found" for Gemini
+      (`EACCES` among them); and the order `GemFiles` relies on:
+      resolve, check, then open with `O_NOFOLLOW` in case the last name
+      became a link in between.
+    - **Not pounix:** `GemAccess`'s `Platform.GetTimeOfDay` moves to
+      poDateTime's `Clocks`, missed in step 3; `Platform.getEnv` and
+      `Platform.IdentifyByName` are poc's and stay. polibtls's check
+      that a descriptor is non-blocking (`Tls.c`) probably stays too,
+      rather than make a library depend on pounix for one call.
+
+    Child processes have a second user already, so the trigger in
+    decision 3 and step 4, "when a second program needs them", is
+    arguably met; the user decided to start pounix at once
+    (2026-11-16), as `~/Repos/Oberon/pounix`, with the modules
+    `UnixErrors`, `UnixUsers`, `UnixFiles` and `UnixProcesses`.
+
+    Ignoring SIGPIPE stays in posockets, where it matters.
+
+    **To check first:** `Platform.GetClock` calls `localtime`
+    (`Platform.c`). Its first call in a task probably overruns a small
+    task stack on NetBSD and OpenBSD, as `gmtime_r` did in pogemini.
+    If it does, the fix belongs in "Ongoing bug fixing", whatever
+    becomes of this plan. Checked 2026-11-16: it does, on NetBSD amd64
+    and OpenBSD i386; that is "Ongoing bug fixing" 24, fixed.
+
+    **Steps:**
+    1. Choose the names with the user: the stop-request module and the
+       Unix library. [done: `StopRequests` and pounix, 2026-11-16]
+    2. The stop-request module in `rtl/llvm` and `rtl/vax`, with:
+       - fixtures, including one that runs it in a 16 KiB task on the
+         BSD hosts;
+       - its `rtl/llvm/README.md` entry;
+       - the Reference Guide regenerated.
+
+       [done 2026-11-16] `StopRequests`: `none`, `interrupt`,
+       `terminate`, `Catch`, `Latest` and `SetNotifier(Notifier)`, a
+       `PROCEDURE` called from the handler, which may post a
+       `Tasks.Event`.
+       - **On Unix** (`StopRequests.c`), `Catch` installs a handler for
+         SIGINT and SIGTERM with `SA_RESTART | SA_RESETHAND`, each
+         blocking both, and counts the notifier in `Platform.c`'s
+         `handlers-running`, so a `Transfer` in it traps as in
+         `Platform`'s handlers. It replaces a SIGINT handler
+         `Platform.SetInterruptHandler` set, and the reverse.
+       - **On VMS** it is `Platform.SetInterruptHandler` with its own
+         handler, which takes itself away, so the next CTRL/C acts as
+         CTRL/Y. `terminate` is never reported there: what matches
+         SIGTERM on VMS is still to be found out.
+       - **Fixtures:** `llvm-stop-requests` raises SIGINT from a 16 KiB
+         task, waking another awaiting the posted event, then SIGTERM,
+         SIGINT after `Catch` again, and the SIGINT after that, which
+         ends the program (status 130); under `-O2` and `-OC`.
+         `vax-stop-requests` runs on the guest over telnet, so with the
+         AST armed on a terminal. Nothing there types CTRL/C, so it
+         checks only that `Latest` stays `none` and the program ends
+         normally. A caught CTRL/C on VMS is not yet tested.
+    3. polibtls, posockets and pogemini move to poDateTime's clocks
+       (after the 16 KiB check above) and to the stop-request module
+       in their next release. This raises the poc they need to the
+       release that has the module, so do it when they need a new poc
+       anyway.
+
+       [done 2026-11-16, with poc 0.14.0 and poDateTime 5ae9a47] Each
+       now needs poDateTime, installed by the same poc, and stops
+       `make` with a message (pogemini's `make deps`) without it.
+       - **polibtls** (cfb12e0): connections' deadlines take
+         `Clocks.Monotonic`, in place of its own `CLOCK_MONOTONIC`; its
+         example GeminiHello stops on SIGINT or SIGTERM through
+         `StopRequests`, finishing its connections, which `TestGemini`
+         checks with a request in progress.
+       - **posockets** (08b6e48): `Sockets.Now`, and so the deadlines,
+         take `Clocks.Monotonic`; its least poc stays 0.13.0.
+       - **pogemini** (bc1aa0d): `GemServer.c` is gone. `Listen` calls
+         `StopRequests.Catch`, and the log's time is `Clocks.Now` and
+         `TimeStrings.Instant`, in the same format.
+       Each passed its tests on Linux (polibtls and posockets under
+       valgrind as well) and on all five BSD hosts.
+    4. The Unix library, as a project of its own, when the next program
+       needs one of its services.
+
+       [done 2026-11-16, with poc 0.14.0] pounix
+       (`~/Repos/Oberon/pounix`, its PLAN.md), with the modules
+       `UnixErrors`, `UnixUsers` (`Root`, `Become`), `UnixFiles`
+       (`Resolve`, `OpenRead`, `KindOf`, `Read`, `Write`, `Close`) and
+       `UnixProcesses` (a command as a list of arguments, with no
+       shell; `Start`, `Wait`, `Signal`, pipes):
+       - **pounix** (c6070a7): Phases 1 to 6. Each module is tested on
+         Linux and checked under valgrind. `gmake test` and the
+         root-only test pass on all five BSD hosts. `make install` was
+         checked by building README's example from an installed copy.
+         Two differences between systems were found, both in the tests:
+         - A FIFO no writer has yet opened reads as `EAGAIN` on
+           FreeBSD, and as the end of the file on the other systems.
+         - FreeBSD and OpenBSD have no `/proc/self/fd`, so the
+           close-on-exec checks now ask a child shell to redirect from
+           the descriptor instead.
+       - **pogemini** (dbf5250) keeps no C of its own:
+         - `GemUser` gives way to `UnixUsers`, and `GemFiles.c` to
+           `UnixFiles`. The rules for serving files are unchanged, now
+           in Oberon: under the root once resolved, no hidden name, the
+           same failures counted as "not found", and the file opened
+           without following a final link. The root and hidden-name
+           checks were each tested by taking them out, which made
+           TestFiles fail.
+         - `GemCert` runs `/bin/sh` through `UnixProcesses`, with a
+           fixed script and its values as `$1` to `$3`, in place of a
+           quoted command line through `Platform.System`. So a
+           certificate directory may now have `'` in its name.
+         - `GemAccess`'s `Platform.GetTimeOfDay` became `Clocks.Now`
+           and `Instants.UnixSeconds`, as planned above (not pounix).
+
+         pogemini passed `make test` on Linux (299 checks) and on all
+         five BSD hosts.
+
+       Not moved, and why:
+       - The test helpers that start child processes, polibtls's
+         `test/TestPeers.c` and pogemini's `test/Child.c`, could use
+         `UnixProcesses`. But `TestPeers.ReadLine` and pogemini's tests
+         need a wait with a time limit, which pounix doesn't offer: it
+         is one of pounix's open questions, until a user asks.
+       - polibtls's `Tls.c` (whether a descriptor is non-blocking)
+         stays, as expected above, so polibtls doesn't depend on pounix for one
+         call.
+
+8.  `In.Peek` (the user, 2026-11-19, for pounicode's
+    `Utf8Files.InRune`, `~/Repos/Oberon/pounicode`): the next byte of
+    standard input, without consuming it. [done]
+    - Done (2026-11-19): as proposed, in `rtl/llvm/In.Mod` and
+      `rtl/vax/In.Mod`, named in both head comments and in
+      `rtl/llvm/README.md`. Fixtures `llvm-in-peek` (each case below,
+      the 0X byte included, and `Peek` before `Int`) and
+      `vax-in-peek` (the same program, a `y` for the 0X byte, which a
+      VMS text record sent by FTP cannot be counted on to keep).
+
+        PROCEDURE Peek*(VAR ch: CHAR);
+        BEGIN
+          IF input.Ready() THEN ch := nextch; Done := TRUE
+          ELSE ch := 0X; Done := FALSE
+          END
+        END Peek;
+
+    - Why: a UTF-8 decoder must read the byte after a lead byte to
+      learn whether the sequence goes on. Given `E2 'x'`, `InRune`
+      should return U+FFFD and leave the `x` for the next read, as
+      Go's `bufio.Reader.ReadRune` and pounicode's `ReadRune` on a
+      `Files` rider (which `Set`s back) do. `In.Char` is the only way
+      to read a byte, so the `x` is consumed. Without `Peek`,
+      `Utf8Files` must keep a one-byte pushback of its own, which is
+      lost to a program that calls `In.Char` or `In.Line` after an
+      invalid sequence.
+    - Cost: `In` already reads one byte ahead (`nextch`, `readstate`),
+      and its private `StandardInput.Ready` and `Current` already do
+      the work. `Peek` is a call and a test of `readstate`: no new
+      buffering, no extra `getchar`, and no change to the other
+      procedures.
+    - Blocking: at the start or after a line end (`readstate =
+      pending`), `Peek` must call `getchar`, so on a terminal it waits
+      for the next line, as any reader would to answer the question.
+      `InRune` only peeks after a lead byte, where `Advance` has
+      already read the next byte, so correct input never blocks
+      earlier than with `In.Char` alone.
+    - End of input: `Done` is FALSE and `ch` is 0X, as with `In.Char`,
+      so a real 0X byte (`Done` TRUE) is told apart from the end.
+    - Both back ends: `rtl/vax/In.Mod` has the same `nextch` and
+      `readstate` lookahead, so the procedure is the same there.
+    - Not in Oakwood or voc's `In`: it is an addition, like `Card` and
+      `HugeCard`, and goes in the module's head comment and
+      `rtl/llvm/README.md`.
+    - Fixture: `Peek` then `Char` on the same byte; `Peek` twice; `Peek`
+      at the end (Done FALSE); a 0X byte (Done TRUE); a line end, then
+      `Line`.
+
+## Ongoing language enhancements
+
+4. **External variables** [done] (decided 2026-10-28, `000-todo.org`): `VAR
+   ["C", "environ"] environment-: SYSTEM.ADDRESS;` names storage another
+   language defines, read and written in place, in place of an external
+   procedure's address and `SYSTEM.GET`/`PUT`. Proposals E1-E8 in
+   `doc/developer/language-extensions.md`, "External variables",
+   approved by the user 2026-10-28 with the attribute on each
+   declaration, and implemented for both backends (fixtures
+   `llvm-external-variable`, `semantic-reject-external-variable`,
+   `vax-external-variable`).
+
+5. **Predeclared unsigned types** [done] (decided 2026-11-01, `000-todo.org`):
+   `SHORTCARD`, `CARDINAL`, `LONGCARD` and `HUGECARD`, as wide in each size
+   model as `SHORTINT`, `INTEGER`, `LONGINT` and `HUGEINT`, a family apart
+   with the rules of `SYSTEM.CARDn`, which stay. A program with no `SYSTEM`
+   import also needs a way across the families and a way to read one, so
+   the plan adds a predeclared `VAL(T, x)` and `In.HugeCard`, accepted by the
+   user 2026-11-01. The plan, its six steps and what they change are in
+   `doc/developer/predeclared-unsigned-types.md`. Done 2026-11-01, on both
+   backends (fixtures `semantic-predeclared-cardinal`,
+   `semantic-strict-predeclared-cardinal`, `semantic-reject-predeclared-val`,
+   `llvm-predeclared-cardinal`, `llvm-predeclared-cardinal-import`,
+   `llvm-predeclared-val`, `vax-predeclared-cardinal`,
+   `vax-predeclared-val`).
+
+6. **Indexing a string constant** [done] (found in polibtls, 2026-11-15, poc
+   0.13.0; recorded 2026-11-19): with `CONST certs = "..."`, poc refuses
+   `certs[i]` ("'[' requires an array or a pointer to an array") and
+   `LEN(certs)`, and polibtls passes the constant as a value `ARRAY OF
+   CHAR` parameter to index it. `Oberon2.pdf` does not allow it (§8.1
+   indexes only an array; a string constant is not one), nor does voc
+   (err 79, err 131). Proposals S1-S8 in
+   `doc/developer/language-extensions.md`, "Indexing a string constant":
+   the constant read as a read-only `ARRAY m+1 OF CHAR`, `s[k]` folded,
+   `s[i]` index-checked, `LEN(s)` the constant `m+1`, `-strict` rejecting
+   both; approved by the user and implemented 2026-11-19, on both back
+   ends (fixtures `llvm-string-constant-index`,
+   `semantic-reject-string-constant-index`,
+   `semantic-strict-string-constant-index`, `vax-string-constant-index`).
+
+## Ongoing implementation enhancements
+
+8.  poc on VAX/VMS needs less memory and a smaller working set [done]
+    (the user, 2026-10-22; left open by Phase 16): what holds poc's
+    memory, and the plan to reduce it in seven steps, measuring first,
+    are in `doc/developer/vms-memory.md`. Each step was made, or tried
+    and dropped (step 3, and step 7's items 2-4), by 2026-10-23; the
+    results are in `doc/developer/vms-memory-results.md`, and the work
+    was released in 0.9.0 (2026-10-24).
+
+9.  Linking what poc did not compile [done] (the user, 2026-10-27;
+    `000-todo.org`): a program or library can be linked with objects and
+    libraries of other languages on every target. Every part below was
+    released in 0.10.0 (2026-10-28).
+    - `-link <line>` for vax-dec-vms [done]: each argument a line of the
+      Linker's options file, in programs' and libraries' links, and
+      recorded in a library's manifest as on LLVM
+      (`doc/developer/vax-macro32-backend.md`, section 13). Fixture
+      `vax-link`, run on the guest.
+    - `-target vax-dec-vms` on Unix refuses the options only the LLVM
+      back end has, as poc on VMS does, rather than ignoring them (the
+      user, 2026-10-27) [done]. Fixture `poc-vax-target-llvm-options`.
+    - Object files named on the command line, `.o` on Unix and `.obj` on
+      VMS, linked into the program or put in the library [done]: designed
+      (2026-10-27) in seven proposals, 1-4 and 7 in
+      `doc/developer/llvm-toolchain.md`, "Object files on the command
+      line", 5 and 6, the VAX's, in `doc/developer/vax-macro32-backend.md`,
+      section 13.1. The guest showed (2026-10-27) that a VMS object
+      fetched by FTP in binary loses its record boundaries, so on Unix
+      poc takes only a counted-form object and refuses others; and a
+      VAX library reads an object's global symbols to make them
+      universal (the user, 2026-10-27). LLVM first, then the VAX. The
+      LLVM side, 1-4 and 7, is done (2026-10-27; fixture
+      `poc-object-files`); the VAX's 5, `-build`, too (2026-10-27;
+      fixture `vax-build-object-files`); and 6, `-library`, too
+      (2026-10-27; fixture `vax-library-object-files`, run on the guest),
+      the entry points read from the object's GSD records by
+      `ObjectRecords.Open` and `Get`, VMS's over `RecordFiles`' below.
+    - A program on VMS that writes an object in the counted form, the
+      reverse of OBJCONVERT (the user, 2026-10-27) [done]: `OBJCONVERT
+      -COUNTED <object> <counted file>` reads the object's records and
+      writes each as its count, its bytes and a pad byte after an odd
+      count, into a file of fixed 512-byte records, so that FTP in
+      binary brings to Unix what poc's `-build` takes there; the zeros
+      after the last record end a counted file. Six proposals, approved
+      and done 2026-10-27 (`doc/developer/vax-macro32-backend.md`,
+      section 13.2), with `RecordFiles.Open`, `Get` and `CreateFixed`.
+      Fixtures `vax-objconvert-counted`, run on the guest, and
+      `vax-build-object-files`.
+    - Options files named on the command line for vax-dec-vms, `.opt`
+      among `-build`'s or `-library`'s files (proposal 9, approved by
+      the user 2026-10-28, "recorded like -link") [done]: poc reads each
+      and adds its lines after the `-link` arguments, as `-link`'s, so a
+      library's manifest records them and every program linked with the
+      library gets them; blank and comment lines left out, a line ending
+      in `-` joined with the next (`doc/developer/vax-macro32-backend.md`,
+      section 13.3). The guest showed first (2026-10-28) that a recorded
+      `PSECT_ATTR` line is harmless in a program that does not need it.
+      Fixture `vax-options-files`, run on the guest.
+
+10. Libraries without a shared object [done] (the user, 2026-10-31; found
+    by pofltk, whose `make install` fails where FLTK is static libraries
+    built without `-fPIC`): `poc -library` always linked a shared object,
+    and that step failed before the manifest was written. What that
+    implies, the `-no-shared-library` option, built in nine steps, and
+    how pofltk detects when to pass it are in
+    `doc/developer/static-only-libraries.md`. poc's part, steps 1-7, is
+    done with fixture `llvm-library-no-shared`, the release, step 8, was
+    0.11.0, and pofltk's part, step 9, is pofltk's `c1e03a8`.
+
+11. A VMS site rebuilds poc through the object back end [done] (the user,
+    2026-11-06, while installing 0.11.1 in `DUA1:[POC]`): after `@BUILD`
+    has made `POC.EXE` from the kit's MACRO-32, a new procedure in the
+    base kit, `BUILDVIAOBJ.COM`, has that poc compile its own source in
+    `[.SRC]` and link a new `POC.EXE` from the objects it writes, with
+    only the runtime's `[.SRC.RTL]POCRTL.MAR` assembled by `MACRO`. The
+    kit already carries every source file this needs, so the procedure
+    is the only new file. Today a site can do it only by hand, as the
+    VAX/VMS Guide's "Building poc from its source on VMS" says; `make
+    vax-stages` reaches the objects' fixed point on the guest, but from
+    a V1 cross-compiled on Unix, not from a kit's poc; and `make
+    check-vax-kit CHECK_VAX_KIT_FLAGS=-full` compiles `[.SRC]` with the
+    kit's poc, but under `-vax-macro32`. Nothing yet builds poc from a
+    kit's poc through objects. What was proposed to the user, 2026-11-06,
+    each point still to be settled with them:
+    - **It runs only after `@BUILD`:** it refuses unless `[.BIN]POC.EXE`
+      exists and `POC -VERSION` names the kit's version (`VERSION.TXT`).
+    - **It writes the arguments itself:** `FULL.ARGS` as the guide has
+      it (`-OC`, since poc needs a 64-bit `LONGINT`;
+      `-clear-library-path`, from source alone; the seven `-import-path`
+      directories; `-build [-.SRC.DRIVER]POC.MOD`), in a directory of its
+      own, such as `[.OBJBUILD]`, then `POC @FULL.ARGS` and `@POC`.
+    - **It leaves the installed poc alone** unless asked: the new
+      `POC.EXE` stays in its own directory, and only a parameter such as
+      `INSTALL` copies it to `[.BIN]`, keeping the old one, and only
+      after the check below has passed, so that a failure part way
+      leaves a working poc.
+    - **A fixed-point check, `CHECK`:** the new `POC.EXE` compiles the
+      same source again, and the two sets of objects must be the same.
+      As in `vax-stages`, both run under one `SOURCE_DATE_EPOCH` (a
+      logical name), so that the objects' creation times in their MHD
+      records agree (`doc/developer/vax-object-language.md`); how to
+      compare objects on VMS alone, without `tools/vax-objects.sh`'s
+      DUMP/RECORDS on Unix (perhaps `DIFFERENCES` or `CHECKSUM` of each
+      object), is to be found on the guest. Each compilation takes about
+      45 minutes on the SIMH VAX, so `CHECK` doubles the time.
+    - **It checks the process's quotas first:** poc compiling itself
+      peaks at about 15.5 MB, and a low `PGFLQUOTA` makes it trap with
+      `%X10000022` (POC2, 2026-10-16), so the procedure reads the quota
+      and says what is needed before it starts, not an hour in.
+    - **It prints its times,** as `BUILD.COM` does.
+    - **Made and checked by the kit's tools:** `tools/bootstrap/
+      make-vax-kit` puts it in the base kit beside `BUILD.COM` and
+      `SETUP.COM` (from `tools/bootstrap/vax-kit/`), and `check-vax-kit
+      -full` runs `@BUILDVIAOBJ CHECK` in its scratch tree, so every
+      release checks it.
+    - **Documented:** the VAX/VMS Guide's chapter 1 names it as a step
+      after `@BUILD`, for a site that wants it; "Building poc from its
+      source on VMS" leads with it, keeping the commands by hand as what
+      it does; Appendix A lists it among the base kit's files; the kit's
+      `README-VMS.TXT` names it.
+    - **Released in 0.12.0,** not 0.11.1, whose kits are published
+      without it; the 0.12.0 release notes say how to use it.
+    Separate from `BUILD.COM` (rather than `@BUILD OBJECTS`), since
+    `BUILD.COM` builds poc where there is none, and this one needs the
+    poc it built.
+
+    **Made, 2026-11-06/07** (the user's go-ahead, 2026-11-06), as
+    proposed, with these findings and choices:
+    - **`@BUILDVIAOBJ [CHECK|INSTALL]`:** one parameter, `INSTALL`
+      doing the check too, so nothing is installed unchecked. It also
+      refuses unless `[.SRC.DRIVER]POC.MOD` is there, and checks the
+      new image's `-VERSION` before going on. `INSTALL` keeps `@BUILD`'s
+      image as `[.BIN]POC-KIT.EXE` (once: a second `INSTALL` keeps the
+      first), copies the new one as the next version of `POC.EXE`,
+      which takes the old one's protection, and purges it.
+    - **Comparing objects on VMS:** `DIFFERENCES` cannot do it, since its
+      `$STATUS` is `%X006C8009` whether the files differ or not (found
+      on the guest, 2026-11-06). The procedure compares each object, and
+      `POC.COM`, by `CHECKSUM`'s `CHECKSUM$CHECKSUM` and by `EOF` and
+      `FFB`, and counts that `[.OBJCHECK]` has as many objects.
+    - **`SOURCE_DATE_EPOCH`:** the logical name when it is defined, else
+      the time the procedure starts, worked out in DCL (days from the
+      civil date by 400-year eras), the clock's time taken as UTC; on
+      the guest it gave 1794008478 at 6-NOV-2026 23:41:18, which `date
+      -u -d @1794008478` agrees with. The kit cannot carry the commit's
+      time, since a kit made from a tarball has no git.
+    - **The quota:** 60,000 pages of `PAGFILCNT` left (the heap is three
+      quarters of it, and poc's peaks at about 16 MB). The guide's
+      chapter 17 still said 90 MB, from before the memory work of
+      2026-10-24; corrected. README.TXT also said `POC @FULL.ARGS`
+      writes MACRO-32, which it does only with `-vax-macro32`; corrected.
+    - **Documented** in README.TXT (a step 5), not README-VMS.TXT, the
+      STARLET kit's, which has nothing to say of it; and in
+      `tools/bootstrap/README.md`.
+    - **`check-vax-kit -full`** runs `@BUILDVIAOBJ INSTALL` after its
+      MACRO-32 fixed point, then `@SETUP`, `POC -VERSION` and the `-O2`
+      KITHELLO with the installed poc; its default timeout is now 25,200
+      seconds.
+    - **Checked on the guest** (2026-11-06/07, POC's account, a scratch
+      `[.BVOTEST]`, the kit from the working tree): it refused before
+      `@BUILD` and refused `BOGUS` (`%X10000014`); `@BUILDVIAOBJ INSTALL`
+      built `[.OBJBUILD]POC.EXE` in 14.5 minutes (859 s of CPU), found
+      all 44 objects and `POC.COM` the same in `[.OBJCHECK]` (14 minutes,
+      840 s), and installed it; poc so installed said its version and
+      built and ran a program. `check-vax-kit -full` then passed on
+      `0388813` (2026-11-07): the MACRO-32 fixed point, `@BUILDVIAOBJ
+      INSTALL` (13.5 minutes, 809 s, and 13.5 minutes, 811 s), and
+      KITHELLO from the installed poc, in about an hour in all. Released
+      in 0.11.2.
+
+12. The examples as source, for a VMS site with poc installed [done] (the
+    user, 2026-11-15): a second kit of the VAX/VMS Guide's examples,
+    `POC-EXAMPLES-SOURCE-<version>.COM` (`make examples-vax-source`,
+    `tools/build-examples-source`), holds their Oberon-2 source rather
+    than MACRO-32 poc wrote on Unix, so that a site can change a program
+    and build it again with the installed poc, the foreign command `POC`,
+    through its object back end. Its `BUILD.COM` builds each program
+    whose `.EXE` is missing or older than its `.MOD` (or Shell's
+    `.CLD`), by revision date, with the options the guide gives it
+    (Fail `-TRAP-LOCATION`, Shell `SHELLCOMMANDS.CLD`); `@BUILD ALL`
+    builds every one and `@BUILD NAME` that one. Run again, the kit
+    unpacks only the files that are missing, so a changed source is
+    kept. It is a release file beside `POC-EXAMPLES-<version>.COM` (`make
+    dist`, `tools/release-files`). Both kits now also hold the User's
+    Guide's coroutine programs `Queens` and `WordSets`, with `WordSets`'
+    `memo.txt` and `words.txt`, which the VAX/VMS Guide names and which
+    run there unchanged; in the MACRO-32 kit they link
+    `COROUTINESWITCH.OBJ`, as `TaskMailbox` does.
+    - **Checked on the guest** (2026-11-15, user TKB, poc 0.12.0
+      installed, scratch directories since deleted): the source kit
+      unpacked its files, `@BUILD` built all 21 programs, and again built
+      none; the kit with `Queens` and `WordSets` added, run again there,
+      kept the 23 files and unpacked the four new ones; after a line was
+      appended to `HELLO.MOD`, `@BUILD` built just `HELLO`, `QUEENS` and
+      `WORDSETS`. The MACRO-32 kit, in an empty directory, built all 23
+      programs. `HELLO`, `QUEENS` and `WORDSETS` ran as the guides show
+      from both.
+
+13. Investigate: the collector turning off valgrind's error reporting
+    while it collects [done] (the user, 2026-11-18; found in posockets and
+    polibtls, putting their task tests under full memcheck now that
+    bug 21 is fixed). The collector scans stacks conservatively, a
+    coroutine's included, so memcheck reports the words it reads that
+    were never written. Most of these reports are in `MarkCandidate`,
+    which each project's `poc-gc.supp` suppresses. But when such a
+    word happens to point at a live, unmarked block, the block is
+    pushed and memcheck reports `Value8` in
+    `GarbageCollectedHeap.DrainMarkStack` / `TraceBlock`. posockets'
+    `TestFileServer` has 22 of these every run
+    (`--track-origins`: stack allocations in `SocketTasks.Await` and
+    `TestFileServer.Whole`), and it now needs a suppression file of its
+    own (`test/TestFileServer.supp`).
+    - The same `DrainMarkStack` report was thought a real bug elsewhere:
+      a record copied whole from the stack into the heap carrying its
+      uninitialised padding (pogeminilib, Phase 2). So the projects
+      keep it out of their shared `poc-gc.supp`. That diagnosis was
+      wrong: SROA had taken the record apart, and the words were
+      `Take`'s spill slots, read by the stack scan
+      (`doc/developer/collector-under-valgrind.md`).
+    - The idea: wrap a collection in `VALGRIND_DISABLE_ERROR_REPORTING`
+      / `VALGRIND_ENABLE_ERROR_REPORTING` (`rtl/llvm/valgrind.h`, as
+      `Coroutines.c` already uses for bug 21). Or mark each word as
+      defined before testing it as a candidate
+      (`VALGRIND_MAKE_MEM_DEFINED` on a copy).
+    - To investigate:
+      - whether either change keeps memcheck reporting padding copied
+        into the heap, which the program reads (outside the
+        collector), while dropping the scan's own reports;
+      - what it costs outside valgrind (the client requests are a few
+        instructions when not under valgrind);
+      - whether the projects' `poc-gc.supp` files and
+        `TestFileServer.supp` can then go.
+    - Done (2026-11-18): under valgrind the stack scan (`MarkFromStack`,
+      and `MarkRange` for coroutines) reads each word through
+      `GarbageCollectedHeap.c`'s `DefinedWord`, which copies it and
+      marks the copy defined (`VALGRIND_MAKE_MEM_DEFINED`), so memcheck
+      reports nothing the scan reads and still reports every other use
+      of an undefined value; turning reporting off would hide errors
+      during a collection too. `UnderValgrind` is asked once; natively
+      GcBench runs 0.1% more instructions. `rtl/llvm/memcheck.h` is
+      valgrind 3.27.1's. Fixture `llvm-gc-valgrind`; pogeminilib's
+      `TestText` (whole-record copy restored) went from 700,877 errors
+      to 0, posockets' `TestFileServer` from 977 to 0, with no
+      suppressions. `doc/developer/collector-under-valgrind.md` has
+      the account.
+    - After a release with it: the projects drop their collector
+      suppressions (`test/poc-gc.supp` in pofltk, pogeminilib,
+      polibfyaml, polibtls, posockets and pounix, poDB's entries in
+      `test/valgrind.supp`, posockets' `test/TestFileServer.supp`),
+      and pogeminilib copies the record whole again and corrects its
+      note about padding.
+
+15. A `NEW` the heap cannot satisfy always traps, with hooks [done] (the
+    user, 2026-11-20; found in podoc, `~/Repos/Oberon/podoc`, which is
+    built with `-trap-heap-exhausted`). Decided with the user the same
+    day. **Built 2026-11-30** on the branch `oom-hooks` (as "Built", at
+    the end of this item, says), and run on the VAX guest (fixtures
+    and suite); merged into `main` as `b41e4f9` and pushed the same
+    day. rackhir passed it but for `llvm-gc-collect` (bug 36, fixed
+    in the test). Replaces the first proposal of that day, kept below as the
+    alternative considered.
+    - **The need.** `-trap-heap-exhausted` makes the code generated
+      after each call to `GarbageCollectedHeap.Allocate` test the result
+      and trap 11 at that `NEW`'s line and column
+      (`LLVMCodeGenerator.trapHeapExhausted`, `EmitHeapCheck`;
+      `VaxCodeGenerator.trapHeapExhausted`). So it covers only the
+      modules compiled with it. A `NEW` in an installed library built
+      without it, the runtime's or the user's, still leaves NIL, and the
+      program stops later with "NIL pointer dereference", away from the
+      cause. podoc allocates much of its memory in Ropes, so its clear
+      message depends on where the heap happens to run out.
+    - **Shown with poc 0.15.0 on atla.** A test program with a 4 MB heap
+      limit (`SetHeapLimit`): its own `NEW` gave "heap exhausted: NEW
+      cannot allocate the block"; a `NEW` inside the installed Ropes
+      gave "NIL pointer dereference"; Ropes compiled from source with the
+      option gave the message. podoc on a 45 MB input gave the message,
+      exit status 11, from one of its own `NEW`s.
+    - **Decided: `Allocate` always traps.** It traps 11 itself whenever
+      it finds no memory, in every program, so every `NEW` and
+      `SYSTEM.NEW` is covered whatever its module was compiled with.
+      That includes the early `RETURN 0` for a size below 0 or above
+      `maxObjectSize` (an open array too large for any heap). The trap
+      is a procedure of its own in the runtime,
+      `GarbageCollectedHeap.OutOfMemory` (the user, 2026-11-20), not
+      inline code, so a debugger can stop in it (see the traceback
+      below).
+    - **Decided: a list of hooks**, added with `AddOutOfMemoryHook` (the
+      name the user chose, 2026-11-20). A library that keeps a cache can
+      register a hook to free it without knowing what other libraries
+      registered:
+      ```
+      TYPE OutOfMemoryHook* = PROCEDURE (size: SYSTEM.ADDRESS): BOOLEAN;
+      PROCEDURE AddOutOfMemoryHook*(hook: OutOfMemoryHook);
+      PROCEDURE RemoveOutOfMemoryHook*(hook: OutOfMemoryHook);
+      ```
+      - **The table.** The hooks are kept in a fixed table of 16
+        entries (the user, 2026-11-20) in `GarbageCollectedHeap`, since
+        the runtime cannot allocate when the heap is full. Adding to a
+        full table is trap 21 (the user, 2026-11-30: 15 was chosen on
+        2026-11-20 from the reference guide's table, which stops at 14,
+        but 15 to 20 were taken already, the VAX's AST trap,
+        `Coroutines`' and `Tasks`'), with the message
+        "AddOutOfMemoryHook: the table of hooks is full", since a bare
+        `HALT` prints nothing. Adding a
+        hook already there, or removing one that is not, does nothing.
+      - **The call.** When `Allocate` finds no memory after its final
+        collection, it calls the hooks newest added first, passing the
+        size asked for. A hook answers TRUE when it has made room (freed
+        a cache and dropped its pointers, or raised the limit with
+        `SetHeapLimit`); `Allocate` then collects and tries again. If
+        that succeeds, the `NEW` succeeds; if not, the next hook is
+        called. Each hook is called at most once per failing `NEW`. When
+        every hook has answered FALSE, or there are none, the program
+        traps. A hook may also not return: one that writes its own
+        message and calls `Platform.Exit`.
+      - **The hooks must not allocate.** `Allocate` called again while a
+        hook runs traps at once, without calling the hooks, rather than
+        recurse.
+      - **Order.** The hooks run after `Allocate`'s final collection (so
+        they see the heap as full as it is) and before the finalizers,
+        which run at `exit` (`FinalizeAtExit`), as for every trap.
+    - **Decided: `-trap-heap-exhausted` goes away entirely.** poc no
+      longer accepts it (`Poc.Mod`, the two code generators'
+      `trapHeapExhausted` and `EmitHeapCheck`, the users-guide and
+      reference-guide text, the tests). A makefile that passes it fails
+      on the release that removes it, so the release note says so; podoc
+      drops it from its `POCFLAGS` and adds its hook in the same change.
+    - **The documented contract changes.** reference-guide.md:696 says a
+      `NEW` the heap cannot satisfy leaves NIL; that becomes trap 11
+      always. A program that tests for NIL after `NEW` gets the trap
+      instead, and must add a hook to recover. A release-note item.
+    - **With item 16.** Item 16 decides when `Allocate` gives up; this
+      item decides what happens then.
+    - **podoc** will add a hook that writes "podoc: out of memory; set
+      PODOC_HEAP_LIMIT (megabytes) higher" and exits 11.
+    - **Decided: the traceback, ways 1 and 2.** A trap raised in
+      `Allocate` is no longer at the `NEW`, so its message cannot name
+      the site as the per-site check did. Today every trap is inline
+      `write` and `exit` (`EmitTrapAt`); poc has no stack walking, and
+      emits no `"frame-pointer"` attribute. What follows was read in the
+      source; none of it has been tried.
+      1. **Under a debugger.** With the trap in its own runtime procedure
+         and `-g`, which links the runtime with debug information,
+         `break GarbageCollectedHeap.OutOfMemory` in gdb or lldb gives
+         the whole backtrace with source lines. A paragraph in
+         users-guide §8, and in the reference guide's trap 11.
+      2. **The caller's address in the message.** `Allocate` takes its
+         return address with `llvm.returnaddress(0)` (declared as the
+         collector already declares `llvm.eh.unwind.init`, if the
+         intrinsic's constant argument passes through a `["C"]` call; to
+         check) and the trap appends it: "heap exhausted: NEW cannot
+         allocate the block (at podoc+0x4a3f10)". Under PIE the address
+         is printed as an offset from the executable's base, found with
+         `dladdr` (in the C library on glibc 2.34 and later and the
+         BSDs, `libdl` before; to check on each). `addr2line -f -e podoc
+         0x4a3f10` then gives the procedure, and with `-g` the line. It
+         costs nothing until the trap. The address is in the procedure
+         holding the `NEW` only if `NEW` calls `Allocate` directly; a
+         `NEW` that goes through a helper would name the helper. To check
+         in the IR.
+      Not built: the site's "file:line:column" stored before each call
+      under `-trap-location` (a store per `NEW`, only in modules compiled
+      with the option, and the option it hung off is gone), and a full
+      traceback with `backtrace` (`execinfo.h`; `libexecinfo` on FreeBSD
+      and NetBSD, OpenBSD unknown; Oberon procedures come out as
+      addresses without `-rdynamic`). A program's hook can do the latter
+      if it wants.
+    - **Decided: the VAX too.** `rtl/vax/GarbageCollectedHeap.Mod` has
+      the same `Allocate` structure, so the trap, the hook table and the
+      calls carry over. The failing `NEW`'s site comes from VMS's own
+      symbolic traceback (the user, 2026-11-20). What follows was read
+      in vax-vms-guide.md ("A fault and its traceback") and
+      reference-guide.md's VAX/VMS trap paragraph, not tried.
+      - **VMS prints a symbolic traceback itself.** A severe condition
+        that no handler takes reaches VMS's last-chance handler, which
+        prints the message and the calls newest first: module, routine,
+        line and PC. poc's objects carry the traceback records (TBT
+        DSTs) for this with no `/DEBUG`; a program built from MACRO-32
+        gives poc's VAX symbols and no line. Better than Unix's address
+        and `addr2line`, with no saved PC or link map needed.
+      - **But traps don't signal today.** A poc trap on VMS writes its
+        message and `$EXIT`s with `%X10000000 + 8*c + 2` (severity
+        error, DCL's message suppressed), so no traceback is printed.
+      - **So on VMS `OutOfMemory` calls `LIB$STOP`**, which prints the
+        message and the traceback and ends the program; exit handlers,
+        and so the finalizers, still run. The condition is
+        `POC$_HEAPEXH`, from poc's own message file (item 17): VMS then
+        prints "%POC-F-HEAPEXH, heap exhausted: NEW cannot allocate the
+        block". Until item 17 is done, `LIB$_INSVIRMEM` ("insufficient
+        virtual memory"), a system condition with a real message; poc's
+        own number without a message file would print a "NOMSG" message.
+        Either way the status is not the trap convention's
+        `%X1000005A`: `LIB$STOP` makes the severity fatal.
+    - **The alternative considered** (2cdad0b, the first proposal). When
+      the main module is compiled with `-trap-heap-exhausted`, the `main`
+      it defines sets a flag in `GarbageCollectedHeap` before any module
+      body runs, as it already calls `Modules.Init` and records the stack
+      base there (not in the main module's body: bodies run in import
+      order, the main module's last, and the libraries' bodies allocate
+      before it). With the flag set, `Allocate` traps 11 itself; the
+      per-site check stays, for the location. Set aside because it keeps
+      NIL as the default, which few programs handle, and because hooks
+      let a program choose its message and recover, which a flag does
+      not. A single hook with a setter returning the previous one, for
+      chaining, was considered too, and set aside for the list: chaining
+      by hand is easy for a library to get wrong.
+    - **Still open.** On the VAX, the details of the message file (item
+      17).
+    - **Built** (2026-11-30, branch `oom-hooks`).
+      - *LLVM.* `llvm.returnaddress` cannot be declared through `["C"]`:
+        its argument must be an `immarg` constant, which a call's
+        argument is not. So `Allocate` is in C now
+        (`rtl/llvm/GarbageCollectedHeap.c`), a `noinline` wrapper that
+        passes `__builtin_return_address(0)` to the Oberon
+        `AllocateFrom`; it is not declared in the Oberon module, whose
+        importers declare it themselves. `OutOfMemory` is in C too, so
+        it is never inlined: it finds the object holding the address
+        with `dl_iterate_phdr` (in the C library on Linux and the three
+        BSDs; `dladdr` needs `libdl` before glibc 2.34), writes "(at
+        <object>+0x<offset>)" and exits 11. Every `NEW` and `SYSTEM.NEW`
+        calls `Allocate` directly, so the address is the `NEW`'s. A
+        `NEW` in a hook writes "heap exhausted: NEW in an out-of-memory
+        hook". `-trap-location` gives trap 11 no location now.
+      - *VAX.* The same hooks; they run with `inHeap` clear and ASTs as
+        `EnterHeap` left them. `OutOfMemory` is
+        `LIB$STOP(LIB$_INSVIRMEM)`, called after `LeaveHeap`, once Out's
+        and Err's lines so far are written (`POC_WRITE_LINES`): when the
+        program had written nothing to SYS$OUTPUT, the traceback opened
+        it and the exit handler's line was lost (bug 35). A `NEW`
+        in a hook is `POC_TRAP` 11 with message 1, a full table
+        `POC_TRAP` 21 (`PocRtl.mar`'s texts 35 and 36).
+      - *Tests.* `llvm-heap-exhausted` (cases 0-9, both size models, no
+        option), `llvm-pointer-traps` (`heapnil` became `heaphook`: a
+        hook that drops a list and answers TRUE), `llvm-trap-location`
+        (case 10 without a location), `vax-collector` (`CollectOut` and
+        `HeapCeiling` run a hook at the ceiling instead of waiting for
+        NIL), `poc-usage`. The VAX suite's `expected-vax-*` files
+        (2026-11-30, from the guest's runs; reviewed by the user the same day):
+        `llvm-heap-exhausted` (`%LIB-F-INSVIRMEM` and a traceback in
+        cases 0, 1, 2, 4, 5 and 7, in the standard output too where
+        nothing was written before; case 8 with no "(at ...)"),
+        `llvm-trap-location` case 10, `toobig` and `heapfull`.
+        `tools/vax-suite` masks a runtime module's traceback lines
+        (routine and line, as "(a runtime routine)"), in the wanted
+        output as in the guest's, so these files need not follow when
+        `GarbageCollectedHeap.Mod` changes.
+      - *Release notes.* `-trap-heap-exhausted` is gone, so a makefile
+        that passes it fails; a `NEW` the heap cannot satisfy traps 11
+        always, never leaving NIL, and a program that tested for NIL
+        adds a hook instead (`GarbageCollectedHeap.AddOutOfMemoryHook`,
+        trap 21 for a 17th); trap 11's message ends with the `NEW`'s
+        place, and `break GarbageCollectedHeap.OutOfMemory` stops there
+        in a debugger; on VAX/VMS it is `%LIB-F-INSVIRMEM` with VMS's
+        traceback.
+
+16. The collector thrashes at the heap ceiling [done] (the user, 2026-11-20;
+    found in podoc). Proposed 2026-12-01 ("The proposal", below) and
+    accepted by the user as written the same day; measured the same day
+    ("Measured"), which found the cause elsewhere and adds part 0,
+    accepted by the user the same day. Built 2026-12-01 ("Built",
+    below), committed to `main` as `bc2c6e9` and pushed the same day;
+    rackhir passed it (558 passed, 0 failed, the fixed point).
+    - **What was seen.** podoc (poc 0.15.0, `-OC`, atla) converting a
+      45 MB file to JSON needs a little more than the default 1 GB
+      heap limit. It ran for 6 min 15 s, nearly all of it user time,
+      before a `NEW` found no memory and the program stopped
+      (`-trap-heap-exhausted`: trap 11, "heap exhausted"). pandoc took
+      34 s and 2.9 GiB for the same file. Earlier, at 12 MB, before
+      podoc's own memory fixes, two of its writers did the same for
+      2 to 4 minutes before ending in a NIL trap.
+    - **Why, from `rtl/llvm/GarbageCollectedHeap.Mod`.** When
+      `TakeBlock` finds nothing, `Allocate` runs a full `Collect`, then
+      `GrowAfterCollection`. At the ceiling `AddChunk` refuses, and the
+      collection frees only what has died since the last one. So
+      collections come every few allocations, and each marks and sweeps
+      the whole of nearly 1 GB of live data. The program creeps forward
+      until one request finds nothing even after a collection.
+    - **What is wanted.** Give up early, so the program stops at once
+      with "heap exhausted" (or NIL), not minutes later. For example,
+      when the heap cannot grow and a collection leaves less than some
+      fraction of the block area free (a few percent), count it, and
+      after a few such collections in a row answer 0. Some collectors do
+      the same (HotSpot's "GC overhead limit exceeded": more than 98% of
+      the time in collection while freeing less than 2% of the heap).
+    - **To decide with the user.** The threshold and how many
+      collections in a row; whether it is on by default (item 15
+      removes `-trap-heap-exhausted`, which it might have gone with);
+      whether a program can set it, as it can `SetHeapLimit` and
+      `SetChunkSize`; the VAX's collector, which has the same
+      structure. The proposal below answers each, for the user to
+      accept or change.
+    - **What HotSpot does** (from its tuning guide and the
+      hotspot-gc-use list, 2018; not read in HotSpot's source). A
+      collection counts against the limit when more than
+      `GCTimeLimit` (98%) of the time went to collecting and less than
+      `GCHeapFreeLimit` (2%) of the heap is free after it;
+      `AdaptiveSizePolicyGCTimeLimitThreshold` (5) such collections in
+      a row throw "GC overhead limit exceeded", and one that does not
+      count resets the run. `-XX:-UseGCOverheadLimit` turns it off.
+    - **The proposal.**
+      1. *The rule.* A collection that `Allocate` starts is *futile*
+         when the heap did not grow after it (`GrowAfterCollection`'s
+         `AddChunk` refused, by the ceiling or because `calloc`, or on
+         the VAX `$EXPREG`, failed) and less than *p* percent of the
+         block area is free after it (`blockAreaBytes -
+         liveBytesAtLastCollection`). Futile collections are counted
+         in a row; one that is not futile, or a chunk added, sets the
+         count to 0. When the count reaches *n*, that `Allocate` gives
+         up: it takes no block even if one is free, sets the count to
+         0, and goes on as a request that found nothing does now: the
+         out-of-memory hooks, newest first, and then trap 11. A hook
+         that answers TRUE gets its collection as now, counted afresh.
+         `Collect` called by the program is never counted.
+      2. *Bytes, not time.* poc measures free space, not time: no
+         clock is read, the answer is the same on every run and on
+         both back ends, and the two say the same thing here. A
+         collection traces the live data, and the program allocates
+         until the free space is gone, so with *p*% free a collection
+         traces about (100 - *p*) / *p* bytes for each byte the program
+         gets: 49 at 2%, 19 at 5%.
+      3. *The numbers.* *n* = 5, as HotSpot's. *p* chosen by measuring
+         first: podoc's 45 MB conversion, with a temporary print of the
+         free fraction and the time of each collection, shows where
+         its 6 minutes go; *p* is then the smallest value that stops
+         it within a few seconds of reaching the ceiling, HotSpot's 2%
+         if that does. The record goes in this item.
+      4. *On by default*, on both back ends. It changes only a program
+         already at its ceiling with the heap unable to grow, and such
+         a program almost always ends in trap 11 anyway, only later.
+         One that would have crept through to its end now traps
+         sooner; it can raise its limit (`SetHeapLimit`, from a hook
+         too) or turn the rule off.
+      5. *Settable*: `GarbageCollectedHeap.SetFutileCollectionLimit(
+         freePercent, inARow: LONGINT)`, with `freePercent` 0 turning
+         the rule off and values outside 0..99 and `inARow` < 1 left
+         as they were; no option or environment variable (a program
+         that wants one reads it itself).
+      6. *The trap is item 15's*: status 11, the same message ("heap
+         exhausted: NEW cannot allocate the block"), and on the VAX
+         `LIB$STOP(LIB$_INSVIRMEM)`. A program can tell no difference
+         but the time, and the hooks need none. The alternative, a
+         message of its own ("5 collections in a row freed less than
+         2% of the heap"), would need a reason passed to `OutOfMemory`
+         and cannot be given on the VAX, whose message is VMS's.
+      7. *The VAX* gets the same rule in `AllocateNow`, where it matters
+         more: there `$EXPREG` is usually refused by the page file quota
+         long before the 1 GB ceiling, and each collection is slow on
+         the guest.
+    - **Measured** (2026-12-01, proposal part 3). podoc at `1b48b44`,
+      `-OC`, built by `main` at `f199862` with a temporary probe in
+      `CollectAndTake` (each collection's time, block area, live bytes,
+      growth), on MANUAL.txt (pandoc 3.10) ×150, 45,081,150 bytes,
+      `--wrap=none -f markdown -t json`, on atla, under a 4 GB cap:
+      - *As it is:* trap 11 after 606 s (6 min 15 s on 2026-11-20),
+        1218 collections. The heap was not at its ceiling: the first 18
+        collections, in 1.9 s, grew the block area to 682 MiB (live
+        500 MiB); at collection 18 the growth `GrowAfterCollection`
+        wanted (a block area twice the live data, 1000 MiB) passed the
+        1 GB ceiling, so it took its fallback, one default chunk (241 KiB
+        of block area), and did so after each of the next 1200
+        collections, which each traced 0.7 to 1 GB in 0.4 to 0.6 s and
+        left about 0.85% free (6 MiB, of which 0.25 MiB survived). The
+        heap crept up by one chunk per collection until, at 963 MiB of
+        block area, a 7.5 KB request found nothing.
+      - *Growing to the ceiling* (a prototype: when the doubling is
+        refused, add chunks up to what the ceiling leaves, each at most
+        `maxChunkBytes DIV 2`, instead of one default chunk): trap 11
+        after 8.1 s, 27 collections. Collection 19 took the block area
+        to 964 MiB; free after each then fell 26%, 14%, 7.7%, 4.5%,
+        2.8%, 1.9%, 1.4%, 1.1%, 1.0%, and the next request found
+        nothing.
+      - *That and the futile rule*, *p* = 2, *n* = 5: trap 11 after
+        7.8 s, the rule giving up after collection 27, one collection
+        before the request would have failed by itself.
+      So podoc's 6 minutes were the fallback's creep, not collections
+      at the ceiling; the futile rule alone would not have stopped it,
+      since the heap grew after each collection. *p* = 2 stands: the
+      free fraction passed through it on its way down, and a program
+      whose garbage keeps it at about 1% for good (as the creep did)
+      is what the rule is for.
+    - **Part 0, proposed after the measurement.** `GrowAfterCollection`
+      (both back ends; the VAX's has the same fallback): when the
+      ceiling refuses the chunk it wants, it adds what the ceiling
+      leaves, in chunks of at most `maxChunkBytes DIV 2`, and no
+      longer one default chunk; when calloc (`$EXPREG`) refuses, it
+      tries half as much, down to a default chunk. With it, "the heap
+      did not grow" in part 1 means the heap is at its ceiling or the
+      system gave no more. `llvm-gc-futile` gets a case for it: a
+      program whose live data passes half its limit reaches the
+      ceiling in a few collections, its `HeapBytes()` checked.
+    - **Tests.** `llvm-gc-futile` (and a VAX twin with its
+      `expected-vax`): a program with a small `SetHeapLimit` that keeps
+      a growing list while it churns garbage, and a hook that prints
+      `CollectionCount()` and answers FALSE: it traps 11 within a few
+      collections of reaching the ceiling, the count bounded. A second
+      run with `SetFutileCollectionLimit(0, 5)` reaches the hook only at
+      true exhaustion, with many more collections. `llvm-gc-collect`
+      section 6 and the heap-exhausted fixtures must pass unchanged.
+    - **Documents.** The collector's header comment (THE POLICY) in
+      both back ends, the Reference Guide
+      regenerated (`tools/rtl-reference update`), the User's Guide's
+      words on the heap limit, `doc/developer/language-extensions.md`'s
+      "Pointers, `NEW` and the runtime" and AGENTS.md's summary of it,
+      and a release-note item.
+    - **Built** (2026-12-01), on both back ends as proposed, parts 0-7.
+      - `GrowBy`, new in each `GarbageCollectedHeap`, is part 0:
+        `GrowAfterCollection` asks it for the growth it wants, and when
+        that one chunk is refused it adds what the ceiling leaves in
+        chunks of at most `maxChunkBytes DIV 2`, a refused one asked
+        again at half its size while that is at least a default chunk.
+      - The rule is `CollectAndTake`'s (the VAX's `AllocateNow` now
+        calls a `CollectAndTake` of its own): a collection counts only
+        if it ran (`CollectionCount` moved), and "the heap did not
+        grow" is the block area unchanged by `GrowAfterCollection`.
+        Every chunk added resets the count. The free fraction is
+        compared as `free < blockAreaBytes DIV 100 * p`, since
+        `blockAreaBytes * 100` could overflow a 32-bit address.
+      - `llvm-gc-futile` (cases 0-2, both size models): a 2 MB ceiling
+        of 2 KB chunks, a growing list with seven garbage records per
+        record kept. Its hook prints facts rather than counts, so that
+        one expected output serves every host: whether the ceiling came
+        within 12 collections of the heap passing half of it (6 on
+        x86-64; 94 with the old growth, checked by putting it back),
+        and whether the records made between the last two collections
+        were 50 or more ("room left", the rule on) or fewer ("no room
+        left", the rule off, and with out-of-range settings, which
+        leave it off). Its VAX twin is its lines in
+        `test/vax-suite.list`.
+      - Release-note item: "A `NEW` at the heap's ceiling gives up
+        sooner: the heap now grows to its ceiling at once instead of a
+        chunk per collection, and five collections in a row that leave
+        under 2% free end in the out-of-memory hooks and trap 11
+        (`GarbageCollectedHeap.SetFutileCollectionLimit`)."

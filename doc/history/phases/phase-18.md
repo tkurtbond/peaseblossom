@@ -443,4 +443,5 @@ number there.
     (`VAX_GUIDE=no`, kits in `build/stage2/vax-kit-without-guide`) and
     says so (2026-10-17). `set-version` and `release-files` know the new packages
     (`DEVELOPER.md`, section 7). Built and checked on each system with
-    the first release that has them, 0.7.0 ("Peaseblossom 0.7.0").
+    the first release that has them, 0.7.0 (`doc/history/releases.md`,
+    "Peaseblossom 0.7.0").
