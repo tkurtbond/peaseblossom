@@ -683,11 +683,21 @@ POC_LINES_EXIT_BLOCK:
 	.ADDRESS	POC_LINES_EXIT_STATUS
 POC_LINES_EXIT_STATUS:
 	.BLKL	1
+; 1 once a write of POC_PUT_LINE's to SYS$OUTPUT has failed: every line
+; after it goes to SYS$ERROR
+POC_OUT_FAILED:
+	.BLKL	1
 
 	.PSECT	POC_CODE
 ; POC_PUT_LINE(text, length): the length bytes at text written to
 ; SYS$OUTPUT as one record by LIB$PUT_OUTPUT, through a fixed-length string
-; descriptor made on the stack; R0 LIB$PUT_OUTPUT's status. But while
+; descriptor made on the stack; R0 LIB$PUT_OUTPUT's status. When that
+; write fails, as after VMS's traceback of a warning or an error has
+; opened SYS$OUTPUT, a file, and holds it until the image's rundown
+; (RMS$_FLK), the line is written to SYS$ERROR instead, by
+; POC_PUT_ERROR_LINE, and so is every later line, without trying
+; SYS$OUTPUT again, so that nothing is lost and the lines stay in order
+; (PLAN.md, bug 40); R0 then POC_PUT_ERROR_LINE's status. But while
 ; POC_FLUSH_OUTPUT has left the terminal's line open, they are written to
 ; the terminal as they are, then a carriage return, which ends the line as
 ; a record ends (design section 19.17, proposal 2); R0 1. And while a
@@ -719,7 +729,9 @@ POC_LINES_EXIT_STATUS:
 	PUSHL	POC_OUT_CHANNEL
 	CALLS	#4, POC_TERMINAL_QIOW
 	RET
-10$:	SUBL2	#8, SP
+10$:	TSTL	POC_OUT_FAILED
+	BNEQ	20$
+	SUBL2	#8, SP
 	MOVW	8(AP), (SP)
 	MOVB	#DSC$K_DTYPE_T, DSC$B_DTYPE(SP)
 	MOVB	#DSC$K_CLASS_S, DSC$B_CLASS(SP)
@@ -727,6 +739,11 @@ POC_LINES_EXIT_STATUS:
 	MOVL	SP, R0
 	PUSHL	R0
 	CALLS	#1, G^LIB$PUT_OUTPUT
+	BLBC	R0, 15$
+	RET
+15$:	MOVL	#1, POC_OUT_FAILED
+20$:	MOVQ	4(AP), -(SP)
+	CALLS	#2, POC_PUT_ERROR_LINE
 	RET
 
 ; POC_PUT_ERROR_LINE(text, length): the same written to SYS$ERROR, by
@@ -775,14 +792,7 @@ POC_LINES_EXIT_STATUS:
 5$:	PUSHL	(R2)
 	PUSHL	POC_LINES
 	CALLS	#2, POC_PUT_LINE
-	BLBS	R0, 8$
-	; not written, as when VMS's traceback holds SYS$OUTPUT, a file
-	; (RMS$_FLK): written to SYS$ERROR instead, so that it is not lost
-	; silently (PLAN.md, bug 35, proposal 3)
-	PUSHL	(R2)
-	PUSHL	POC_LINES
-	CALLS	#2, POC_PUT_ERROR_LINE
-8$:	CLRL	(R2)
+	CLRL	(R2)
 10$:	MOVL	POC_LINES+12, R2
 	TSTL	(R2)
 	BEQL	20$

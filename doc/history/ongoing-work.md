@@ -765,6 +765,52 @@ were current are in those phases' records, `doc/history/phases/`.
     hand also `-compile`, `-emit-llvm-ir`, and the VAX target's
     `-compile` and `-library` of a cycle.
 
+40. **[fixed] On VAX/VMS, after a warning's or an error's traceback, every
+    line Out writes is lost when SYS$OUTPUT is a file it had not opened
+    yet.**
+    Found 2026-12-02 by `vax-kept-line`'s case 4 (bug 35): `Out.String
+    ("before ")`, `LIB$SIGNAL` of `SS$_ENDOFFILE`, a warning, then
+    `Out.String("after"); Out.Ln`. The program goes on and ends with
+    status 1, but the SYS$OUTPUT file has one version, holding only the
+    warning's message and traceback, as the SYS$ERROR one does; "before
+    after" is nowhere. The cause is bug 35's: VMS's traceback opens
+    SYS$OUTPUT first and keeps it until the image's rundown, so each later
+    `LIB$PUT_OUTPUT` of `POC_PUT_LINE` fails with `RMS$_FLK`, and Out
+    ignores the status. Bug 35's handler writes only on a severe
+    condition, since a warning or error continues and writing then would
+    split the line; a terminal, process-permanent, loses nothing. The
+    fixture's expected output records the loss, so a fix shows as a
+    change to it. Decided with the user 2026-12-02 (A, of three):
+    `POC_PUT_LINE` writes a line to SYS$ERROR when its write to
+    SYS$OUTPUT fails, as `POC_LINES_EXIT` now does (bug 35, proposal 3),
+    and after the first failure writes every later line there at once,
+    without trying SYS$OUTPUT again (sticky), so that each line does not
+    cost a failed open: nothing is lost, the lines stay whole and in
+    order, though after such a traceback they land in the other stream;
+    nothing changes until a write fails. Case 4's expected output then
+    shows "before after" in the SYS$ERROR file after the traceback. First
+    a guest probe confirms that the failing status here is `RMS$_FLK`, as
+    for a severe condition. Rejected: B, the handler writing the kept
+    line on every condition so that Out opens SYS$OUTPUT first, which
+    splits the line, or writes a stray empty record when none is kept;
+    C, Out opening SYS$OUTPUT itself when it starts, as bug 35 rejected.
+
+    The probe, 2026-12-02: with SYS$OUTPUT a file, after the warning's
+    traceback both of `POC_PUT_LINE`'s `LIB$PUT_OUTPUT`s, "before after"
+    and a second line, returned `%X0001828A`, `RMS$_FLK`; with SYS$OUTPUT
+    the procedure's `/OUTPUT=` log both lines came out. Fixed as decided:
+    `POC_PUT_LINE` in `rtl/vax/PocRtl.mar` sets `POC_OUT_FAILED` when
+    `LIB$PUT_OUTPUT` fails and writes the line by `POC_PUT_ERROR_LINE`,
+    and once it is set writes every line there; `POC_LINES_EXIT`'s own
+    fallback (bug 35, proposal 3) is gone, since `POC_PUT_LINE` now does
+    it. The terminal's ways and `tools/vax-runtime-stub.mar` are
+    unchanged. `vax-kept-line`'s case 4 writes a second line, "next", and
+    its SYS$ERROR file now has a second version holding "before after"
+    and "next" after the traceback's (approved by the user 2026-12-02);
+    `doc/developer/vax-macro32-backend.md`'s `Out` paragraph says so.
+    `make test-vax` passed (696), and the gate passed on atla, cymoril,
+    artos and alerik.
+
 ## Ongoing library enhancements
 
 3.  OutStr should have versions of the appropriate procedures that

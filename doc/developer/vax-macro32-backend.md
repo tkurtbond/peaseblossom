@@ -1431,7 +1431,10 @@ nothing, as on LLVM, since writing part of a line would end the record
 there. `Out`'s body passes the addresses of its line and length to
 `POC_OUT_REGISTER`, which declares an exit handler (`$DCLEXH`). The
 handler writes a line the program left without `Ln`, as a record of its
-own. The length is a `LONGINT`, and the runtime reads its low longword,
+own. (Since 2026-12-02, `PLAN.md`'s bug 40: when `LIB$PUT_OUTPUT` fails,
+as after VMS's traceback of a warning or an error has taken SYS$OUTPUT, a
+file, `POC_PUT_LINE` writes the line to SYS$ERROR instead, and every later
+line too, without trying SYS$OUTPUT again.) The length is a `LONGINT`, and the runtime reads its low longword,
 so `Out` compiles under `-O2` and `-OC` alike. `Real`, `LongReal` and
 `Ten` are still to come, now that reals are lowered (item 9), and
 `IsConsole` for step 4. There are no VMS libraries yet (Phase 17), so a
