@@ -59,6 +59,9 @@ VAXBYTES_R_DBSBI9KN:
 VAXBYTES_M_DBSBIBOM:
 	.BLKB	12
 
+; the symbols it uses of other modules
+	.EXTERNAL	POC_LINES_HANDLER
+
 ; for traps: poc's runtime routine (Phase 16), and the module's name
 	.EXTERNAL	POC_TRAP
 	.PSECT	POC_CONST
@@ -180,7 +183,9 @@ L_BODY:
 POC_K1_7ADA2D4899404B56 == 0
 
 ; the program's start: the module's initializer, then SS$_NORMAL
+; (first its frame's handler, POC_LINES_HANDLER: PLAN.md, bug 35)
 	.ENTRY	VAXBYTES_MAIN, ^M<>
+	MOVAB	G^POC_LINES_HANDLER, (FP)
 	CALLS	#0, VAXBYTES_INIT
 	MOVL	#1, R0
 	RET

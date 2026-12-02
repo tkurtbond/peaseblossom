@@ -381,6 +381,11 @@ test/conformance/vax-coroutines-traceback/*.sym
 test/conformance/vax-coroutines-traceback/*.obj
 test/conformance/vax-coroutines-traceback/*.com
 !test/conformance/vax-coroutines-traceback/guest-run.com
+test/conformance/vax-kept-line/*.mar
+test/conformance/vax-kept-line/*.sym
+test/conformance/vax-kept-line/*.obj
+test/conformance/vax-kept-line/*.com
+!test/conformance/vax-kept-line/guest-run.com
 test/conformance/vax-coroutines-asts/*.mar
 test/conformance/vax-coroutines-asts/*.sym
 test/conformance/vax-coroutines-asts/*.obj

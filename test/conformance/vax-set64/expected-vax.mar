@@ -71,6 +71,9 @@ VAXSET64_F_VFHT1L5M:
 VAXSET64_H_VFHT1PDK:
 	.BLKQ	1
 
+; the symbols it uses of other modules
+	.EXTERNAL	POC_LINES_HANDLER
+
 ; the module's initializer: once only
 	.PSECT	POC_CODE
 	.ENTRY	VAXSET64_INIT, ^M<R2,R3,R4,R5>
@@ -186,7 +189,9 @@ L_5:
 POC_K1_1F0C9DB43ACEEFAC == 0
 
 ; the program's start: the module's initializer, then SS$_NORMAL
+; (first its frame's handler, POC_LINES_HANDLER: PLAN.md, bug 35)
 	.ENTRY	VAXSET64_MAIN, ^M<>
+	MOVAB	G^POC_LINES_HANDLER, (FP)
 	CALLS	#0, VAXSET64_INIT
 	MOVL	#1, R0
 	RET

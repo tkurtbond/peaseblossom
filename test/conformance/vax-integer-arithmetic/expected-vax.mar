@@ -59,6 +59,9 @@ VAXINTEGERARITHMETIC_L_KQ3NBK8S:
 VAXINTEGERARITHMETIC_M_KQ3NBKMF:
 	.BLKL	1
 
+; the symbols it uses of other modules
+	.EXTERNAL	POC_LINES_HANDLER
+
 ; the module's initializer: once only
 	.PSECT	POC_CODE
 	.ENTRY	VAXINTEGERARITHMETIC_INIT, ^M<>
@@ -120,7 +123,9 @@ L_2:
 POC_K1_D5B365C8E719DFED == 0
 
 ; the program's start: the module's initializer, then SS$_NORMAL
+; (first its frame's handler, POC_LINES_HANDLER: PLAN.md, bug 35)
 	.ENTRY	VAXINTEGERARITHMETIC_MAIN, ^M<>
+	MOVAB	G^POC_LINES_HANDLER, (FP)
 	CALLS	#0, VAXINTEGERARITHMETIC_INIT
 	MOVL	#1, R0
 	RET

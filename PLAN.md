@@ -848,75 +848,9 @@ Those fixed while Phase 18 was current, 8-10, are in
     external and also allocates gets it declared twice in its `.ll`
     [fixed]: `doc/history/ongoing-work.md`.
 
-35. **On VAX/VMS, a fault or `LIB$STOP` loses the line Out is keeping
-    when the program has written nothing to SYS$OUTPUT yet**. Found
-    2026-11-30, running `llvm-heap-exhausted` on the guest ("Ongoing
-    implementation enhancements", 15): `Out.String("before ")` and then
-    `LIB$STOP` printed VMS's message and traceback, in the SYS$OUTPUT
-    file and the SYS$ERROR one, and no "before ". The exit handler
-    (`POC_LINES_EXIT`) runs, but VMS's traceback has opened SYS$OUTPUT
-    first, and the line it writes is lost: the file has one version, the
-    traceback's. After a whole line has been written, the kept line does
-    come out, after the traceback, which then goes to SYS$ERROR only (a
-    guest probe, cases 0 to 3, with and without the heap). Item 15's
-    `OutOfMemory` writes the lines first (`POC_WRITE_LINES`). Any other
-    severe condition still loses the line: a fault (`FLTOVF_F` in
-    `llvm-entier-trap`'s case 5, whose `expected-vax` note records the
-    traceback's place) or a `LIB$STOP` in a program's or VMS's own
-    code.
-
-    Proposals (2026-12-01, for the user's approval; nothing built yet):
-
-    - **The likely cause.** In the suite SYS$OUTPUT is a disk file
-      (`DEFINE/USER_MODE SYS$OUTPUT <run>.OUT`), not a process-permanent
-      file. On its first call `LIB$PUT_OUTPUT` opens the existing file at
-      its end, or creates one (VMS 5.0 LIB$ manual, LIB-311), and VMS's
-      traceback opens SYS$OUTPUT too (Internals and Data Structures 5.2,
-      5.7.1). Whichever opens it first keeps it open for writing until
-      the image's rundown, and the other's open fails: the traceback
-      first loses the exit handler's line (this bug), Out first sends
-      the traceback to SYS$ERROR only (the probe's cases after a whole
-      line, and `expected-vax-entiertrap-8.out`'s note). A terminal,
-      process-permanent, should then lose nothing. Not yet confirmed.
-    - **Proposal 1: confirm it.** A guest probe, with a copy of
-      `PocRtl.mar` whose `POC_LINES_EXIT` writes `LIB$PUT_OUTPUT`'s
-      status to SYS$ERROR, run with SYS$OUTPUT a file defined
-      `/USER_MODE` and with it a command procedure's `/OUTPUT=` log
-      (process-permanent). Expected: a file-locked status (`RMS$_FLK`)
-      in the first, the line kept in the second.
-    - **Proposal 2: the fix, a handler in `<MAIN>_MAIN`'s frame.**
-      `POC_LINES_HANDLER`, in `PocRtl.mar`, calls `POC_WRITE_LINES` for a
-      condition of severity severe (4) other than `SS$_UNWIND`, and
-      always returns `SS$_RESIGNAL`, so VMS's message and traceback stay
-      as they are, and the kept line comes out before them, in its
-      place. Severe only: `LIB$STOP` forces every condition to severe
-      before calling each handler (LIB$ manual, LIB-395), a fault such as
-      `FLTDIV_F` or an access violation is severe, and a warning or
-      error continues, so writing then would split the line. The code
-      generator puts `MOVAB G^POC_LINES_HANDLER, (FP)` first in
-      `<MAIN>_MAIN` (6 bytes in every program). The module body runs in
-      `<MAIN>_INIT`'s frame, so a handler the program establishes there
-      (`Conditions.Establish`) is offered the condition first; a
-      condition in an AST searches the frames the AST interrupted, so it
-      reaches this one too. A coroutine's frames end at
-      `POC_COROUTINE_START`, so `CoroutineSwitch.mar` sets the same
-      handler in each new stack's first frame (which covers `Tasks`).
-      `OutOfMemory`'s own `POC_WRITE_LINES` stays; the handler's call
-      then writes nothing. All 69 main modules' `expected-vax*.mar`, and
-      their `.image` files, change, for the user's review.
-    - **Proposal 3: a fallback.** When `POC_LINES_EXIT`'s write of Out's
-      line fails, it writes the line to SYS$ERROR instead, so no line is
-      lost silently (its status is now ignored).
-    - **Considered and rejected.** `POC_LINES_REGISTER` opening SYS$OUTPUT
-      at once: it needs a RMS stream of poc's own in place of
-      `LIB$PUT_OUTPUT`, which would clash with a program's own calls of
-      it, and the traceback would go to SYS$ERROR only in every program
-      using Out, changing many expected files. A `LIB$INITIALIZE`
-      routine establishing the handler: the 5.0 LIB$ manual (chapter 7)
-      discourages it, and its psect must be in the main image, not the
-      POCRTL shareable one. `$SETEXV`: the primary and secondary vectors
-      are called before the program's own handlers, and the last-chance
-      one is never reached, since the catch-all handler exits first.
+35. On VAX/VMS, a fault or `LIB$STOP` loses the line Out is keeping
+    when the program has written nothing to SYS$OUTPUT yet [fixed]:
+    `doc/history/ongoing-work.md`.
 
 36. `llvm-gc-collect` traps 11 on arm64 [fixed]:
     `doc/history/ongoing-work.md`.
@@ -926,6 +860,71 @@ Those fixed while Phase 18 was current, 8-10, are in
 
 38. An import cycle among source modules is reported as an unknown
     module [fixed]: `doc/history/ongoing-work.md`.
+
+39. **`-build` ignores a file after the program's file that it does not
+    take.** Found 2026-12-02. `CollectBuildFiles` (`src/driver/Poc.Mod`)
+    takes `.obj`, `.opt` and `.cld` files, and for the LLVM back end a `.o`
+    with no `.sym` beside it, and has no `ELSE`: anything else is skipped
+    without a word, even a file that does not exist. `poc -build hello.mod
+    helper.c`, `poc -build hello.mod nosuchfile.c` and `poc -build
+    hello.mod Other.mod` each build `Hello` alone, with status 0. A C file
+    is a module's part only as `<M>.c` beside `<M>.Mod`, and a second
+    module is compiled only if the first imports it, so each was most
+    likely a mistake that should have been reported. `-compile` and
+    `-library` read such a file as a module's source and report its
+    syntax errors (a `.c` gets "expected 'MODULE'"). Wider than `-build`:
+    every one-file command (a file alone, `-build`, `-check`,
+    `-emit-llvm-ir`, the `-dump-` and `-emit-` commands, `-show-interface`)
+    collects what follows its file the same way and drops what it does not
+    take: `poc -check hello.mod nosuch.c` and `poc -emit-llvm-ir hello.mod
+    nosuch.c` say nothing of it, and the VAX's `-build` drops a `.o`.
+    Decided with the user 2026-12-02: (1) after a one-file command's file,
+    any argument not of a kind that command takes is an error naming the
+    file and the kinds it takes (a missing file, a second source, a
+    `.sym`, a `.o` for vax-dec-vms, which names `.obj`); (2) a second file
+    holding a module adds that `-build` compiles a program's imports
+    itself and `-compile` takes several; (3) a `.c` or `.cpp` given to any
+    command, `-compile` and `-library` too, gets its own message: a
+    module's C part is not named on the command line, poc compiles `<M>.c`
+    found beside `<M>.Mod`; (4) poc(1) gets the table below; (5) a fixture
+    with each case, on both targets. Before committing, the user's
+    projects' makefiles (`~/Repos/Oberon`) are searched for a poc command
+    given a file it would now refuse. The table goes under poc(1)'s
+    description of *file*: what poc does with a file by its extension, for
+    each command. Today that is told command by command
+    (`.o` under `-build` and `-library`, `.sym` under `-compile`, `.cld`,
+    `.obj`, `.opt` and `.mar` under vax-dec-vms, `.opt` under `-link`, C
+    parts under FILES), and that any other file is read as a module's
+    source only follows from "A *file* is a module's source".
+
+40. **On VAX/VMS, after a warning's or an error's traceback, every line Out
+    writes is lost when SYS$OUTPUT is a file it had not opened yet.**
+    Found 2026-12-02 by `vax-kept-line`'s case 4 (bug 35): `Out.String
+    ("before ")`, `LIB$SIGNAL` of `SS$_ENDOFFILE`, a warning, then
+    `Out.String("after"); Out.Ln`. The program goes on and ends with
+    status 1, but the SYS$OUTPUT file has one version, holding only the
+    warning's message and traceback, as the SYS$ERROR one does; "before
+    after" is nowhere. The cause is bug 35's: VMS's traceback opens
+    SYS$OUTPUT first and keeps it until the image's rundown, so each later
+    `LIB$PUT_OUTPUT` of `POC_PUT_LINE` fails with `RMS$_FLK`, and Out
+    ignores the status. Bug 35's handler writes only on a severe
+    condition, since a warning or error continues and writing then would
+    split the line; a terminal, process-permanent, loses nothing. The
+    fixture's expected output records the loss, so a fix shows as a
+    change to it. Decided with the user 2026-12-02 (A, of three):
+    `POC_PUT_LINE` writes a line to SYS$ERROR when its write to
+    SYS$OUTPUT fails, as `POC_LINES_EXIT` now does (bug 35, proposal 3),
+    and after the first failure writes every later line there at once,
+    without trying SYS$OUTPUT again (sticky), so that each line does not
+    cost a failed open: nothing is lost, the lines stay whole and in
+    order, though after such a traceback they land in the other stream;
+    nothing changes until a write fails. Case 4's expected output then
+    shows "before after" in the SYS$ERROR file after the traceback. First
+    a guest probe confirms that the failing status here is `RMS$_FLK`, as
+    for a severe condition. Rejected: B, the handler writing the kept
+    line on every condition so that Out opens SYS$OUTPUT first, which
+    splits the line, or writes a stray empty record when none is kept;
+    C, Out opening SYS$OUTPUT itself when it starts, as bug 35 rejected.
 
 ## Ongoing library enhancements
 

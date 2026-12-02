@@ -7,7 +7,7 @@ record 3 HDR, 34 bytes
   SRC "../vax-type-bound/VaxMethods.mod"
 record 4 GSD, 491 bytes
   PSC .  ABS  . align 0 flags 0000 size 000000
-  PSC POC_CODE align 2 flags 00E9 size 000E35
+  PSC POC_CODE align 2 flags 00E9 size 000E3C
   PSC POC_CONST align 3 flags 00A9 size 00000B
   PSC POC_DATA align 3 flags 0188 size 000078
   PSC POC_ADDR align 2 flags 0089 size 000094
@@ -22,11 +22,12 @@ record 4 GSD, 491 bytes
   EPM VAXMETHODS_SQUAREDESC__KBM74JA5 flags 000A section 1 value 00000000 mask 0004
   SYM VAXMETHODS_TWICE_3F3IRP94 flags 000A section 4 value 00000030
   EPM VAXMETHODS_TWICE_ADD_O8C3AR7T flags 000A section 1 value 00000080 mask 0000
-record 5 GSD, 495 bytes
+record 5 GSD, 483 bytes
   SYM GARBAGECOLLECTEDHEAP_A_A8NV38EI flags 0000 reference
   SYM GARBAGECOLLECTEDHEAP_INIT flags 0000 reference
   SYM GARBAGECOLLECTEDHEAP_S_EA118OLO flags 0000 reference
   SYM POC_K1_8E88986B97DF9A36 flags 0000 reference
+  SYM POC_LINES_HANDLER flags 0000 reference
   SYM POC_ROOTS flags 0000 reference
   SYM POC_TRAP flags 0000 reference
   SYM VAXMETHLIB_CIRCLEDESC_A7TRHOH4 flags 0000 reference
@@ -38,8 +39,8 @@ record 5 GSD, 495 bytes
   SYM VAXMETHLIB_COUNTER_S164SKHJ flags 0000 reference
   SYM VAXMETHLIB_INIT flags 0000 reference
   SYM VAXMETHLIB_SHAPEDESC_C_2AHLLTL2 flags 0000 reference
+record 6 GSD, 96 bytes
   SYM VAXMETHLIB_SHAPEDESC_TV366EBN flags 0000 reference
-record 6 GSD, 62 bytes
   SYM VAXMETHLIB_SHARED_1O3DAG14 flags 0000 reference
   SYM VAXMETHLIB_TOTAL_THE2UUID flags 0000 reference
 record 7 TIR, 498 bytes
@@ -763,7 +764,7 @@ record 16 TIR, 487 bytes
   STA_PB 3 50
   STO_LD
   store immediate 15
-record 17 TIR, 511 bytes
+record 17 TIR, 509 bytes
   STA_PB 3 50
   STO_LD
   store immediate 12
@@ -832,20 +833,23 @@ record 17 TIR, 511 bytes
   store immediate 4
   STA_GBL POC_TRAP
   STO_PICR
-  store immediate 27
+  store immediate 26
+  STA_GBL POC_LINES_HANDLER
+  STO_PICR
+  store immediate 3
   STA_GBL GARBAGECOLLECTEDHEAP_INIT
   STO_PICR
   store immediate 4
   STA_GBL GARBAGECOLLECTEDHEAP_S_EA118OLO
   STO_PICR
   store immediate 9
+record 18 TIR, 497 bytes
   STA_PB 2 0
   CTL_SETRB
   store immediate 11
   STA_PB 3 0
   CTL_SETRB
   CTL_AUGRB 92
-record 18 TIR, 472 bytes
   store immediate 4
   STA_PB 3 4
   STO_PIDR
@@ -930,7 +934,7 @@ record 20 TBT, 478 bytes
   DST routine begin at 1+00000430 name VAXMETHODS_INIT
   DST routine end size 000009EA
   DST routine begin at 1+00000E1A name VAXMETHODS_MAIN
-  DST routine end size 0000001B
+  DST routine end size 00000022
   DST line numbers
     PC 1+00000000
     line 28 at 1+00000000

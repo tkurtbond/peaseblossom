@@ -145,6 +145,10 @@ MODULE VaxCodeGenerator;
        items 10 and 11) *)
     messageWord = 65536;
     collectorModule = "GarbageCollectedHeap"; (* rtl/vax's, which NEW allocates from *)
+    (* the program's start's condition handler, in PocRtl.mar, which writes
+       Out's and Err's lines before a severe condition's traceback (PLAN.md,
+       bug 35) *)
+    linesHandler = "POC_LINES_HANDLER";
     (* a variable's or constant's DST record type, its VAX data type
        (doc/developer/vax-dst-records.md, section 6.1), or DST$K_BOOL *)
     dtypeBU = 2; dtypeWU = 3; dtypeLU = 4; dtypeQU = 5; dtypeB = 6; dtypeW = 7; dtypeL = 8; dtypeQ = 9;
@@ -7615,6 +7619,7 @@ MODULE VaxCodeGenerator;
     InitProcedures;
     ResolveAncestors;
     IF ~DeclareImports() THEN ok := FALSE END;
+    IF isMain THEN AddExternal(linesHandler) END;
     IF isMain & withCollector THEN
       IF VaxTypes.MakeInitSymbol(collectorModule, heapInit) THEN AddExternal(heapInit) END;
       VaxTypes.MakeSymbol("GarbageCollectedHeap.SetStackBase", stackBase); AddExternal(stackBase)
@@ -7713,11 +7718,13 @@ MODULE VaxCodeGenerator;
     IF isMain THEN
       EndLine;
       PutText("; the program's start: the module's initializer, then SS$_NORMAL"); EndLine;
+      PutText("; (first its frame's handler, POC_LINES_HANDLER: PLAN.md, bug 35)"); EndLine;
       IF withCollector THEN
-        PutText("; (first the collector's, and the stack's base, its frame's: section 15)"); EndLine
+        PutText("; (then the collector's, and the stack's base, its frame's: section 15)"); EndLine
       END;
       AppendOut(VaxInstructions.RoutineBegin(main));
       PutDirective2(".ENTRY", VaxInstructions.Symbol(main, 0), VaxInstructions.Mask({}));
+      PutInstruction2("MOVAB", ExternalRef(linesHandler), DeferredReg(VaxInstructions.fp));
       IF withCollector THEN
         PutInstruction2("CALLS", Literal(0), ExternalRef(heapInit));
         PutInstruction1("PUSHL", Reg(VaxInstructions.fp));

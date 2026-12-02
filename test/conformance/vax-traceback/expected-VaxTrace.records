@@ -5,16 +5,17 @@ record 2 HDR
   LNM "Peaseblossom poc"
 record 3 HDR, 14 bytes
   SRC "VaxTrace.mod"
-record 4 GSD, 167 bytes
+record 4 GSD, 189 bytes
   PSC .  ABS  . align 0 flags 0000 size 000000
-  PSC POC_CODE align 2 flags 00E9 size 000186
+  PSC POC_CODE align 2 flags 00E9 size 00018D
   PSC POC_CONST align 3 flags 00A9 size 000009
   PSC POC_DATA align 3 flags 0188 size 000008
   SYM POC_K1_E389D474A8D672DD flags 0002 section 0 value 00000000
   EPM VAXTRACE_INIT flags 000A section 1 value 00000131 mask 0000
   EPM VAXTRACE_MAIN flags 000A section 1 value 0000017C mask 0000
+  SYM POC_LINES_HANDLER flags 0000 reference
   SYM POC_TRAP flags 0000 reference
-record 5 TIR, 451 bytes
+record 5 TIR, 474 bytes
   STA_PB 1 0
   CTL_SETRB
   store immediate 16
@@ -68,7 +69,10 @@ record 5 TIR, 451 bytes
   store immediate 2
   STA_PB 3 4
   STO_LD
-  store immediate 11
+  store immediate 4
+  STA_GBL POC_LINES_HANDLER
+  STO_PICR
+  store immediate 9
   STA_PB 2 0
   CTL_SETRB
   store immediate 9
@@ -85,7 +89,7 @@ record 6 TBT, 292 bytes
   DST routine begin at 1+00000131 name VAXTRACE_INIT
   DST routine end size 0000004B
   DST routine begin at 1+0000017C name VAXTRACE_MAIN
-  DST routine end size 0000000A
+  DST routine end size 00000011
   DST line numbers
     PC 1+00000000
     line 9 at 1+00000000

@@ -24,6 +24,9 @@
 L_INITIALISED:
 	.BLKB	1
 
+; the symbols it uses of other modules
+	.EXTERNAL	POC_LINES_HANDLER
+
 ; for traps: poc's runtime routine (Phase 16), and the module's name
 	.EXTERNAL	POC_TRAP
 	.PSECT	POC_CONST
@@ -389,7 +392,9 @@ L_DONE:
 POC_K1_CB38CD732F4ACD3B == 0
 
 ; the program's start: the module's initializer, then SS$_NORMAL
+; (first its frame's handler, POC_LINES_HANDLER: PLAN.md, bug 35)
 	.ENTRY	CONSTTABLES_MAIN, ^M<>
+	MOVAB	G^POC_LINES_HANDLER, (FP)
 	CALLS	#0, CONSTTABLES_INIT
 	MOVL	#1, R0
 	RET

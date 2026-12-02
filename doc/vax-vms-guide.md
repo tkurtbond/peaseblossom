@@ -3425,7 +3425,7 @@ Built as poc on VMS builds it, from poc's own objects (chapter 3,
 
     FAULT           AVERAGE                             8      00000008  00002008
     FAULT           FAULT_INIT                         13      00000071  000020A4
-    FAULT           FAULT_MAIN                                 00000007  000020D3
+    FAULT           FAULT_MAIN                                 0000000E  000020DA
 
 Each line is a call: the module, the routine, the line of the Oberon
 source, and the PC, relative to the routine's start and absolute. Every
@@ -3485,13 +3485,13 @@ it with `/NODEBUG`, so that the debugger does not start:
     %TRACE-F-TRACEBACK, symbolic stack dump follows
     module name     routine name                     line       rel PC    abs PC
 
-    FAULT           FAULT_AVERAGE_5CV3RD9U             38      00000006  00002032
-    FAULT           FAULT_INIT                         82      00000043  0000206F
-    FAULT           FAULT_MAIN                         98      00000017  00002097
+    FAULT           FAULT_AVERAGE_5CV3RD9U             39      00000006  00002032
+    FAULT           FAULT_INIT                         83      00000043  0000206F
+    FAULT           FAULT_MAIN                        101      00000017  00002097
 
-Line 38 of `FAULT.MAR` is the `DIVW3` instruction, and the comment above
-it is `; line 8`, the `RETURN` of `Average`. Line 82 is the call in the
-body, after `; line 13`, and line 98 the call of the body. The build
+Line 39 of `FAULT.MAR` is the `DIVW3` instruction, and the comment above
+it is `; line 8`, the `RETURN` of `Average`. Line 83 is the call in the
+body, after `; line 13`, and line 101 the call of the body. The build
 procedure, `FAULT.COM`, links with `POC$RTL:POCRTL.OBJ` when that
 logical name is defined (chapter 2), and an import's module can be
 assembled `/DEBUG` in the same way.
@@ -3541,7 +3541,7 @@ are shown after `DBG>`:
      module name     routine name                     line       rel PC    abs PC
     *FAULT           AVERAGE                             8      00000002  00002002
     *FAULT           FAULT_INIT                         13      00000071  000020A4
-    *FAULT           FAULT_MAIN                                 00000007  000020D3
+    *FAULT           FAULT_MAIN                                 0000000E  000020DA
     DBG> DEPOSIT COUNT = 5
     DBG> GO
     2

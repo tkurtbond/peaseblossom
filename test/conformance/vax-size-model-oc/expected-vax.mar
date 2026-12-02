@@ -70,6 +70,7 @@ VAXSIZEMODEL_A_VNTIQQ7R:
 ; the symbols it uses of other modules
 	.EXTERNAL	POC_HDIV
 	.EXTERNAL	SYS$EXIT
+	.EXTERNAL	POC_LINES_HANDLER
 
 ; for traps: poc's runtime routine (Phase 16), and the module's name
 	.EXTERNAL	POC_TRAP
@@ -268,7 +269,9 @@ L_21:
 POC_K1_6DB1E9484993A885 == 0
 
 ; the program's start: the module's initializer, then SS$_NORMAL
+; (first its frame's handler, POC_LINES_HANDLER: PLAN.md, bug 35)
 	.ENTRY	VAXSIZEMODEL_MAIN, ^M<>
+	MOVAB	G^POC_LINES_HANDLER, (FP)
 	CALLS	#0, VAXSIZEMODEL_INIT
 	MOVL	#1, R0
 	RET

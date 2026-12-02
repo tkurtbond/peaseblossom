@@ -60,6 +60,9 @@ VAXCASE_C_E5EFCFLV:
 VAXCASE_L_E5EFCHPU:
 	.BLKL	1
 
+; the symbols it uses of other modules
+	.EXTERNAL	POC_LINES_HANDLER
+
 ; for traps: poc's runtime routine (Phase 16), and the module's name
 	.EXTERNAL	POC_TRAP
 	.PSECT	POC_CONST
@@ -174,7 +177,9 @@ L_18:
 POC_K1_7208307EA3C7DE87 == 0
 
 ; the program's start: the module's initializer, then SS$_NORMAL
+; (first its frame's handler, POC_LINES_HANDLER: PLAN.md, bug 35)
 	.ENTRY	VAXCASE_MAIN, ^M<>
+	MOVAB	G^POC_LINES_HANDLER, (FP)
 	CALLS	#0, VAXCASE_INIT
 	MOVL	#1, R0
 	RET

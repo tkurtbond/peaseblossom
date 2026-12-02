@@ -56,6 +56,9 @@ VAXBOOLEANCHAR_Q_SH069EM9:
 VAXBOOLEANCHAR_R_SH069DDG:
 	.BLKB	1
 
+; the symbols it uses of other modules
+	.EXTERNAL	POC_LINES_HANDLER
+
 ; the module's initializer: once only
 	.PSECT	POC_CODE
 	.ENTRY	VAXBOOLEANCHAR_INIT, ^M<>
@@ -141,7 +144,9 @@ L_12:
 POC_K1_57FAE61B6A80F951 == 0
 
 ; the program's start: the module's initializer, then SS$_NORMAL
+; (first its frame's handler, POC_LINES_HANDLER: PLAN.md, bug 35)
 	.ENTRY	VAXBOOLEANCHAR_MAIN, ^M<>
+	MOVAB	G^POC_LINES_HANDLER, (FP)
 	CALLS	#0, VAXBOOLEANCHAR_INIT
 	MOVL	#1, R0
 	RET

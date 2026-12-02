@@ -56,6 +56,9 @@ VAXHUGEINT_G_D4DQPLCN:
 VAXHUGEINT_B_D4DQPJ8O:
 	.BLKB	1
 
+; the symbols it uses of other modules
+	.EXTERNAL	POC_LINES_HANDLER
+
 ; the module's initializer: once only
 	.PSECT	POC_CODE
 	.ENTRY	VAXHUGEINT_INIT, ^M<>
@@ -123,7 +126,9 @@ L_5:
 POC_K1_CB7D021051492D15 == 0
 
 ; the program's start: the module's initializer, then SS$_NORMAL
+; (first its frame's handler, POC_LINES_HANDLER: PLAN.md, bug 35)
 	.ENTRY	VAXHUGEINT_MAIN, ^M<>
+	MOVAB	G^POC_LINES_HANDLER, (FP)
 	CALLS	#0, VAXHUGEINT_INIT
 	MOVL	#1, R0
 	RET

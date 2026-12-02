@@ -1,0 +1,71 @@
+build status: %X10000001
+== case 0
+status: %X00000001
+-- SYS$OUTPUT
+- ;1
+before 
+-- SYS$ERROR
+== case 1
+status: %X1000000C
+-- SYS$OUTPUT
+- ;1
+before 
+-- SYS$ERROR
+- ;1
+%SYSTEM-F-ACCVIO, access violation, reason mask=04, virtual address=00000000, PC=xxxxxxxx, PSL=xxxxxxxx
+%TRACE-F-TRACEBACK, symbolic stack dump follows
+module name     routine name                     line       rel PC    abs PC
+
+KEPTLINE        KEPTLINE_INIT                      38      xxxxxxxx  xxxxxxxx
+KEPTLINE        KEPTLINE_MAIN                              xxxxxxxx  xxxxxxxx
+== case 2
+status: %X1000002C
+-- SYS$OUTPUT
+- ;1
+before 
+-- SYS$ERROR
+- ;1
+%SYSTEM-F-ABORT, abort
+%TRACE-F-TRACEBACK, symbolic stack dump follows
+module name     routine name                     line       rel PC    abs PC
+
+KEPTLINE        KEPTLINE_INIT                      40      xxxxxxxx  xxxxxxxx
+KEPTLINE        KEPTLINE_MAIN                              xxxxxxxx  xxxxxxxx
+== case 3
+status: %X1000000C
+-- SYS$OUTPUT
+- ;1
+before in coroutine 
+-- SYS$ERROR
+- ;1
+%SYSTEM-F-ACCVIO, access violation, reason mask=04, virtual address=00000000, PC=xxxxxxxx, PSL=xxxxxxxx
+%TRACE-F-TRACEBACK, symbolic stack dump follows
+module name     routine name                     line       rel PC    abs PC
+
+KEPTLINE        BODY                               31      xxxxxxxx  xxxxxxxx
+COROUTINES      START                             138      xxxxxxxx  xxxxxxxx
+COROUTINESWITCH POC_COROUTINE_START                        xxxxxxxx  xxxxxxxx
+== case 4
+status: %X00000001
+-- SYS$OUTPUT
+- ;1
+%SYSTEM-W-ENDOFFILE, end of file
+%TRACE-W-TRACEBACK, symbolic stack dump follows
+module name     routine name                     line       rel PC    abs PC
+
+KEPTLINE        KEPTLINE_INIT                      45      xxxxxxxx  xxxxxxxx
+KEPTLINE        KEPTLINE_MAIN                              xxxxxxxx  xxxxxxxx
+-- SYS$ERROR
+- ;1
+%SYSTEM-W-ENDOFFILE, end of file
+%TRACE-W-TRACEBACK, symbolic stack dump follows
+module name     routine name                     line       rel PC    abs PC
+
+KEPTLINE        KEPTLINE_INIT                      45      xxxxxxxx  xxxxxxxx
+KEPTLINE        KEPTLINE_MAIN                              xxxxxxxx  xxxxxxxx
+== case 0, SYS$OUTPUT in no directory
+status: %X00000001
+-- SYS$OUTPUT
+-- SYS$ERROR
+- ;1
+before 

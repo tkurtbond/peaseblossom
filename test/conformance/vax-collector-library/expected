@@ -7,6 +7,7 @@ module HoldLib <key> allocates
 module PlainLib <key> -
 emit/HoldUse.mar's start:
 	.ENTRY	HOLDUSE_MAIN, ^M<>
+	MOVAB	G^POC_LINES_HANDLER, (FP)
 	CALLS	#0, G^GARBAGECOLLECTEDHEAP_INIT
 	PUSHL	FP
 	CALLS	#1, G^GARBAGECOLLECTEDHEAP_S_EA118OLO
@@ -15,6 +16,7 @@ emit/HoldUse.mar's start:
 	RET
 emit/PlainUse.mar's start:
 	.ENTRY	PLAINUSE_MAIN, ^M<>
+	MOVAB	G^POC_LINES_HANDLER, (FP)
 	CALLS	#0, PLAINUSE_INIT
 	MOVL	#1, R0
 	RET
@@ -22,6 +24,7 @@ emit/PlainUse.mar's start:
 exit 0
 main/HoldUse.mar's start:
 	.ENTRY	HOLDUSE_MAIN, ^M<>
+	MOVAB	G^POC_LINES_HANDLER, (FP)
 	CALLS	#0, G^GARBAGECOLLECTEDHEAP_INIT
 	PUSHL	FP
 	CALLS	#1, G^GARBAGECOLLECTEDHEAP_S_EA118OLO

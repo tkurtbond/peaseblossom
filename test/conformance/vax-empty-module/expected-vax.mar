@@ -34,6 +34,9 @@
 L_INITIALISED:
 	.BLKB	1
 
+; the symbols it uses of other modules
+	.EXTERNAL	POC_LINES_HANDLER
+
 ; the module's initializer: once only
 	.PSECT	POC_CODE
 	.ENTRY	VAXEMPTY_INIT, ^M<>
@@ -46,7 +49,9 @@ L_DONE:
 POC_K1_51674813EEE7E6AD == 0
 
 ; the program's start: the module's initializer, then SS$_NORMAL
+; (first its frame's handler, POC_LINES_HANDLER: PLAN.md, bug 35)
 	.ENTRY	VAXEMPTY_MAIN, ^M<>
+	MOVAB	G^POC_LINES_HANDLER, (FP)
 	CALLS	#0, VAXEMPTY_INIT
 	MOVL	#1, R0
 	RET

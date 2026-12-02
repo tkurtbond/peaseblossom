@@ -5,14 +5,15 @@ record 2 HDR
   LNM "Peaseblossom poc"
 record 3 HDR, 14 bytes
   SRC "VaxDebug.mod"
-record 4 GSD, 167 bytes
+record 4 GSD, 189 bytes
   PSC .  ABS  . align 0 flags 0000 size 000000
-  PSC POC_CODE align 2 flags 00E9 size 0001C7
+  PSC POC_CODE align 2 flags 00E9 size 0001CE
   PSC POC_CONST align 3 flags 00A9 size 000009
   PSC POC_DATA align 3 flags 0188 size 000034
   SYM POC_K1_DD3FC2B73BE01C06 flags 0002 section 0 value 00000000
   EPM VAXDEBUG_INIT flags 000A section 1 value 000000A7 mask 0000
   EPM VAXDEBUG_MAIN flags 000A section 1 value 000001BC mask 0000
+  SYM POC_LINES_HANDLER flags 0000 reference
   SYM POC_TRAP flags 0000 reference
 record 5 TIR, 481 bytes
   STA_PB 1 0
@@ -106,10 +107,13 @@ record 5 TIR, 481 bytes
   STA_PB 3 8
   STO_LD
   store immediate 7
-record 6 TIR, 32 bytes
+record 6 TIR, 55 bytes
   STA_PB 3 12
   STO_LD
-  store immediate 12
+  store immediate 4
+  STA_GBL POC_LINES_HANDLER
+  STO_PICR
+  store immediate 10
   STA_PB 2 0
   CTL_SETRB
   store immediate 9
@@ -120,7 +124,7 @@ record 7 TBT, 155 bytes
   DST routine begin at 1+000000A7 name VAXDEBUG_INIT
   DST routine end size 00000115
   DST routine begin at 1+000001BC name VAXDEBUG_MAIN
-  DST routine end size 0000000B
+  DST routine end size 00000012
   DST line numbers
     PC 1+00000000
     line 18 at 1+00000000

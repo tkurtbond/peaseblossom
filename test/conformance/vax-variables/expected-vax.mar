@@ -66,6 +66,9 @@ VAXVARIABLES_LETTER_C9HS1PFT:
 VAXVARIABLES_BITS_RR7CF79P:
 	.BLKL	1
 
+; the symbols it uses of other modules
+	.EXTERNAL	POC_LINES_HANDLER
+
 ; the module's initializer: once only
 	.PSECT	POC_CODE
 	.ENTRY	VAXVARIABLES_INIT, ^M<>
@@ -103,7 +106,9 @@ L_BODY:
 POC_K1_1A74F459C1027E48 == 0
 
 ; the program's start: the module's initializer, then SS$_NORMAL
+; (first its frame's handler, POC_LINES_HANDLER: PLAN.md, bug 35)
 	.ENTRY	VAXVARIABLES_MAIN, ^M<>
+	MOVAB	G^POC_LINES_HANDLER, (FP)
 	CALLS	#0, VAXVARIABLES_INIT
 	MOVL	#1, R0
 	RET
