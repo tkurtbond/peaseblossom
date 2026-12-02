@@ -1,7 +1,9 @@
 #+TITLE: Things to be done while developing the Peaseblossom Oberon Compiler
 * Bugs to be added
-** TODO poc reports an import cycle as "unknown imported module", not as a cycle.
-** TODO NEW of a zero length array stops with an error?
+** DONE poc reports an import cycle as "unknown imported module", not as a cycle.
+Done 2026-12-01: recorded, with its cause and a proposal, as PLAN.md "Ongoing bug fixing" 38.
+** DONE NEW of a zero length array stops with an error?
+Done 2026-12-01: yes, on purpose, as voc does (doc/developer/language-extensions.md; the report says nothing).  Kept (the user, 2026-12-01); the trap's message, voc's "Too many, or negative number of, elements", now says zero too.
 * General Improvements
 ** TODO -verbose makes poc print files it is working on.
 ** TODO Should poc continue to assume every file given on the command line is Oberon-2 source?

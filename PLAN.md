@@ -1915,10 +1915,60 @@ Those fixed while Phase 18 was current, 8-10, are in
     severe condition still loses the line: a fault (`FLTOVF_F` in
     `llvm-entier-trap`'s case 5, whose `expected-vax` note records the
     traceback's place) or a `LIB$STOP` in a program's or VMS's own
-    code. To fix: a condition handler established by the main program
-    that writes the lines and resignals, or `POC_LINES_REGISTER` opening
-    SYS$OUTPUT at once; and find out why the exit handler's write is
-    lost, which its status, now ignored, would tell.
+    code.
+
+    Proposals (2026-12-01, for the user's approval; nothing built yet):
+
+    - **The likely cause.** In the suite SYS$OUTPUT is a disk file
+      (`DEFINE/USER_MODE SYS$OUTPUT <run>.OUT`), not a process-permanent
+      file. On its first call `LIB$PUT_OUTPUT` opens the existing file at
+      its end, or creates one (VMS 5.0 LIB$ manual, LIB-311), and VMS's
+      traceback opens SYS$OUTPUT too (Internals and Data Structures 5.2,
+      5.7.1). Whichever opens it first keeps it open for writing until
+      the image's rundown, and the other's open fails: the traceback
+      first loses the exit handler's line (this bug), Out first sends
+      the traceback to SYS$ERROR only (the probe's cases after a whole
+      line, and `expected-vax-entiertrap-8.out`'s note). A terminal,
+      process-permanent, should then lose nothing. Not yet confirmed.
+    - **Proposal 1: confirm it.** A guest probe, with a copy of
+      `PocRtl.mar` whose `POC_LINES_EXIT` writes `LIB$PUT_OUTPUT`'s
+      status to SYS$ERROR, run with SYS$OUTPUT a file defined
+      `/USER_MODE` and with it a command procedure's `/OUTPUT=` log
+      (process-permanent). Expected: a file-locked status (`RMS$_FLK`)
+      in the first, the line kept in the second.
+    - **Proposal 2: the fix, a handler in `<MAIN>_MAIN`'s frame.**
+      `POC_LINES_HANDLER`, in `PocRtl.mar`, calls `POC_WRITE_LINES` for a
+      condition of severity severe (4) other than `SS$_UNWIND`, and
+      always returns `SS$_RESIGNAL`, so VMS's message and traceback stay
+      as they are, and the kept line comes out before them, in its
+      place. Severe only: `LIB$STOP` forces every condition to severe
+      before calling each handler (LIB$ manual, LIB-395), a fault such as
+      `FLTDIV_F` or an access violation is severe, and a warning or
+      error continues, so writing then would split the line. The code
+      generator puts `MOVAB G^POC_LINES_HANDLER, (FP)` first in
+      `<MAIN>_MAIN` (6 bytes in every program). The module body runs in
+      `<MAIN>_INIT`'s frame, so a handler the program establishes there
+      (`Conditions.Establish`) is offered the condition first; a
+      condition in an AST searches the frames the AST interrupted, so it
+      reaches this one too. A coroutine's frames end at
+      `POC_COROUTINE_START`, so `CoroutineSwitch.mar` sets the same
+      handler in each new stack's first frame (which covers `Tasks`).
+      `OutOfMemory`'s own `POC_WRITE_LINES` stays; the handler's call
+      then writes nothing. All 69 main modules' `expected-vax*.mar`, and
+      their `.image` files, change, for the user's review.
+    - **Proposal 3: a fallback.** When `POC_LINES_EXIT`'s write of Out's
+      line fails, it writes the line to SYS$ERROR instead, so no line is
+      lost silently (its status is now ignored).
+    - **Considered and rejected.** `POC_LINES_REGISTER` opening SYS$OUTPUT
+      at once: it needs a RMS stream of poc's own in place of
+      `LIB$PUT_OUTPUT`, which would clash with a program's own calls of
+      it, and the traceback would go to SYS$ERROR only in every program
+      using Out, changing many expected files. A `LIB$INITIALIZE`
+      routine establishing the handler: the 5.0 LIB$ manual (chapter 7)
+      discourages it, and its psect must be in the main image, not the
+      POCRTL shareable one. `$SETEXV`: the primary and secondary vectors
+      are called before the program's own handlers, and the last-chance
+      one is never reached, since the catch-all handler exits first.
 
 36. **`llvm-gc-collect` traps 11 on arm64** [fixed]. Found 2026-11-30
     by rackhir's run of `b41e4f9` (item 15 of "Ongoing implementation
@@ -1959,8 +2009,35 @@ Those fixed while Phase 18 was current, 8-10, are in
     differ only in case and on a module's file named like a runtime
     module but for case; before the renames it named the ten programs.
     Passed on atla (`VAX_GUEST=skip`), cymoril, artos and alerik; the
-    five `vax-*` fixtures that copy the programs are still to run on the
-    guest.
+    five `vax-*` fixtures that copy the programs passed on the guest.
+
+38. **An import cycle among source modules is reported as an unknown
+    module.** Found 2026-12-01, from `000-todo.org`, with 0.15.0 on
+    x86_64. With `A.Mod` importing `B` and `B.Mod` importing `A`, `poc
+    -build A.Mod` says "A.Mod:1:18: error: unknown imported module: B",
+    a note that there is no `B.Mod` in the current directory, where
+    there is one, and "1 error(s) in imported module A", though A is
+    the command line's module. A cycle of three is the same, and so
+    are `-emit-*` and `-library L A.Mod B.Mod C.Mod` (which names C's
+    import of A). `-check` and `-emit-interface`, which read only
+    `.sym` files, are right to say there is no `B.sym`. The cause: the
+    driver's `RegenerateInterfaces` keeps a `visited` list so that a
+    diamond import is done once, but it does not tell a module still in
+    progress from one done, and the command line's module is never in
+    it. So B's import of A reads `A.Mod` as an import, A's import of B
+    finds B visited and returns with no `B.sym`, and checking A finds
+    no B. The checker has "cyclic module import" for `.sym` files
+    (`SemanticActions.ResolveImport`), but the driver never gets there.
+    - Proposal: each `VisitedModule` records whether it is done, the
+      command line's module (and each `-library` member as it starts)
+      is put on the list in progress, and before an import is followed
+      one still in progress is the error "cyclic module import: A
+      imports B, which imports A" at that import, the chain read off
+      the entries in progress (they are the path being followed). The
+      summary then names the module as the others do. Fixture
+      `semantic-reject-import-cycle`: cycles of one (the existing
+      "must not import itself"), two and three, by `-build` and
+      `-library`; on the VAX target too, as the driver is shared.
 
 ## Ongoing library enhancements
 
@@ -2022,15 +2099,15 @@ Those done while Phase 15 was current, 1 and 2, are in
     Guide's chapter 12 and its examples, and the VAX/VMS Guide's
     "Tasks".
 
-6.  Timed descriptor waits in `Tasks` (the user, 2026-11-15, for
+6.  Timed descriptor waits in `Tasks` [done] (the user, 2026-11-15, for
     posockets' deadlines and a server's stop, `~/Repos/Oberon/posockets/
     PLAN.md`): `AwaitReadableFor(fd, ms)` and `AwaitWritableFor(fd, ms)`
     return whether `fd` became ready before `ms` passed.
     `doc/developer/tasks.md`, decision 15; fixtures `llvm-tasks-timed`
     and `llvm-tasks-traps`' cases 17 and 18.
 
-7.  System services beyond voc's `Platform` (the user, 2026-11-16, after
-    pogemini's rc scripts). A plan: its decisions were accepted by the
+7.  System services beyond voc's `Platform` [done] (the user, 2026-11-16,
+    after pogemini's rc scripts). A plan: its decisions were accepted by the
     user on 2026-11-16, and revised the same day once poDateTime was
     found to have the clocks. The names were chosen by the user on
     2026-11-16: `StopRequests` for the module and **pounix** for the
@@ -2417,14 +2494,18 @@ Those done while Phase 15 was current, 1-4, are in
 Those done while Phase 18 was current, 5-7, are in
 `doc/history/phases/phase-18.md`.
 
-8.  poc on VAX/VMS needs less memory and a smaller working set (the
-    user, 2026-10-22; left open by Phase 16): what holds poc's memory,
-    and the plan to reduce it in seven steps, measuring first, are in
-    `doc/developer/vms-memory.md`.
+8.  poc on VAX/VMS needs less memory and a smaller working set [done]
+    (the user, 2026-10-22; left open by Phase 16): what holds poc's
+    memory, and the plan to reduce it in seven steps, measuring first,
+    are in `doc/developer/vms-memory.md`. Each step was made, or tried
+    and dropped (step 3, and step 7's items 2-4), by 2026-10-23; the
+    results are in `doc/developer/vms-memory-results.md`, and the work
+    was released in 0.9.0 (2026-10-24).
 
-9.  Linking what poc did not compile (the user, 2026-10-27;
+9.  Linking what poc did not compile [done] (the user, 2026-10-27;
     `000-todo.org`): a program or library can be linked with objects and
-    libraries of other languages on every target.
+    libraries of other languages on every target. Every part below was
+    released in 0.10.0 (2026-10-28).
     - `-link <line>` for vax-dec-vms [done]: each argument a line of the
       Linker's options file, in programs' and libraries' links, and
       recorded in a library's manifest as on LLVM
@@ -2913,12 +2994,13 @@ Those done while Phase 18 was current, 5-7, are in
         in a debugger; on VAX/VMS it is `%LIB-F-INSVIRMEM` with VMS's
         traceback.
 
-16. The collector thrashes at the heap ceiling (the user, 2026-11-20;
+16. The collector thrashes at the heap ceiling [done] (the user, 2026-11-20;
     found in podoc). Proposed 2026-12-01 ("The proposal", below) and
     accepted by the user as written the same day; measured the same day
     ("Measured"), which found the cause elsewhere and adds part 0,
     accepted by the user the same day. Built 2026-12-01 ("Built",
-    below).
+    below), committed to `main` as `bc2c6e9` and pushed the same day;
+    rackhir passed it (558 passed, 0 failed, the fixed point).
     - **What was seen.** podoc (poc 0.15.0, `-OC`, atla) converting a
       45 MB file to JSON needs a little more than the default 1 GB
       heap limit. It ran for 6 min 15 s, nearly all of it user time,
@@ -3093,8 +3175,9 @@ Those done while Phase 18 was current, 5-7, are in
 
 17. A VMS message file for poc's traps (the user, 2026-11-20; from item
     15). Decided in outline, and its open points on 2026-12-01;
-    nothing is started. What follows was read in poc's VMS
-    docs and recalled from the VMS message utility, not tried on VMS.
+    checked on VMS by a probe the same day; nothing is started. The
+    build plan, what changes where and in which order, is
+    `doc/developer/vms-trap-messages.md`.
     - **The need.** On VMS a poc trap writes its message and `$EXIT`s
       with `%X10000000 + 8*c + 2`: facility 0 (`SYSTEM`), message
       number *c*, severity error, DCL's message suppressed (bit 28).
@@ -3158,7 +3241,8 @@ Those done while Phase 18 was current, 5-7, are in
         `RANGE` (one text for `SHORT`, `CHR` and `VAL`), 15 `ASTNEW`, 16
         `COBODYRET`, 17 `COMISUSE`, 18 `CONOSTACK`, 19 `DEADLOCK`, 20
         `TASKMISUSE`, 21 `HOOKFULL`; the texts are the trap table's,
-        `ASSERT`'s without its *n*.
+        `ASSERT`'s without its *n*, and `RANGE`'s "SHORT, CHR or VAL
+        argument out of range".
       - `-trap-location`'s text: poc keeps writing its own line to
         `SYS$ERROR` first, unchanged (as on LLVM, so the fixtures still
         compare the two back ends), and `$EXIT`s with bit 28 set as now;
@@ -3172,10 +3256,17 @@ Those done while Phase 18 was current, 5-7, are in
         trap with the location as an `!AS` argument, which would change
         the VAX's text from LLVM's and every VAX trap fixture's expected
         output.
-    - **To check on VMS.** That `$PUTMSG` and the last-chance handler
-      find a message section linked into the shareable `POCRTL.EXE`, and
-      into a program linked with `POCRTL.OLB`; that `MESSAGE` sets bits
-      15 and 27 as above; that `.BASE` gives the numbers wanted.
+    - **Checked on VMS (2026-12-01, a probe on the SIMH guest;
+      `vms-trap-messages.md` section 8).** `MESSAGE` sets bits 15 and 27
+      and `.BASE 2` gives the numbers wanted (`POC$_NILREF` is
+      `%X0D0C8022`). `$GETMSG` and `$PUTMSG` find the messages in a
+      running program linked from an object library and from a
+      shareable image alike, bit 28 or not, so the object library route
+      is enough. `LIB$STOP(POC$_HEAPEXH)` prints `%POC-F-HEAPEXH`, fatal
+      though declared an error, so `HEAPEXH` is declared `/FATAL`. After
+      the program exits, DCL's `F$MESSAGE($STATUS)` finds no message
+      unless a message image is loaded, so the kit also builds
+      `POCMSG.EXE` and `SETUP.COM` runs `SET MESSAGE` on it.
 
 ## Open design questions
 
