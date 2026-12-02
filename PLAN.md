@@ -2012,7 +2012,7 @@ Those fixed while Phase 18 was current, 8-10, are in
     five `vax-*` fixtures that copy the programs passed on the guest.
 
 38. **An import cycle among source modules is reported as an unknown
-    module.** Found 2026-12-01, from `000-todo.org`, with 0.15.0 on
+    module.** [fixed] Found 2026-12-01, from `000-todo.org`, with 0.15.0 on
     x86_64. With `A.Mod` importing `B` and `B.Mod` importing `A`, `poc
     -build A.Mod` says "A.Mod:1:18: error: unknown imported module: B",
     a note that there is no `B.Mod` in the current directory, where
@@ -2038,6 +2038,14 @@ Those fixed while Phase 18 was current, 8-10, are in
       `semantic-reject-import-cycle`: cycles of one (the existing
       "must not import itself"), two and three, by `-build` and
       `-library`; on the VAX target too, as the driver is shared.
+    Fixed as proposed (`2e73d9e`, the merge of `155c0fe`):
+    `VisitedModuleDesc.done`, and `ImportCycle` and `AppendCyclePath`
+    in `Poc.Mod`'s `RegenerateInterfaces`. The new fixture
+    `semantic-reject-import-cycle` is in `VAX_TARGET_TESTS`, since its
+    `-target vax-dec-vms` case refuses `check-opt2`'s `-opt`. Passed on
+    atla (`make check`, `check-opt2`), cymoril, artos and alerik; by
+    hand also `-compile`, `-emit-llvm-ir`, and the VAX target's
+    `-compile` and `-library` of a cycle.
 
 ## Ongoing library enhancements
 
