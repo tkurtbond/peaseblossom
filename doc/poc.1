@@ -57,6 +57,51 @@ The modules it imports are found in libraries, then as sources or compiled
 modules on the import path
 .Pq see Sx MODULES AND LIBRARIES .
 .Pp
+Which files each command takes goes by the name's ending, in any case
+but
+.Pa .c ;
+the program's file comes first, and any other file, one missing
+included, is an error naming the kinds the command takes:
+.Bl -column ".o, .ll (L)" "after the program" "-compile" "-library" "the one file" -offset indent
+.It Em ending Ta Ar file , Fl build Ta Fl compile Ta Fl library Ta Em the others
+.It any other Ta the program Ta a module Ta a module Ta the one file
+.It Pa .sym Ta \(em Ta compiled Ta compiled Ta \(em
+.It Pa .o , .ll No (L) Ta \(em Ta compiled Ta compiled Ta \(em
+.It Pa .o No (L) Ta after the program Ta \(em Ta linked in Ta \(em
+.It Pa .cld No (V) Ta after the program Ta \(em Ta \(em Ta \(em
+.It Pa .obj No (V) Ta after the program Ta \(em Ta copied in Ta \(em
+.It Pa .opt No (V) Ta after the program Ta \(em Ta read Ta \(em
+.It Pa .mar No (V) Ta \(em Ta \(em Ta copied in Ta \(em
+.It Pa .c , .cpp Ta \(em Ta \(em Ta \(em Ta \(em
+.El
+.Pp
+(L) is for the LLVM back end only and (V) for vax-dec-vms only.
+A compiled module is named by its
+.Pa .sym ,
+or by the
+.Pa .o
+or
+.Pa .ll
+beside it; a
+.Pa .o
+with no
+.Pa .sym
+beside it is an object file poc did not compile.
+A module's part in C or C++ is not named:
+.Nm
+compiles the
+.Pa Module.c
+or
+.Pa Module.cpp
+beside
+.Pa Module.Mod
+with the module
+.Pq see Sx FILES .
+A command that takes one file takes no second module: the modules a
+module imports are found through the import path, and
+.Fl compile
+takes several.
+.Pp
 An argument
 .Li @ Ns Ar file
 stands for the arguments in

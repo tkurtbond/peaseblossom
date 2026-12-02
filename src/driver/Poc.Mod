@@ -2029,18 +2029,103 @@ MODULE Poc;
     failed := TRUE; Err.String("poc: an object file is linked only by -build or -library"); Err.Ln
   END NotForObjectFiles;
 
-  (* the files among the arguments from first on, after a command's own
-     file: in commandTables the .cld files, -build's command tables
-     (section 23, proposal 5), in vaxObjectFiles the .obj files, the VAX's
-     object files (section 13.1), in vaxOptionFiles the .opt files, its
-     linker's options files (section 13.3), and for the LLVM back end (~vax) in
+  (* Whether file's name ends in ".c" or ".cpp", in any case: a C or C++
+     file, which a module's part in C is (LLVMToolchainDriver) *)
+  PROCEDURE IsCFile(file: ARRAY OF CHAR): BOOLEAN;
+    VAR i: INTEGER;
+  BEGIN
+    i := 0; WHILE file[i] # 0X DO INC(i) END;
+    RETURN HasExtension(file, ".cpp") OR (i > 2) & (file[i - 2] = ".") & (CAP(file[i - 1]) = "C")
+  END IsCFile;
+
+  (* file, a C or C++ file, given to a command, which none takes (PLAN.md,
+     bug 39): a module's part in C is found beside its source, and for
+     vax-dec-vms poc compiles no C *)
+  PROCEDURE NotForCFiles(file: ARRAY OF CHAR; vax: BOOLEAN);
+    VAR i: INTEGER;
+  BEGIN
+    failed := TRUE; Err.String("poc: "); Err.String(file);
+    IF vax THEN
+      Err.String(": poc compiles no C for "); Err.String(VaxToolchainDriver.triple)
+    ELSE
+      i := 0; WHILE file[i] # 0X DO INC(i) END;
+      IF file[i - 2] = "." THEN
+        Err.String(": a module's part in C is not named on the command line; poc compiles <Module>.c")
+      ELSE
+        Err.String(": a module's part in C++ is not named on the command line; poc compiles <Module>.cpp")
+      END;
+      Err.String(" found beside <Module>.Mod with the module")
+    END;
+    Err.Ln
+  END NotForCFiles;
+
+  (* Whether file holds a module's source: after blanks and comments, its
+     text starts with the word MODULE; never a .sym, which does too *)
+  PROCEDURE HoldsModule(file: ARRAY OF CHAR): BOOLEAN;
+    VAR buffer: Lexer.CharBuffer; length, i: LONGINT; depth: INTEGER; word: ARRAY 7 OF CHAR; j: INTEGER;
+      ch, next: CHAR; done: BOOLEAN;
+  BEGIN
+    IF HasExtension(file, ".sym") OR ~ReadSource(file, buffer, length) THEN RETURN FALSE END;
+    i := 0; depth := 0; done := FALSE;
+    WHILE ~done & (i < length) DO
+      ch := buffer[i];
+      IF i + 1 < length THEN next := buffer[i + 1] ELSE next := 0X END;
+      IF (ch = "(") & (next = "*") THEN INC(depth); INC(i, 2)
+      ELSIF (depth > 0) & (ch = "*") & (next = ")") THEN DEC(depth); INC(i, 2)
+      ELSIF (depth > 0) OR (ch <= " ") THEN INC(i)
+      ELSE done := TRUE
+      END
+    END;
+    IF i + 6 > length THEN RETURN FALSE END;
+    FOR j := 0 TO 5 DO word[j] := buffer[i + j] END;
+    word[6] := 0X;
+    IF word # "MODULE" THEN RETURN FALSE END;
+    IF i + 6 = length THEN RETURN TRUE END;
+    ch := CAP(buffer[i + 6]);
+    IF (ch >= "A") & (ch <= "Z") THEN RETURN FALSE END;
+    IF (ch >= "0") & (ch <= "9") THEN RETURN FALSE END;
+    RETURN (ch # "_") & (ch # "$")
+  END HoldsModule;
+
+  (* file, after the file of command, a one-file command, is of no kind
+     that command takes (PLAN.md, bug 39): which kinds it takes, and for a
+     second module's source that poc finds a module's imports itself *)
+  PROCEDURE NotTakenAfterFile(file, command: ARRAY OF CHAR; vax: BOOLEAN);
+  BEGIN
+    failed := TRUE; Err.String("poc: "); Err.String(file); Err.String(": ");
+    IF (command = "-build") & vax THEN
+      Err.String("a build for "); Err.String(VaxToolchainDriver.triple);
+      Err.String(" takes after the program's file only command tables (.cld), object files (.obj)");
+      Err.String(" and options files (.opt)")
+    ELSIF command = "-build" THEN
+      Err.String("a build takes after the program's file only object files (.o) that poc did not compile")
+    ELSE
+      Err.String(command); Err.String(" takes one file, a module's source")
+    END;
+    Err.Ln;
+    IF HoldsModule(file) THEN
+      Err.String("poc: "); Err.String(file);
+      Err.String(" holds a module: poc finds the modules a module imports itself, through the import path,");
+      Err.String(" and -compile takes several files"); Err.Ln
+    END
+  END NotTakenAfterFile;
+
+  (* the files among the arguments from first on, after the file of
+     command, a one-file command (-build for a file alone): in
+     commandTables the .cld files, -build's command tables (section 23,
+     proposal 5), in vaxObjectFiles the .obj files, the VAX's object files
+     (section 13.1), in vaxOptionFiles the .opt files, its linker's
+     options files (section 13.3), and for the LLVM back end (~vax) in
      objectFiles the object files; a module's .o is refused when building,
      since -build finds the module through the import path, and would link
-     it twice *)
-  PROCEDURE CollectBuildFiles(first: INTEGER; vax, building: BOOLEAN; VAR ok: BOOLEAN);
-    VAR i: INTEGER; file: Libraries.Path; f: Files.File;
+     it twice. Any other file is refused, a C file with its own message
+     (PLAN.md, bug 39); the caller refuses what command does not take of
+     the kinds collected. *)
+  PROCEDURE CollectBuildFiles(first: INTEGER; command: ARRAY OF CHAR; vax: BOOLEAN; VAR ok: BOOLEAN);
+    VAR i: INTEGER; file: Libraries.Path; f: Files.File; building: BOOLEAN;
   BEGIN
     ok := TRUE; commandTables := NIL; objectFiles := NIL; vaxObjectFiles := NIL; vaxOptionFiles := NIL;
+    building := command = "-build";
     FOR i := first TO argumentCount - 1 DO
       GetArgument(i, file);
       IF ~ok THEN
@@ -2064,12 +2149,16 @@ MODULE Poc;
         ELSE
           Files.Close(f); AddVaxPart(file, commandTables, ok)
         END
+      ELSIF IsCFile(file) THEN
+        NotForCFiles(file, vax); ok := FALSE
       ELSIF ~vax & IsObjectFile(file) THEN
         AddObjectFile(file, ok)
       ELSIF ~vax & building & IsDotO(file) THEN
         failed := TRUE; Err.String("poc: "); Err.String(file);
         Err.String(" is a module's object, found through the import path; it is not linked again"); Err.Ln;
         ok := FALSE
+      ELSE
+        NotTakenAfterFile(file, command, vax); ok := FALSE
       END
     END
   END CollectBuildFiles;
@@ -2498,7 +2587,9 @@ MODULE Poc;
     vaxObjectFiles := NIL; vaxOptionFiles := NIL;
     FOR i := firstFile TO argumentCount - 1 DO
       GetArgument(i, file); objectFile[0] := 0X; irFile[0] := 0X;
-      IF ok & forLibrary & forVax & IsMarFile(file) THEN
+      IF ok & IsCFile(file) THEN
+        NotForCFiles(file, forVax); ok := FALSE
+      ELSIF ok & forLibrary & forVax & IsMarFile(file) THEN
         AddVaxPart(file, vaxParts, ok)
       ELSIF ok & IsCldFile(file) THEN
         NotForCommandTables; ok := FALSE
@@ -4269,13 +4360,23 @@ MODULE Poc;
           ELSIF arg[0] # "-" THEN
             (* Phase 13 step 2: a file and no command builds a program, as
                -build does, its command tables and object files after it *)
-            CollectBuildFiles(i + 1, VaxToolchainDriver.IsVaxTriple(targetTriple), TRUE, ok);
-            IF ok THEN Build(arg, outputDir, targetTriple, exePath) END;
+            IF IsCFile(arg) THEN
+              NotForCFiles(arg, VaxToolchainDriver.IsVaxTriple(targetTriple))
+            ELSE
+              CollectBuildFiles(i + 1, "-build", VaxToolchainDriver.IsVaxTriple(targetTriple), ok);
+              IF ok THEN Build(arg, outputDir, targetTriple, exePath) END
+            END;
             done := TRUE
           ELSE
             IF i + 1 < argumentCount THEN
               GetArgument(i + 1, param);
-              CollectBuildFiles(i + 2, VaxToolchainDriver.IsVaxTriple(targetTriple), arg = "-build", ok);
+              IF IsFileCommand(arg) & IsCFile(param) THEN
+                NotForCFiles(param, VaxToolchainDriver.IsVaxTriple(targetTriple) OR IsVaxEmit(arg)); ok := FALSE
+              ELSIF IsFileCommand(arg) THEN
+                CollectBuildFiles(i + 2, arg, VaxToolchainDriver.IsVaxTriple(targetTriple) OR IsVaxEmit(arg), ok)
+              ELSE
+                ok := TRUE
+              END;
               IF ~ok THEN
                 (* reported *)
               ELSIF (commandTables # NIL) & (arg # "-build") THEN
