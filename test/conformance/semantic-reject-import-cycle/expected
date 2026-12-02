@@ -1,0 +1,34 @@
+== poc -compile Diamond.mod
+exit 0
+== poc -build Self.mod
+Self.mod:2:8: error: a module must not import itself
+1 error(s)
+exit 1
+== poc -build Two.mod
+TwoBack.mod:2:8: error: cyclic module import: TwoBack imports Two, which imports TwoBack
+1 error(s) in imported module TwoBack
+exit 1
+== poc -build TwoBack.mod
+Two.mod:2:8: error: cyclic module import: Two imports TwoBack, which imports Two
+1 error(s) in imported module Two
+exit 1
+== poc -build ThreeA.mod
+ThreeC.mod:2:17: error: cyclic module import: ThreeC imports ThreeA, which imports ThreeB, which imports ThreeC
+1 error(s) in imported module ThreeC
+exit 1
+== poc -build ThreeB.mod
+ThreeA.mod:2:8: error: cyclic module import: ThreeA imports ThreeB, which imports ThreeC, which imports ThreeA
+1 error(s) in imported module ThreeA
+exit 1
+== poc -target vax-dec-vms -build ThreeA.mod
+ThreeC.mod:2:17: error: cyclic module import: ThreeC imports ThreeA, which imports ThreeB, which imports ThreeC
+1 error(s) in imported module ThreeC
+exit 1
+== poc -library two Two.mod TwoBack.mod
+TwoBack.mod:2:8: error: cyclic module import: TwoBack imports Two, which imports TwoBack
+1 error(s)
+exit 1
+== poc -library three ThreeC.mod ThreeB.mod ThreeA.mod Diamond.mod Left.mod Right.mod Bottom.mod
+ThreeB.mod:2:8: error: cyclic module import: ThreeB imports ThreeC, which imports ThreeA, which imports ThreeB
+1 error(s)
+exit 1
