@@ -1,0 +1,344 @@
+;; Written by Claude, 2026-12-02, for PLAN.md bug 41, for the user's
+;; review. Why this is right:
+;; - EndsName is the expression vax-poc refused in bug 39's first
+;;   HoldsModule. Each & and OR jumps as a condition does, so no register
+;;   is held across a right side: (i = j) false goes to L_3 (CLRB R0);
+;;   i + 6 = length goes to L_6 (MOVB #1, R0); otherwise the negated
+;;   disjunction goes to L_3 when any class matches (CAP >= "A" and
+;;   <= "Z", "0".."9", "_" or "$"), else falls to L_6. Each element
+;;   buffer[i + 6] is NIL-checked (trap 4) and index-checked (trap 2)
+;;   where it is read, R0 and R1 only, R2 for CAP's character.
+;; - Mixed: x := a & (b OR c & Positive(k)) jumps to L_30 (FALSE) when a
+;;   is FALSE, to L_33 (TRUE) when b is TRUE, else tests c, then calls
+;;   Positive and tests R0. For y, Same's two arguments are made in turn
+;;   into its argument list at -12(FP), each by the same jumps ending in
+;;   MOVB #1 or CLRB R0 and MOVZBL into its longword; Positive's own
+;;   argument list for the inner call is at -20(FP), apart from Same's;
+;;   then XORB3 #1 negates Same's result into y.
+;; - NestedOut, run on the guest under -O2 and -OC, must print what the
+;;   LLVM build prints (output.expected).
+; VaxNestedAndOr, written by poc (doc/developer/vax-macro32-backend.md)
+	.TITLE	VAXNESTEDANDOR
+	.IDENT	/5ae841cd4001732f/
+	.PSECT	POC_CODE,  PIC,SHR,NOWRT,EXE,LONG
+	.PSECT	POC_CONST, PIC,SHR,NOWRT,NOEXE,QUAD
+	.PSECT	POC_DATA,  NOPIC,NOSHR,WRT,NOEXE,QUAD
+
+; set once the module has been initialised
+	.PSECT	POC_DATA
+L_INITIALISED:
+	.BLKB	1
+
+; the module's variables
+	.PSECT	POC_DATA
+; calls: INTEGER, exported
+	.ALIGN	WORD
+VAXNESTEDANDOR_CALLS_G2C70CKM::
+	.BLKW	1
+
+; the symbols it uses of other modules
+	.EXTERNAL	POC_LINES_HANDLER
+
+; for traps: poc's runtime routine (Phase 16), and the module's name
+	.EXTERNAL	POC_TRAP
+	.PSECT	POC_CONST
+L_MODULE_NAME:
+	.ASCIC	/VaxNestedAndOr/
+
+; the module's procedures
+	.PSECT	POC_CODE
+; PROCEDURE Positive
+VAXNESTEDANDOR_POSITIV_2HCIPFF2:
+	.WORD	^M<>
+; line 17
+	INCW	VAXNESTEDANDOR_CALLS_G2C70CKM
+; line 17
+	CLRB	R0
+	TSTW	4(AP)
+	BLEQ	L_1
+	MOVB	#1, R0
+L_1:
+	MOVZBL	R0, R0
+	RET
+	PUSHL	#3
+	PUSHL	#18
+	PUSHAB	L_MODULE_NAME
+	PUSHL	#12
+	CALLS	#4, G^POC_TRAP
+; PROCEDURE Same
+VAXNESTEDANDOR_SAME_A64DJG13:
+	.WORD	^M<>
+; line 21
+	CLRB	R0
+	CMPB	4(AP), 8(AP)
+	BNEQ	L_2
+	MOVB	#1, R0
+L_2:
+	MOVZBL	R0, R0
+	RET
+	PUSHL	#3
+	PUSHL	#22
+	PUSHAB	L_MODULE_NAME
+	PUSHL	#12
+	CALLS	#4, G^POC_TRAP
+; PROCEDURE EndsName
+	.ENTRY	VAXNESTEDANDOR_ENDSNAM_O9CCIBT8, ^M<R2>
+; line 28
+	CMPW	8(AP), 12(AP)
+	BEQL	L_5
+	JMP	L^L_3
+L_5:
+	ADDW3	#6, 8(AP), R0
+	CMPW	R0, 16(AP)
+	BNEQ	L_7
+	JMP	L^L_6
+L_7:
+	MOVL	4(AP), R0
+	BNEQ	L_9
+	PUSHL	#50
+	PUSHL	#28
+	PUSHAB	L_MODULE_NAME
+	PUSHL	#4
+	CALLS	#4, G^POC_TRAP
+L_9:
+	ADDW3	#6, 8(AP), R1
+	CVTWL	R1, R1
+	CMPL	R1, (R0)
+	BLSSU	L_10
+	PUSHL	#59
+	PUSHL	#28
+	PUSHAB	L_MODULE_NAME
+	PUSHL	#2
+	CALLS	#4, G^POC_TRAP
+L_10:
+	MOVB	4(R0)[R1], R2
+	CMPB	R2, #97
+	BLSSU	L_11
+	CMPB	R2, #122
+	BGTRU	L_11
+	SUBB2	#32, R2
+L_11:
+	CMPB	R2, #65
+	BGEQU	L_12
+	JMP	L^L_8
+L_12:
+	MOVL	4(AP), R0
+	BNEQ	L_13
+	PUSHL	#12
+	PUSHL	#29
+	PUSHAB	L_MODULE_NAME
+	PUSHL	#4
+	CALLS	#4, G^POC_TRAP
+L_13:
+	ADDW3	#6, 8(AP), R1
+	CVTWL	R1, R1
+	CMPL	R1, (R0)
+	BLSSU	L_14
+	PUSHL	#21
+	PUSHL	#29
+	PUSHAB	L_MODULE_NAME
+	PUSHL	#2
+	CALLS	#4, G^POC_TRAP
+L_14:
+	MOVB	4(R0)[R1], R2
+	CMPB	R2, #97
+	BLSSU	L_15
+	CMPB	R2, #122
+	BGTRU	L_15
+	SUBB2	#32, R2
+L_15:
+	CMPB	R2, #90
+	BGTRU	L_16
+	JMP	L^L_3
+L_16:
+L_8:
+	MOVL	4(AP), R0
+	BNEQ	L_18
+	PUSHL	#39
+	PUSHL	#29
+	PUSHAB	L_MODULE_NAME
+	PUSHL	#4
+	CALLS	#4, G^POC_TRAP
+L_18:
+	ADDW3	#6, 8(AP), R1
+	CVTWL	R1, R1
+	CMPL	R1, (R0)
+	BLSSU	L_19
+	PUSHL	#48
+	PUSHL	#29
+	PUSHAB	L_MODULE_NAME
+	PUSHL	#2
+	CALLS	#4, G^POC_TRAP
+L_19:
+	CMPB	4(R0)[R1], #48
+	BGEQU	L_20
+	JMP	L^L_17
+L_20:
+	MOVL	4(AP), R0
+	BNEQ	L_21
+	PUSHL	#64
+	PUSHL	#29
+	PUSHAB	L_MODULE_NAME
+	PUSHL	#4
+	CALLS	#4, G^POC_TRAP
+L_21:
+	ADDW3	#6, 8(AP), R1
+	CVTWL	R1, R1
+	CMPL	R1, (R0)
+	BLSSU	L_22
+	PUSHL	#73
+	PUSHL	#29
+	PUSHAB	L_MODULE_NAME
+	PUSHL	#2
+	CALLS	#4, G^POC_TRAP
+L_22:
+	CMPB	4(R0)[R1], #57
+	BGTRU	L_23
+	JMP	L^L_3
+L_23:
+L_17:
+	MOVL	4(AP), R0
+	BNEQ	L_24
+	PUSHL	#22
+	PUSHL	#30
+	PUSHAB	L_MODULE_NAME
+	PUSHL	#4
+	CALLS	#4, G^POC_TRAP
+L_24:
+	ADDW3	#6, 8(AP), R1
+	CVTWL	R1, R1
+	CMPL	R1, (R0)
+	BLSSU	L_25
+	PUSHL	#31
+	PUSHL	#30
+	PUSHAB	L_MODULE_NAME
+	PUSHL	#2
+	CALLS	#4, G^POC_TRAP
+L_25:
+	CMPB	4(R0)[R1], #95
+	BNEQ	L_26
+	JMP	L^L_3
+L_26:
+	MOVL	4(AP), R0
+	BNEQ	L_27
+	PUSHL	#47
+	PUSHL	#30
+	PUSHAB	L_MODULE_NAME
+	PUSHL	#4
+	CALLS	#4, G^POC_TRAP
+L_27:
+	ADDW3	#6, 8(AP), R1
+	CVTWL	R1, R1
+	CMPL	R1, (R0)
+	BLSSU	L_28
+	PUSHL	#56
+	PUSHL	#30
+	PUSHAB	L_MODULE_NAME
+	PUSHL	#2
+	CALLS	#4, G^POC_TRAP
+L_28:
+	CMPB	4(R0)[R1], #36
+	BNEQ	L_29
+	JMP	L^L_3
+L_29:
+L_6:
+	MOVB	#1, R0
+	BRB	L_4
+L_3:
+	CLRB	R0
+L_4:
+	MOVZBL	R0, R0
+	RET
+	PUSHL	#3
+	PUSHL	#31
+	PUSHAB	L_MODULE_NAME
+	PUSHL	#12
+	CALLS	#4, G^POC_TRAP
+; PROCEDURE Mixed
+	.ENTRY	VAXNESTEDANDOR_MIXED_6RELRETG, ^M<>
+	SUBL2	#20, SP
+; line 37
+	BLBS	4(AP), L_32
+	JMP	L^L_30
+L_32:
+	BLBC	8(AP), L_34
+	JMP	L^L_33
+L_34:
+	BLBS	12(AP), L_35
+	JMP	L^L_30
+L_35:
+	MOVL	#1, -8(FP)
+	CVTWL	16(AP), -4(FP)
+	CALLG	-8(FP), VAXNESTEDANDOR_POSITIV_2HCIPFF2
+	BLBS	R0, L_36
+	JMP	L^L_30
+L_36:
+L_33:
+	MOVB	#1, R0
+	BRB	L_31
+L_30:
+	CLRB	R0
+L_31:
+	MOVB	R0, @20(AP)
+; line 38
+	MOVL	#2, -12(FP)
+	BLBC	4(AP), L_40
+	JMP	L^L_39
+L_40:
+	BLBS	8(AP), L_41
+	JMP	L^L_37
+L_41:
+	BLBC	12(AP), L_42
+	JMP	L^L_37
+L_42:
+L_39:
+	MOVB	#1, R0
+	BRB	L_38
+L_37:
+	CLRB	R0
+L_38:
+	MOVZBL	R0, -8(FP)
+	TSTW	16(AP)
+	BNEQ	L_45
+	JMP	L^L_43
+L_45:
+	MOVL	#1, -20(FP)
+	CVTWL	16(AP), -16(FP)
+	CALLG	-20(FP), VAXNESTEDANDOR_POSITIV_2HCIPFF2
+	BLBC	R0, L_47
+	JMP	L^L_46
+L_47:
+	BLBS	12(AP), L_48
+	JMP	L^L_43
+L_48:
+L_46:
+	MOVB	#1, R0
+	BRB	L_44
+L_43:
+	CLRB	R0
+L_44:
+	MOVZBL	R0, -4(FP)
+	CALLG	-12(FP), VAXNESTEDANDOR_SAME_A64DJG13
+	XORB3	#1, R0, @24(AP)
+	RET
+
+; the module's initializer: once only
+	.PSECT	POC_CODE
+	.ENTRY	VAXNESTEDANDOR_INIT, ^M<>
+	BLBS	L_INITIALISED, L_DONE
+	MOVB	#1, L_INITIALISED
+L_DONE:
+	RET
+
+; the module's key, which its importers refer to
+POC_K1_5AE841CD4001732F == 0
+
+; the program's start: the module's initializer, then SS$_NORMAL
+; (first its frame's handler, POC_LINES_HANDLER: PLAN.md, bug 35)
+	.ENTRY	VAXNESTEDANDOR_MAIN, ^M<>
+	MOVAB	G^POC_LINES_HANDLER, (FP)
+	CALLS	#0, VAXNESTEDANDOR_INIT
+	MOVL	#1, R0
+	RET
+
+	.END	VAXNESTEDANDOR_MAIN

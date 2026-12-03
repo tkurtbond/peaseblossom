@@ -1,0 +1,16 @@
+MODULE x; T
+MODULEx; F
+MODULE9; F
+MODULE_; F
+MODULE$; F
+MODULE(* T
+MODULE T
+MODULE x; F
+T F 1
+T F 2
+F F 2
+F F 1
+F F 1
+F T 1
+F T 1
+exit 0

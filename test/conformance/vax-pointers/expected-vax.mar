@@ -1,3 +1,23 @@
+;; Changed by Claude, 2026-12-02, for PLAN.md bug 41, for the user's
+;; review; the earlier review follows, still true but where this says.
+;; What changed, in the module body:
+;; - An & or OR used as a value whose right side is not a leaf (a
+;;   constant, or a name with no selector) now jumps as a condition does
+;;   (JumpOn), with no register held across its right side, and takes the
+;;   result's register only at the end: MOVB #1 where it is TRUE, then
+;;   BRB past a CLRB where it is FALSE. Before, the left side's 0 or 1
+;;   was kept in a register, set by CLRB/MOVB #1 around a branch, tested
+;;   by BLBS or BLBC, and the right side's moved into it.
+;; - So a comparison branches straight to the next test or to the false
+;;   label (BLSS, BEQL...) instead of making a 0 or 1 first, a BOOLEAN
+;;   variable is tested where it is (BLBS/BLBC on its operand) instead of
+;;   being loaded, and a call on the right side no longer has a left
+;;   side's register to move out of R0 (MOVB R0, R2 before CALLG gone);
+;;   an entry mask loses a register where that was its only use.
+;; - Each such expression takes one label more, so the labels after it
+;;   are numbered one more; some places now have two labels together.
+;; - An & or OR whose right side is a leaf is unchanged.
+;;
 ;; Written by Claude, 2026-10-14, for Phase 17 (design section 20,
 ;; proposal 8, approved by the user); reviewed by the user, 2026-10-14. It
 ;; replaces the file the user reviewed on 2026-10-10. Why this is right:
@@ -836,21 +856,17 @@ L_76:
 	ADDL3	#1, (R1), (R0)
 ; line 48
 	MOVL	VAXPOINTERS_IT_SAKD26B5, R0
-	BNEQ	L_77
+	BNEQ	L_79
 	PUSHL	#14
 	PUSHL	#48
 	PUSHAB	L_MODULE_NAME
 	PUSHL	#4
 	CALLS	#4, G^POC_TRAP
-L_77:
-	CLRB	R1
-	TSTL	4(R0)
-	BEQL	L_78
-	MOVB	#1, R1
-L_78:
-	BLBS	R1, L_79
-	JMP	L^L_80
 L_79:
+	TSTL	4(R0)
+	BNEQ	L_80
+	JMP	L^L_77
+L_80:
 	MOVL	VAXPOINTERS_IT_SAKD26B5, R0
 	BNEQ	L_81
 	PUSHL	#32
@@ -867,14 +883,16 @@ L_81:
 	PUSHL	#4
 	CALLS	#4, G^POC_TRAP
 L_82:
-	CLRB	R2
 	TSTL	4(R0)
-	BNEQ	L_83
-	MOVB	#1, R2
+	BEQL	L_83
+	JMP	L^L_77
 L_83:
-	MOVB	R2, R1
-L_80:
-	MOVB	R1, VAXPOINTERS_LINKED_9OH1K41P
+	MOVB	#1, R0
+	BRB	L_78
+L_77:
+	CLRB	R0
+L_78:
+	MOVB	R0, VAXPOINTERS_LINKED_9OH1K41P
 ; line 48
 	MOVL	VAXPOINTERS_IT_SAKD26B5, R0
 	BNEQ	L_84

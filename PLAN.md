@@ -868,32 +868,8 @@ Those fixed while Phase 18 was current, 8-10, are in
     writes is lost when SYS$OUTPUT is a file it had not opened yet
     [fixed]: `doc/history/ongoing-work.md`.
 
-41. **The VAX backend refuses an `&` or `OR` value nested a few deep,
-    which a condition takes.** Found 2026-12-02 (bug 39's `HoldsModule`,
-    which `vax-poc` refused). As a condition of `IF`, `WHILE` or `REPEAT`,
-    `&` and `OR` are jumps and hold no register. As a value (`RETURN`, an
-    assignment, an argument), `ShortCircuit`
-    (`src/back/vax/VaxCodeGenerator.Mod`) puts the left side's 0 or 1 in a
-    register, pinned so it cannot be spilled, and keeps it there while the
-    right side is evaluated: on the skipping path it is the result. Each
-    enclosing `&`/`OR` holds one, and an element `buffer[i + 6]` pins two
-    more (the pointer's address and the checked index), so R0-R5 run out
-    and poc reports "an expression that needs more registers than R0-R5".
-    `RETURN (i = j) & ((i + 6 = length) OR ~((CAP(buffer[i + 6]) >= "A") &
-    (CAP(buffer[i + 6]) <= "Z") OR (buffer[i + 6] >= "0") & (buffer[i +
-    6] <= "9") OR (buffer[i + 6] = "_") OR (buffer[i + 6] = "$")))`, with
-    `buffer` a local `POINTER TO ARRAY OF CHAR`, is refused at the third
-    `buffer[i + 6]`; without `(i = j) &` it is lowered. The left side's
-    value is not needed once tested: where `a` decides, the result is a
-    constant (FALSE for `&`, TRUE for `OR`). Proposed: a value `&`/`OR`
-    uses the condition's jumps to two labels and only then makes its value
-    in a register taken at the end (`MOVB #1` at the true label, `CLRB` at
-    the false one), so no register is held across the right side; that
-    also removes `ShortCircuit`'s own refusal "this & or OR (no register
-    to join its two paths)". It changes the code of every `&`/`OR` value,
-    so many fixtures' `expected-vax.mar`, object dumps and images, which
-    the user reviews. Bug 39's `HoldsModule` was written as one test per
-    statement to avoid it.
+41. The VAX backend refuses an `&` or `OR` value nested a few deep,
+    which a condition takes [fixed]: `doc/history/ongoing-work.md`.
 
 ## Ongoing library enhancements
 

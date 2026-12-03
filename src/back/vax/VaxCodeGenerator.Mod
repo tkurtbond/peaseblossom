@@ -179,8 +179,6 @@ MODULE VaxCodeGenerator;
       slot, slots: INTEGER; (* memory: the frame's slots it holds, slot -1 if none *)
       reg: INTEGER; (* register: Rn, with Rn+1 for a quadword *)
       pinned: BOOLEAN; (* not to be spilled now *)
-      joining: BOOLEAN; (* an & or OR's left side, which ShortCircuit brings
-                           back to its register at the join itself *)
       standIn: BOOLEAN; (* Dummy's, for what was reported *)
       (* an open array (section 14): the length of its first open
          dimension, a longword in memory, the next dimensions' in the
@@ -618,7 +616,7 @@ MODULE VaxCodeGenerator;
     x.symbol[0] := 0X; x.outside := FALSE; x.offset := 0; x.slot := -1; x.slots := 0; x.reg := -1;
     x.onAP := FALSE; x.deferred := FALSE; x.baseOp := NIL; x.ownsBase := FALSE;
     x.index := NIL; x.ownsIndex := FALSE;
-    x.pinned := FALSE; x.joining := FALSE; x.lens := NIL; x.nextLive := NIL;
+    x.pinned := FALSE; x.lens := NIL; x.nextLive := NIL;
     RETURN x
   END NewOperand;
 
@@ -1123,15 +1121,16 @@ MODULE VaxCodeGenerator;
     RETURN NewRegisterFrom(t, firstScratch, line, column)
   END NewRegister;
 
-  (* The values in R0 and R1 moved up to R2-R5, or to the frame; an & or
-     OR's left side too unless keepJoining *)
-  PROCEDURE MoveOutOfR0R1(keepJoining: BOOLEAN; line, column: INTEGER);
+  (* Before a call: the values in R0 and R1, which a procedure does not
+     keep (the design's section 7), moved up to R2-R5, which it does, or
+     to the frame *)
+  PROCEDURE FreeR0R1(line, column: INTEGER);
     VAR x, next: Operand; r: INTEGER; from: OperandSpecifier; op: ARRAY 8 OF CHAR;
   BEGIN
     x := live;
     WHILE x # NIL DO
       next := x.nextLive;
-      IF (x.reg <= 1) & ~(keepJoining & x.joining) THEN
+      IF x.reg <= 1 THEN
         r := FreeRegister(x.type, 2);
         IF r >= 0 THEN
           from := Specifier(x);
@@ -1147,14 +1146,6 @@ MODULE VaxCodeGenerator;
       END;
       x := next
     END
-  END MoveOutOfR0R1;
-
-  (* Before a call: the values in R0 and R1, which a procedure does not
-     keep (the design's section 7), moved up to R2-R5, which it does, or
-     to the frame *)
-  PROCEDURE FreeR0R1(line, column: INTEGER);
-  BEGIN
-    MoveOutOfR0R1(FALSE, line, column)
   END FreeR0R1;
 
   (* Register r, free, for a value of type t *)
@@ -3575,45 +3566,43 @@ MODULE VaxCodeGenerator;
     RETURN FALSE
   END IsLeaf;
 
-  (* a & b, a OR b: b only when a does not decide. Before a, every
+  PROCEDURE ^ JumpOn(e: SyntaxTree.ExprNode; label: ARRAY OF CHAR; sense: BOOLEAN);
+
+  (* a & b, a OR b: b only when a does not decide. Before either, every
      register in use goes to the frame, and a pinned one, which cannot, out
-     of R0 and R1: a call in b would move it (FreeR0R1) on b's path only,
-     and what uses it after the join would find it where it is on the
-     other path only. An enclosing & or OR's left side stays: it is
-     brought back at that one's join, as a's is at this one's. *)
+     of R0 and R1: a call would move it (FreeR0R1) on one path only, and
+     what uses it after the join would find it where it is on the other
+     path only. When b is a leaf, a's 0 or 1 is the result unless b's
+     replaces it: a's register is held across b, which needs none and
+     makes no call. Otherwise e jumps as a condition does (JumpOn), with no
+     register held across b, and the result's register is taken only at
+     the end, so that an & or OR nested in b holds none either (bug 41). *)
   PROCEDURE ShortCircuit(e: SyntaxTree.BinaryExprNode): Operand;
-    VAR a, b, d, back: Operand; reg: INTEGER; skip, rhs: ARRAY 16 OF CHAR;
+    VAR a, b, d: Operand; skip, isFalse: ARRAY 16 OF CHAR;
   BEGIN
     SpillAll;
-    MoveOutOfR0R1(TRUE, e.line, e.column);
-    a := Expression(e.left, NIL);
-    IF a.type # Types.Boolean THEN RETURN Dummy() END;
-    d := InRegister(a, e.line, e.column);
-    d.pinned := TRUE; d.joining := TRUE; reg := d.reg;
+    FreeR0R1(e.line, e.column);
     IF IsLeaf(e.right) THEN
+      a := Expression(e.left, NIL);
+      IF a.type # Types.Boolean THEN RETURN Dummy() END;
+      d := InRegister(a, e.line, e.column);
+      d.pinned := TRUE;
       NewLabel(skip);
-      IF e.op = Lexer.ampersand THEN EmitBranch("BLBC", d, skip) ELSE EmitBranch("BLBS", d, skip) END
+      IF e.op = Lexer.ampersand THEN EmitBranch("BLBC", d, skip) ELSE EmitBranch("BLBS", d, skip) END;
+      b := Expression(e.right, NIL);
+      MoveInto(b, d);
+      Release(b);
+      d.pinned := FALSE
     ELSE
-      NewLabel(rhs); NewLabel(skip);
-      IF e.op = Lexer.ampersand THEN EmitBranch("BLBS", d, rhs) ELSE EmitBranch("BLBC", d, rhs) END;
-      Instruction1("JMP", LongRef(skip));
-      EmitLabel(rhs)
-    END;
-    b := Expression(e.right, NIL);
-    MoveInto(b, d);
-    Release(b);
-    IF (d.kind # register) OR (d.reg # reg) THEN
-      (* a call in b moved d out of R0 or R1 (FreeR0R1): back to where it
-         is when b is skipped *)
-      d.pinned := FALSE; d.joining := FALSE;
-      IF reg IN free THEN
-        back := Claim(Types.Boolean, reg); MoveInto(d, back); Release(d); d := back; d.pinned := TRUE
-      ELSE
-        Unsupported(e.line, e.column, "this & or OR (no register to join its two paths)")
-      END
+      NewLabel(isFalse); NewLabel(skip);
+      JumpOn(e, isFalse, FALSE);
+      d := NewRegister(Types.Boolean, e.line, e.column);
+      Instruction2("MOVB", Literal(1), Specifier(d));
+      Instruction1("BRB", LabelRef(skip));
+      EmitLabel(isFalse);
+      Emit1("CLRB", d)
     END;
     EmitLabel(skip);
-    d.pinned := FALSE; d.joining := FALSE;
     RETURN d
   END ShortCircuit;
 
@@ -4080,7 +4069,6 @@ MODULE VaxCodeGenerator;
   END IncDec;
 
   PROCEDURE ^ CopyBytes(size: LONGINT; src, dst: OperandSpecifier);
-  PROCEDURE ^ JumpOn(e: SyntaxTree.ExprNode; label: ARRAY OF CHAR; sense: BOOLEAN);
 
   (* COPY from the array at from into the one at to, either longer than
      maxMove, m the most characters it may copy, LEN(v) - 1 or LEN(x) if

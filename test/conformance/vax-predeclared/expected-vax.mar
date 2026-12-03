@@ -1,3 +1,23 @@
+;; Changed by Claude, 2026-12-02, for PLAN.md bug 41, for the user's
+;; review; the earlier review follows, still true but where this says.
+;; What changed, in the module body:
+;; - An & or OR used as a value whose right side is not a leaf (a
+;;   constant, or a name with no selector) now jumps as a condition does
+;;   (JumpOn), with no register held across its right side, and takes the
+;;   result's register only at the end: MOVB #1 where it is TRUE, then
+;;   BRB past a CLRB where it is FALSE. Before, the left side's 0 or 1
+;;   was kept in a register, set by CLRB/MOVB #1 around a branch, tested
+;;   by BLBS or BLBC, and the right side's moved into it.
+;; - So a comparison branches straight to the next test or to the false
+;;   label (BLSS, BEQL...) instead of making a 0 or 1 first, a BOOLEAN
+;;   variable is tested where it is (BLBS/BLBC on its operand) instead of
+;;   being loaded, and a call on the right side no longer has a left
+;;   side's register to move out of R0 (MOVB R0, R2 before CALLG gone);
+;;   an entry mask loses a register where that was its only use.
+;; - Each such expression takes one label more, so the labels after it
+;;   are numbered one more; some places now have two labels together.
+;; - An & or OR whose right side is a leaf is unchanged.
+;;
 ;; Reviewed 2026-10-08 by the user (written by Claude, from the design,
 ;; the MACRO manual, the VAX's listing and the debugger runs). Why this
 ;; is right:
@@ -268,7 +288,7 @@ VAXPREDECLARED_STOP_MUD99OQB:
 
 ; the module's initializer: once only
 	.PSECT	POC_CODE
-	.ENTRY	VAXPREDECLARED_INIT, ^M<R2>
+	.ENTRY	VAXPREDECLARED_INIT, ^M<>
 	BLBC	L_INITIALISED, L_BODY
 	RET
 L_BODY:
@@ -296,16 +316,18 @@ L_8:
 L_9:
 ; line 67
 	BICB3	#254, VAXPREDECLARED_I_57LAKHGU, R0
-	BLBS	R0, L_10
-	JMP	L^L_11
-L_10:
-	MOVZBW	VAXPREDECLARED_C_57LAKD90, R1
-	CLRB	R2
-	CMPW	R1, #64
-	BLEQ	L_12
-	MOVB	#1, R2
+	BLBS	R0, L_12
+	JMP	L^L_10
 L_12:
-	MOVB	R2, R0
+	MOVZBW	VAXPREDECLARED_C_57LAKD90, R0
+	CMPW	R0, #64
+	BGTR	L_13
+	JMP	L^L_10
+L_13:
+	MOVB	#1, R0
+	BRB	L_11
+L_10:
+	CLRB	R0
 L_11:
 	MOVB	R0, VAXPREDECLARED_B_57LAKDMJ
 ; line 68
