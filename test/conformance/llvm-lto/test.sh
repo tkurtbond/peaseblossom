@@ -37,17 +37,17 @@ mkdir one && cp ../src/Small.Mod ../src/main.mod one/
 echo "== 2. as .sym and .ll" >>../result
 mkdir ir two && cp ../src/Small.Mod ir/ && cp ../src/main.mod two/
 (cd ir && poc -lto -compile Small.Mod 2>&1 | mask && rm Small.Mod) >>../result
-(cd two && poc -import-path ../ir -lto -verbose -o main -build main.mod 2>&1 | grep -c 'Small\.ir\.o' \
+(cd two && poc -import-path ../ir -lto -verbose -verbose -o main -build main.mod 2>&1 | grep '^clang' | grep -c 'Small\.ir\.o' \
   && ./main) >>../result
 echo "-- without -lto" >>../result
 (cd two && rm -f *.o && poc -import-path ../ir -o main -build main.mod 2>&1 | mask && ./main) >>../result
 echo "-- .sym, .o and .ll" >>../result
 mkdir both && cp ../src/Small.Mod both/
 (cd both && poc -compile Small.Mod 2>&1 | mask && rm Small.Mod) >>../result
-(cd two && rm -f *.o && poc -import-path ../both -verbose -o main -build main.mod 2>&1 \
-  | grep -c 'both/Small\.o' && ./main) >>../result
-(cd two && rm -f *.o && poc -import-path ../both -lto -verbose -o main -build main.mod 2>&1 \
-  | grep -c 'Small\.ir\.o' && ./main) >>../result
+(cd two && rm -f *.o && poc -import-path ../both -verbose -verbose -o main -build main.mod 2>&1 \
+  | grep '^clang' | grep -c 'both/Small\.o' && ./main) >>../result
+(cd two && rm -f *.o && poc -import-path ../both -lto -verbose -verbose -o main -build main.mod 2>&1 \
+  | grep '^clang' | grep -c 'Small\.ir\.o' && ./main) >>../result
 echo "-- a bitcode .o alone" >>../result
 mkdir bitcode && cp ir/Small.sym ir/Small.o bitcode/
 (cd two && rm -f *.o && poc -import-path ../bitcode -o main -build main.mod 2>&1 | mask) >>../result
@@ -55,7 +55,7 @@ echo "== 3. libraries" >>../result
 mkdir three && cp ../src/Small.Mod three/ && cp ../src/main.mod two/
 (cd three && poc -lto -output-dir lib -library small Small.Mod 2>&1 | mask) >>../result
 grep -x lto three/lib/$triple/O2/small.library >>../result
-(cd two && rm -f *.o && poc -library-path ../three/lib -verbose -o main -build main.mod 2>&1 \
+(cd two && rm -f *.o && poc -library-path ../three/lib -verbose -verbose -o main -build main.mod 2>&1 \
   | grep '^clang' | grep -v '^clang -c' | grep -c ' -flto' && ./main) >>../result
 (cd two && poc -library-path ../three/lib -shared-libraries -o mains -build main.mod 2>&1 | mask \
   && ./mains) >>../result

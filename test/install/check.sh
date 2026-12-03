@@ -29,7 +29,7 @@ poc Hello.Mod && ./Hello
 poc -OC -o hello-oc Hello.Mod && ./hello-oc
 
 echo "== -g links poc-rtl's -g copy"
-poc -g -verbose -o hello-g Hello.Mod 2>&1 | grep -c '/O2-g/libpoc-rtl\.a'
+poc -g -verbose -verbose -o hello-g Hello.Mod 2>&1 | grep -c '/O2-g/libpoc-rtl\.a'
 ./hello-g
 
 echo "== linked with the shared poc-rtl, run from elsewhere"

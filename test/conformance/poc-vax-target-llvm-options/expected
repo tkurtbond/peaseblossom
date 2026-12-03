@@ -13,17 +13,11 @@ exit 1
 == poc -target vax-dec-vms -c-flag -g -build Empty.mod
 poc: -c-flag is for the LLVM back end, which has no -target vax-dec-vms
 exit 1
-== poc -target vax-dec-vms -verbose -build Empty.mod
-poc: -verbose is for the LLVM back end, which has no -target vax-dec-vms
-exit 1
 == poc -build Empty.mod -target vax-dec-vms -lto
 poc: -lto is for the LLVM back end, which has no -target vax-dec-vms
 exit 1
 == poc -lto Empty.mod -target vax-dec-vms
 poc: -lto is for the LLVM back end, which has no -target vax-dec-vms
-exit 1
-== poc -target vax-dec-vms -verbose -compile Empty.mod
-poc: -verbose is for the LLVM back end, which has no -target vax-dec-vms
 exit 1
 == poc -target vax-dec-vms -static -library Lib Empty.mod
 poc: -static is for the LLVM back end, which has no -target vax-dec-vms

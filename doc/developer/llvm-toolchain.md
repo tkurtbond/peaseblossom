@@ -119,8 +119,9 @@ shells out to these rather than linking against LLVM's own C++ API.
   `-build` pass clang `-static` (a fully static executable; on Linux it needs
   `glibc-static`, on OpenBSD it is a static PIE); `poc -link <arg>`, repeatable,
   passes `<arg>` to clang as one word, after the objects and before `-lm`
-  (`-link -lz`, `-link -L<dir>`); `poc -verbose` prints the clang command on
-  stderr. Fixture `poc-link-flags`.
+  (`-link -lz`, `-link -L<dir>`); `poc -verbose -verbose` prints the clang command on
+  stderr (a single `-verbose` the source and `.sym` files read and
+  written, since "Ongoing implementation enhancements" 18). Fixture `poc-link-flags`.
 - **Object files on the command line** (designed and, for LLVM,
   implemented 2026-10-27, `PLAN.md`,
   "Ongoing implementation enhancements", item 9; the VAX's part is

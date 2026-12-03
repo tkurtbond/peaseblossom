@@ -511,6 +511,7 @@ MODULE ModuleInterface;
       found := FALSE; length := 0
     ELSE
       found := TRUE; COPY(path, interfacePath);
+      Diagnostics.ReportFile("reading", path);
       RecordKey(moduleName, f);
       NEW(buffer, Files.Length(f) + 1);
       Files.Set(r, f, 0);
@@ -579,6 +580,7 @@ MODULE ModuleInterface;
       found := FALSE; length := 0
     ELSE
       found := TRUE;
+      Diagnostics.ReportFile("reading", sourcePath);
       NEW(buffer, Files.Length(f) + 1);
       Files.Set(r, f, 0);
       used := 0;
@@ -1671,6 +1673,7 @@ MODULE ModuleInterface;
       ok := Diagnostics.errorCount = errorsBefore
     END;
     IF ok THEN
+      Diagnostics.ReportFile("writing", pathOut);
       f := Files.New(pathOut);
       Files.Set(w, f, 0);
       dryRun := FALSE; lineUsed := 0; breakAt := -1;

@@ -187,7 +187,7 @@ check-stage1:
 # too (VAX_TARGET_TESTS): -target vax-dec-vms refuses -opt and -lto, which
 # only the LLVM back end has (2026-10-27).
 VAX_TARGET_TESTS := $(filter vax-%,$(ALL_TESTS)) doc-vax-guide poc-import-wrong-module poc-vax-runtime-missing \
-  poc-vax-target-llvm-options semantic-reject-import-cycle semantic-vms-arguments
+  poc-vax-target-llvm-options poc-verbose semantic-reject-import-cycle semantic-vms-arguments
 OPT2_DIR := $(abspath $(BUILD_DIR)/opt2)
 OPT2_HOST_X87 := $(filter i386 i486 i586 i686,$(shell uname -m))
 OPT2_SKIP := poc-exit-status poc-output-streams poc-opt-level poc-usage poc-options-after-file \
@@ -262,8 +262,9 @@ check-lto: build
 # needs no LD_LIBRARY_PATH on the BSDs). rtl/llvm is the runtime, which needs
 # SYSTEM.ADDRESS and external procedures, and is not checked. The modules of
 # src/back/vax/vms, for poc built for VMS, are checked for the VAX, against
-# rtl/vax's RecordFiles, LineOutput and Platform, compiled for it into
-# build/strict-vms (PLAN.md Phase 18 steps 4c and 6b), not against an
+# rtl/vax's RecordFiles, LineOutput and Platform, and the front end's
+# Diagnostics ("Ongoing implementation enhancements" 18), compiled for it
+# into build/strict-vms (PLAN.md Phase 18 steps 4c and 6b), not against an
 # installed POCRTL, which a host need not have.
 check-strict: $(STAGE1_BIN)
 	@status=0; \
@@ -280,6 +281,8 @@ check-strict: $(STAGE1_BIN)
 	  $(STAGE1_BIN) -OC -target vax-dec-vms -import-path $(BUILD_DIR)/strict-vms -import-path rtl/vax \
 	    -output-dir $(BUILD_DIR)/strict-vms -emit-macro32 rtl/vax/$$m.Mod >/dev/null || status=1; \
 	done; \
+	$(STAGE1_BIN) -OC -target vax-dec-vms -import-path $(BUILD_DIR)/strict-vms -import-path rtl/vax \
+	  -output-dir $(BUILD_DIR)/strict-vms -emit-macro32 src/front/Diagnostics.Mod >/dev/null || status=1; \
 	for f in $(VAX_VMS_SRCS); do \
 	  out=$$($(STAGE1_BIN) -OC -strict -target vax-dec-vms -import-path $(BUILD_DIR)/strict-vms -check $$f 2>&1); \
 	  if [ "$$out" != "semantic OK" ]; then \

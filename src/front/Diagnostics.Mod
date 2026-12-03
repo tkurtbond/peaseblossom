@@ -48,6 +48,12 @@ MODULE Diagnostics;
        because PredeclaredProcedures, which SemanticActions calls, needs it
        too. *)
     strict*: BOOLEAN;
+    (* poc -verbose, given once (1) or twice (2; "Ongoing implementation
+       enhancements" 18): at 1, ReportFile names each Oberon source and
+       .sym file poc reads or writes, at 2 ReportCommand also prints each
+       command it runs, before running it. Here, as strict is, so that the
+       front end, both back ends and the driver can all report. *)
+    verbosity*: INTEGER;
 
   (* suffix appended to s, cut to s's length: for building a message *)
   PROCEDURE AppendText*(VAR s: ARRAY OF CHAR; suffix: ARRAY OF CHAR);
@@ -124,7 +130,23 @@ MODULE Diagnostics;
     errorCount := 0
   END Reset;
 
+  (* Under -verbose: "poc: <action> <path>", as "poc: reading
+     lib/Texts.Mod", on standard error *)
+  PROCEDURE ReportFile*(action, path: ARRAY OF CHAR);
+  BEGIN
+    IF verbosity >= 1 THEN
+      Err.String("poc: "); Err.String(action); Err.String(" "); Err.String(path); Err.Ln
+    END
+  END ReportFile;
+
+  (* Under -verbose -verbose: command, as poc is about to run it, on
+     standard error *)
+  PROCEDURE ReportCommand*(command: ARRAY OF CHAR);
+  BEGIN
+    IF verbosity >= 2 THEN Err.String(command); Err.Ln END
+  END ReportCommand;
+
 BEGIN
-  errorCount := 0; strict := FALSE;
+  errorCount := 0; strict := FALSE; verbosity := 0;
   fileName := ""
 END Diagnostics.

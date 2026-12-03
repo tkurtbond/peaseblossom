@@ -19,7 +19,7 @@ for triple in i686-pc-linux-gnu i386-unknown-linux-gnu i486-unknown-netbsdelf \
               i386-unknown-openbsd i686-unknown-freebsd x86_64-unknown-linux-gnu
 do
   rm -f probe.ll probe.o probe.s
-  poc -clear-library-path -verbose -target "$triple" -compile probe.mod >/dev/null 2>poc.err
+  poc -clear-library-path -verbose -verbose -target "$triple" -compile probe.mod >/dev/null 2>poc.err
   command=$(grep '^clang -c' poc.err | tail -1)
   if [ -z "$command" ]; then
     echo "$triple: no clang command" >>../result; cat poc.err >>../result; continue

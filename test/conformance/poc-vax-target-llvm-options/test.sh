@@ -17,10 +17,8 @@ run -target vax-dec-vms -lto -build Empty.mod
 run -target vax-dec-vms -rebuild -build Empty.mod
 run -target vax-dec-vms -static -build Empty.mod
 run -target vax-dec-vms -c-flag -g -build Empty.mod
-run -target vax-dec-vms -verbose -build Empty.mod
 run -build Empty.mod -target vax-dec-vms -lto
 run -lto Empty.mod -target vax-dec-vms
-run -target vax-dec-vms -verbose -compile Empty.mod
 run -target vax-dec-vms -static -library Lib Empty.mod
 run -target vax-dec-vms -no-shared-library -library Lib Empty.mod
 run -opt 2 -emit-macro32 Empty.mod

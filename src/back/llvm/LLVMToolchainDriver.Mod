@@ -45,11 +45,10 @@ MODULE LLVMToolchainDriver;
     optimizationLevel: ARRAY 2 OF CHAR;
     (* Phase 12 step 1 (voc's -M, -V and LDFLAGS/LDLIBS; decided with the
        user 2026-09-27): poc -static makes Build link a fully static
-       executable (clang -static), poc -verbose makes it print the clang
-       command on stderr before running it, and each poc -link <arg> adds
+       executable (clang -static), and each poc -link <arg> adds
        <arg> to that command (AddLinkArgument), after the program's objects and
        before -lm, so a library named there can itself use libm. *)
-    staticLink*, verbose*: BOOLEAN;
+    staticLink*: BOOLEAN;
     (* BuildLibrary got as far as the shared link, and it failed: what a
        message about the failure can add to *)
     sharedLinkFailed*: BOOLEAN;
@@ -150,7 +149,7 @@ MODULE LLVMToolchainDriver;
     AppendInt(path, Platform.PID);
     cmd := "clang -dumpmachine >";
     Strcat(cmd, path);
-    status := Platform.System(cmd);
+    Diagnostics.ReportCommand(cmd); status := Platform.System(cmd);
     ok := ReadFirstLine(path, triple);
     unlinkResult := Platform.Unlink(path);
     IF ok THEN
@@ -173,7 +172,7 @@ MODULE LLVMToolchainDriver;
     AppendInt(path, Platform.PID);
     cmd := "clang --version >";
     Strcat(cmd, path); Strcat(cmd, " 2>/dev/null");
-    status := Platform.System(cmd);
+    Diagnostics.ReportCommand(cmd); status := Platform.System(cmd);
     ok := ReadFirstLine(path, line) & (status = 0) & (line[0] # 0X);
     unlinkResult := Platform.Unlink(path);
     RETURN ok
@@ -379,7 +378,7 @@ MODULE LLVMToolchainDriver;
 
   PROCEDURE RunCommand(): BOOLEAN;
   BEGIN
-    IF verbose THEN Err.String(command); Err.Ln END;
+    Diagnostics.ReportCommand(command);
     RETURN Platform.System(command) = 0
   END RunCommand;
 
@@ -553,7 +552,7 @@ MODULE LLVMToolchainDriver;
     IF ~QuoteWord(path, quoted) THEN RETURN FALSE END;
     scratch := "/tmp/poc-llvm-object-"; AppendInt(scratch, Platform.PID);
     cmd := "nm -P"; Strcat(cmd, quoted); Strcat(cmd, " >"); Strcat(cmd, scratch); Strcat(cmd, " 2>/dev/null");
-    status := Platform.System(cmd);
+    Diagnostics.ReportCommand(cmd); status := Platform.System(cmd);
     found := FALSE;
     f := Files.Old(scratch);
     IF f # NIL THEN

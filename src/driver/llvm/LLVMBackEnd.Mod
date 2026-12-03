@@ -36,7 +36,7 @@ MODULE LLVMBackEnd;
     LLVMCodeGenerator.rangeChecks := TRUE
   END SetRangeChecks;
 
-  (* -g, -static, -lto, -rebuild and -verbose *)
+  (* -g, -static, -lto and -rebuild *)
   PROCEDURE SetDebugInfo*;
   BEGIN
     LLVMCodeGenerator.debugInfo := TRUE
@@ -56,11 +56,6 @@ MODULE LLVMBackEnd;
   BEGIN
     LLVMToolchainDriver.rebuild := TRUE
   END SetRebuild;
-
-  PROCEDURE SetVerbose*;
-  BEGIN
-    LLVMToolchainDriver.verbose := TRUE
-  END SetVerbose;
 
   (* -opt <level>, -c-flag <arg> and -link <arg>: FALSE for a level clang
      has not, or one argument too many *)

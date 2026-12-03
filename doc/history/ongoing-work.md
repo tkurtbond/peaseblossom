@@ -1968,3 +1968,34 @@ were current are in those phases' records, `doc/history/phases/`.
         chunk per collection, and five collections in a row that leave
         under 2% free end in the out-of-memory hooks and trap 11
         (`GarbageCollectedHeap.SetFutileCollectionLimit`)."
+
+18. `-verbose` shows the files poc reads and writes [done] (the user,
+    2026-12-03: "more visibility into what poc is doing while it is
+    compiling"). Made on the branch `verbose` and merged into `main`
+    on 2026-12-03; the gate passed on atla, cymoril, artos and alerik,
+    with `check-install`.
+    - **Decided with the user.** One `-verbose` prints `poc: reading
+      <path>` for every Oberon source and `.sym` file poc reads, every
+      time it does (an import's `.sym` is read again for each module
+      that imports it), and `poc: writing <path>` for each `.sym` it
+      writes. A second `-verbose` also prints every command poc hands
+      to the shell, before running it: clang's and the link's, as
+      before, and the helpers too, `clang -dumpmachine`, `clang
+      --version`, `nm -P`, and the shell commands that make library
+      directories and install a library (`mkdir`, `cp`, `rm`). Until
+      now one `-verbose` printed clang's commands and the link only.
+    - **How.** `Diagnostics.verbosity` (0, 1 or 2) with `ReportFile` and
+      `ReportCommand`, so that the front end, both back ends and the
+      driver can report; `LLVMToolchainDriver.verbose` and
+      `LLVMBackEnd.SetVerbose` go. `-verbose` is no longer LLVM-only:
+      `-target vax-dec-vms` and poc on VMS take it (the VMS objects'
+      `COPY` is the one command there).
+    - **Tests.** The fixtures that read clang's commands give
+      `-verbose -verbose`, and count only lines starting `clang`; new
+      fixture `poc-verbose` (both levels, `-check`, `-compile` and the
+      VAX target), left out of `check-opt2` and `check-lto` with the
+      other VAX-target fixtures.
+    - Release-note item: "`-verbose` lists the Oberon source and `.sym`
+      files poc reads and writes; `-verbose -verbose` also prints every
+      command poc runs (what one `-verbose` printed before, and the
+      probes and shell commands around it). Any target."
