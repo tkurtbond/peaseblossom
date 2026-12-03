@@ -25,7 +25,7 @@
 %global __provides_exclude_from ^%{_prefix}/lib/poc/.*$
 
 Name:           peaseblossom
-Version:        0.15.0
+Version:        0.16.0
 Release:        1%{?dist}
 Summary:        Oberon-2 compiler (poc) using LLVM
 
@@ -112,6 +112,24 @@ test/install/check-vax.sh %{buildroot}%{_bindir}/poc %{_builddir}/check-install-
 %{_docdir}/%{name}-vax/
 
 %changelog
+* Wed Dec 02 2026 T. Kurt Bond <tkurtbond@gmail.com> - 0.16.0-1
+- Update to 0.16.0: a NEW the heap cannot satisfy always traps 11
+  (LIB$STOP of LIB$_INSVIRMEM on VAX/VMS), never leaving NIL, after
+  calling the out-of-memory hooks
+  (GarbageCollectedHeap.AddOutOfMemoryHook, RemoveOutOfMemoryHook);
+  -trap-heap-exhausted is removed. The collector grows the heap up to its
+  ceiling, and at the ceiling a NEW fails after five collections in a row
+  that each left under 2% free (SetFutileCollectionLimit), rather than
+  collecting without end. poc reports an argument that the command does
+  not take (a second module after -build's program, a .c or .cpp file, a
+  file that does not exist) instead of ignoring it, and reports an import
+  cycle among source modules as a cycle. Fixes: on VAX/VMS, Out's kept
+  line is no longer lost when a fault or LIB$STOP comes before anything
+  was written to SYS$OUTPUT, nor Out's lines after a warning's or an
+  error's traceback; the VAX back end accepts an & or OR value nested a
+  few deep; the trap for a NEW length that is not positive says zero too.
+  Libraries from an older poc must be rebuilt.
+
 * Thu Nov 19 2026 T. Kurt Bond <tkurtbond@gmail.com> - 0.15.0-1
 - Update to 0.15.0: indexing a string constant, a read-only
   ARRAY m+1 OF CHAR (s[k] folds to a CHAR constant, s[i] is index-checked,
