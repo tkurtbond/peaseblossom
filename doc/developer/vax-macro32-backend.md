@@ -619,11 +619,16 @@ Proposals, by construct:
   branches. Done (step 3), as a value: `CLRB` a register, `CMPx` (`TSTx`
   against zero), the branch for "false" over `MOVB #1` - signed for
   integers, unsigned for `CHAR`; a `HUGEINT` compares its high longwords
-  signed, then its low ones unsigned. `&`/`OR` test the left value with
-  `BLBC`/`BLBS`, a byte branch when the right operand is a variable or a
-  constant (a fixed few bytes to skip) and otherwise a branch over `JMP
-  L^` (§3). Every register in use is spilled first, so that no spill
-  happens on one path only.
+  signed, then its low ones unsigned. When the right operand is a leaf
+  (a constant, or a name with no selector), `&`/`OR` test the left
+  value with `BLBC`/`BLBS`, a byte branch over the right one's move into
+  the left one's register; otherwise they jump as a condition does, a
+  branch over `JMP L^` (§3) to a false label, and take the result's
+  register only at the end (`MOVB #1`, `BRB` past `CLRB` at the false
+  label), so that no register is held across the right operand and a
+  nested `&` or `OR` cannot run R0-R5 out (`PLAN.md` bug 41). Every
+  register in use is spilled first, so that no spill happens on one path
+  only.
 - **Conditions** of `IF`, `WHILE` and `REPEAT` (done, step 4) branch
   without making a value: a relation is `CMPx` and the branch for its
   opposite over `JMP L^` (§3), `~` takes the other sense, `&` and `OR`
@@ -2884,7 +2889,8 @@ the VAX, both fixed:
   (`llvm-type-bound`, `vax-type-bound`). Found by printing from poc on
   the guest. `ShortCircuit` now moves a pinned register out of R0 and R1
   before its left side, except an enclosing `&` or `OR`'s left side,
-  which that one brings back at its own join. Fixture
+  which that one brings back at its own join (since bug 41 no left side
+  is held across a right side that is not a leaf). Fixture
   `vax-short-circuit-call`, whose `expected-vax.mar` the user reviewed
   (2026-10-12); no other fixture's `.mar` changes.
 - *`MAX(LONGREAL)` written on the VAX.* `ModuleInterface.FormatReal`

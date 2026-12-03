@@ -1,3 +1,23 @@
+;; Changed by Claude, 2026-12-02, for PLAN.md bug 41, for the user's
+;; review; the earlier review follows, still true but where this says.
+;; What changed, in RoundDigits:
+;; - An & or OR used as a value whose right side is not a leaf (a
+;;   constant, or a name with no selector) now jumps as a condition does
+;;   (JumpOn), with no register held across its right side, and takes the
+;;   result's register only at the end: MOVB #1 where it is TRUE, then
+;;   BRB past a CLRB where it is FALSE. Before, the left side's 0 or 1
+;;   was kept in a register, set by CLRB/MOVB #1 around a branch, tested
+;;   by BLBS or BLBC, and the right side's moved into it.
+;; - So a comparison branches straight to the next test or to the false
+;;   label (BLSS, BEQL...) instead of making a 0 or 1 first, a BOOLEAN
+;;   variable is tested where it is (BLBS/BLBC on its operand) instead of
+;;   being loaded, and a call on the right side no longer has a left
+;;   side's register to move out of R0 (MOVB R0, R2 before CALLG gone);
+;;   an entry mask loses a register where that was its only use.
+;; - Each such expression takes one label more, so the labels after it
+;;   are numbered one more; some places now have two labels together.
+;; - An & or OR whose right side is a leaf is unchanged.
+;;
 ;; Written by Claude, 2026-10-14, for Phase 17 (design section 20,
 ;; proposal 8, approved by the user); reviewed by the user, 2026-10-14. It
 ;; replaces the file the user reviewed on 2026-10-13. Why this is right:
@@ -969,16 +989,17 @@ L_110:
 L_105:
 L_97:
 ; line 179
-	MOVB	-5(FP), R0
-	BLBS	R0, L_111
-	JMP	L^L_112
-L_111:
-	CLRB	R1
-	TSTW	-2(FP)
-	BGEQ	L_113
-	MOVB	#1, R1
+	BLBS	-5(FP), L_113
+	JMP	L^L_111
 L_113:
-	MOVB	R1, R0
+	TSTW	-2(FP)
+	BLSS	L_114
+	JMP	L^L_111
+L_114:
+	MOVB	#1, R0
+	BRB	L_112
+L_111:
+	CLRB	R0
 L_112:
 	MOVZBL	R0, R0
 	RET
@@ -1015,13 +1036,13 @@ L_112:
 ; line 192
 	CVTWL	8(AP), R0
 	CMPL	R0, 16(AP)
-	BLSSU	L_114
+	BLSSU	L_115
 	PUSHL	#12
 	PUSHL	#192
 	PUSHAB	L_MODULE_NAME
 	PUSHL	#2
 	CALLS	#4, G^POC_TRAP
-L_114:
+L_115:
 	CLRB	@12(AP)[R0]
 	RET
 ; PROCEDURE Fixed
@@ -1043,21 +1064,21 @@ L_114:
 	ADDW3	8(AP), R0, -812(FP)
 ; line 207
 	CMPW	-812(FP), 12(AP)
-	BGTR	L_116
-	JMP	L^L_115
-L_116:
+	BGTR	L_117
+	JMP	L^L_116
+L_117:
 ; line 207
 	MOVW	12(AP), -812(FP)
-L_115:
+L_116:
 ; line 208
 	TSTW	-812(FP)
-	BLSS	L_119
-	JMP	L^L_118
-L_119:
+	BLSS	L_120
+	JMP	L^L_119
+L_120:
 ; line 209
 	CLRW	@24(AP)
-	JMP	L^L_117
-L_118:
+	JMP	L^L_118
+L_119:
 ; line 210
 	MOVL	#7, -844(FP)
 	MOVAB	-808(FP), -840(FP)
@@ -1068,24 +1089,24 @@ L_118:
 	MOVL	20(AP), -820(FP)
 	MOVL	28(AP), -816(FP)
 	CALLG	-844(FP), REALDIGITS_ROUNDDIGITS_448U2TKJ
-	BLBS	R0, L_121
-	JMP	L^L_120
-L_121:
+	BLBS	R0, L_122
+	JMP	L^L_121
+L_122:
 ; line 211
 	MOVW	-812(FP), @24(AP)
 ; line 212
 	TSTW	@24(AP)
-	BEQL	L_123
-	JMP	L^L_122
-L_123:
+	BEQL	L_124
+	JMP	L^L_123
+L_124:
 ; line 212
 	MOVW	#1, @24(AP)
-L_122:
-	JMP	L^L_117
-L_120:
+L_123:
+	JMP	L^L_118
+L_121:
 ; line 214
 	MOVW	-812(FP), @24(AP)
-L_117:
+L_118:
 	RET
 
 ; the module's initializer: once only

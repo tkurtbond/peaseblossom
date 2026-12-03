@@ -868,6 +868,61 @@ were current are in those phases' records, `doc/history/phases/`.
     `make test-vax` passed (696), and the gate passed on atla, cymoril,
     artos and alerik.
 
+41. **[fixed] The VAX backend refuses an `&` or `OR` value nested a few deep,
+    which a condition takes.** Found 2026-12-02 (bug 39's `HoldsModule`,
+    which `vax-poc` refused). As a condition of `IF`, `WHILE` or `REPEAT`,
+    `&` and `OR` are jumps and hold no register. As a value (`RETURN`, an
+    assignment, an argument), `ShortCircuit`
+    (`src/back/vax/VaxCodeGenerator.Mod`) puts the left side's 0 or 1 in a
+    register, pinned so it cannot be spilled, and keeps it there while the
+    right side is evaluated: on the skipping path it is the result. Each
+    enclosing `&`/`OR` holds one, and an element `buffer[i + 6]` pins two
+    more (the pointer's address and the checked index), so R0-R5 run out
+    and poc reports "an expression that needs more registers than R0-R5".
+    `RETURN (i = j) & ((i + 6 = length) OR ~((CAP(buffer[i + 6]) >= "A") &
+    (CAP(buffer[i + 6]) <= "Z") OR (buffer[i + 6] >= "0") & (buffer[i +
+    6] <= "9") OR (buffer[i + 6] = "_") OR (buffer[i + 6] = "$")))`, with
+    `buffer` a local `POINTER TO ARRAY OF CHAR`, is refused at the third
+    `buffer[i + 6]`; without `(i = j) &` it is lowered. The left side's
+    value is not needed once tested: where `a` decides, the result is a
+    constant (FALSE for `&`, TRUE for `OR`). Proposed: a value `&`/`OR`
+    uses the condition's jumps to two labels and only then makes its value
+    in a register taken at the end (`MOVB #1` at the true label, `CLRB` at
+    the false one), so no register is held across the right side; that
+    also removes `ShortCircuit`'s own refusal "this & or OR (no register
+    to join its two paths)". It changes the code of every `&`/`OR` value,
+    so many fixtures' `expected-vax.mar`, object dumps and images, which
+    the user reviews. Bug 39's `HoldsModule` was written as one test per
+    statement to avoid it.
+
+    Fixed 2026-12-02, decided with the user as a hybrid: when the right
+    side is a leaf (`IsLeaf`: a constant, or a name with no selector),
+    `ShortCircuit` keeps its code, the left side's register held across
+    a right side that needs none and makes no call; otherwise the `&` or
+    `OR` jumps as a condition does (`JumpOn`, to a false label) and takes
+    its register only at the end, `MOVB #1` then `BRB` past `CLRB` at the
+    false label, so no register is held across the right side and an `&`
+    or `OR` nested in it holds none either. The refusal "this & or OR (no
+    register to join its two paths)" is gone, with `OperandDesc.joining`,
+    and `MoveOutOfR0R1` is `FreeR0R1`, which no longer spares a joining
+    register. The code of fourteen fixtures' modules changes (seven
+    fixtures' own, and rtl/vax's `Platform`, `GarbageCollectedHeap`,
+    `RealDigits` and `Directories` in theirs), mostly shorter: a
+    comparison branches straight on, a `BOOLEAN` variable is tested in
+    place, and a call on the right side no longer moves a left side's
+    register, so several entry masks lose R2; `vax-parameters`' `(x > 0) &
+    (3 IN flags)` is six lines longer, `IN` having no jumping form. New
+    fixture `vax-nested-and-or`: bug 39's expression and a mix of
+    nested `&`, `OR`, `~` and calls in an assignment and arguments, run
+    on both back ends (`test/vax-suite.list`). Every changed and new
+    `expected-vax.mar` approved by the user 2026-12-02, its image made by
+    `tools/vax-macro-image` on the guest. The `.MAR` line numbers in
+    `vax-boolean-char`'s and `vax-calls`' debugger scripts and logs move
+    with the code, each break still at its statement's first instruction
+    or the `RET`, every value examined unchanged (approved by the user).
+    `make test-vax` passed (700), and the gate passed on atla, cymoril,
+    artos and alerik.
+
 ## Ongoing library enhancements
 
 3.  OutStr should have versions of the appropriate procedures that

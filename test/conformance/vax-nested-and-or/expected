@@ -1,0 +1,5 @@
+semantic OK, wrote VaxNestedAndOr.mar
+exit 0
+VaxNestedAndOr.mar matches expected-vax.mar
+VaxNestedAndOr.image matches expected-vax.image
+LLVM build exit 0

@@ -1,3 +1,23 @@
+;; Changed by Claude, 2026-12-02, for PLAN.md bug 41, for the user's
+;; review; the earlier review follows, still true but where this says.
+;; What changed, in IsDigit:
+;; - An & or OR used as a value whose right side is not a leaf (a
+;;   constant, or a name with no selector) now jumps as a condition does
+;;   (JumpOn), with no register held across its right side, and takes the
+;;   result's register only at the end: MOVB #1 where it is TRUE, then
+;;   BRB past a CLRB where it is FALSE. Before, the left side's 0 or 1
+;;   was kept in a register, set by CLRB/MOVB #1 around a branch, tested
+;;   by BLBS or BLBC, and the right side's moved into it.
+;; - So a comparison branches straight to the next test or to the false
+;;   label (BLSS, BEQL...) instead of making a 0 or 1 first, a BOOLEAN
+;;   variable is tested where it is (BLBS/BLBC on its operand) instead of
+;;   being loaded, and a call on the right side no longer has a left
+;;   side's register to move out of R0 (MOVB R0, R2 before CALLG gone);
+;;   an entry mask loses a register where that was its only use.
+;; - Each such expression takes one label more, so the labels after it
+;;   are numbered one more; some places now have two labels together.
+;; - An & or OR whose right side is a leaf is unchanged.
+;;
 ;; Written by Claude, 2026-10-14, for Phase 17 (design section 20,
 ;; proposal 8, approved by the user); reviewed by the user, 2026-10-14. It
 ;; replaces the file the user reviewed on 2026-10-08. Why this is right:
@@ -107,21 +127,19 @@ L_1:
 VAXPROCEDURES_ISDIGIT_1CUHOEMH:
 	.WORD	^M<>
 ; line 25
-	CLRB	R0
 	CMPB	4(AP), #48
-	BLSSU	L_5
-	MOVB	#1, R0
-L_5:
-	BLBS	R0, L_6
-	JMP	L^L_7
-L_6:
-	CLRB	R1
-	CMPB	4(AP), #57
-	BGTRU	L_8
-	MOVB	#1, R1
-L_8:
-	MOVB	R1, R0
+	BGEQU	L_7
+	JMP	L^L_5
 L_7:
+	CMPB	4(AP), #57
+	BLEQU	L_8
+	JMP	L^L_5
+L_8:
+	MOVB	#1, R0
+	BRB	L_6
+L_5:
+	CLRB	R0
+L_6:
 	MOVZBL	R0, R0
 	RET
 	PUSHL	#3
