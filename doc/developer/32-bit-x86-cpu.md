@@ -108,7 +108,7 @@ whether a choice is made with a branch or with `cmov`.
   until it is built again.
 - Fixture `llvm-x86-32-cpu`: for two Linux, one each of the BSDs' and one
   x86-64 triple, the CPU option in poc's clang command (`-verbose
-  -compile`), and whether the assembly the same command writes (`clang
+  -verbose -compile`), and whether the assembly the same command writes (`clang
   -S`) uses an SSE register. The x86-64 line shows that the probe does
   make clang use SSE where the CPU has it. Only clang runs, with no linker
   or C library, so every host checks every triple. With the poc before

@@ -7,7 +7,7 @@ MODULE ObjectRecords;
      this directory on its import path, and src/back/vax/host has the same
      interface for poc built elsewhere. *)
 
-  IMPORT RecordFiles, Platform;
+  IMPORT RecordFiles, Platform, Diagnostics;
 
   TYPE
     File* = RecordFiles.File;
@@ -62,6 +62,7 @@ MODULE ObjectRecords;
 
   BEGIN
     i := 0; Add("COPY "); Add(from); Add(" "); Add(to); command[i] := 0X;
+    Diagnostics.ReportCommand(command);
     RETURN Platform.System(command) = 0
   END Copy;
 

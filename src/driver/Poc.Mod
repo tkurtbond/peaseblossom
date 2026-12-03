@@ -238,6 +238,7 @@ MODULE Poc;
   BEGIN
     f := Files.Old(name);
     IF f = NIL THEN RETURN FALSE END;
+    Diagnostics.ReportFile("reading", name);
     NEW(buffer, Files.Length(f) + 1);
     Files.Set(r, f, 0);
     used := 0;
@@ -2556,6 +2557,14 @@ MODULE Poc;
     RETURN s[i] # 0X
   END HasLineBreak;
 
+  (* Runs command, shown first under -verbose -verbose: whether it
+     succeeded *)
+  PROCEDURE RunShellCommand(command: ARRAY OF CHAR): BOOLEAN;
+  BEGIN
+    Diagnostics.ReportCommand(command);
+    RETURN Platform.System(command) = 0
+  END RunShellCommand;
+
   (* Appends word to command, single-quoted for the shell after a space;
      FALSE when it has a single quote itself *)
   PROCEDURE AppendQuoted(VAR command: ARRAY OF CHAR; word: ARRAY OF CHAR): BOOLEAN;
@@ -3082,7 +3091,7 @@ MODULE Poc;
         COPY("cp", command);
         IF ~AppendQuoted(command, member.path)
            OR (member.irPath[0] # 0X) & ~AppendQuoted(command, member.irPath)
-           OR ~AppendQuoted(command, dir) OR (Platform.System(command) # 0) THEN
+           OR ~AppendQuoted(command, dir) OR ~RunShellCommand(command) THEN
           failed := TRUE; Err.String("poc: cannot copy "); Err.String(member.path);
           IF member.irPath[0] # 0X THEN Err.String(" and "); Err.String(member.irPath) END;
           Err.String(" to "); Err.String(dir); Err.Ln; ok := FALSE
@@ -3146,7 +3155,7 @@ MODULE Poc;
     WHILE owner # NIL DO Libraries.AddNeed(lib, owner.name); owner := owner.linkNext END;
     IF ~Libraries.WriteManifest(lib) THEN failed := TRUE; RETURN END
     (* silent on success (Phase 13 step 2); where the library went is
-       <output-dir>/<triple>/<O2|OC>, which -verbose's commands show *)
+       <output-dir>/<triple>/<O2|OC>, which -verbose -verbose's commands show *)
   END BuildLibrary;
 
   PROCEDURE PrintLayoutLine(name: ARRAY OF CHAR; t: Types.Type);
@@ -3742,7 +3751,7 @@ MODULE Poc;
     Strcat(command, ' && [ "$(cd'); ok := AppendQuoted(command, lib.dir);
     Strcat(command, ' && pwd -P)" != "$(cd'); ok := AppendQuoted(command, dir);
     Strcat(command, ' && pwd -P)" ]');
-    IF Platform.System(command) # 0 THEN
+    IF ~RunShellCommand(command) THEN
       failed := TRUE; Err.String("poc: library "); Err.String(name); Err.String(" is in ");
       Err.String(dir); Err.String(" already"); Err.Ln;
       RETURN
@@ -3772,7 +3781,7 @@ MODULE Poc;
           COPY(m.name, file); Strcat(file, ".owner"); ok := AppendQuoted(command, file);
           m := m.next
         END;
-        status := Platform.System(command)
+        Diagnostics.ReportCommand(command); status := Platform.System(command)
       END
     END;
     (* the files, copied *)
@@ -3797,7 +3806,7 @@ MODULE Poc;
     IF dir[0] = "/" THEN ok := AppendQuoted(command, dir)
     ELSE COPY(Platform.CWD, file); Strcat(file, "/"); Strcat(file, dir); ok := AppendQuoted(command, file)
     END;
-    IF Platform.System(command) # 0 THEN
+    IF ~RunShellCommand(command) THEN
       failed := TRUE; Err.String("poc: installing library "); Err.String(name); Err.String(" in ");
       Err.String(dir); Err.String(" failed"); Err.Ln;
       RETURN
@@ -3875,7 +3884,8 @@ MODULE Poc;
     HelpLine("  -link <line>               for vax-dec-vms: add <line> to the link's options file");
     LLVMHelpLine("  -c-flag <arg>              add <arg> to clang's flags for a module's C part");
     HelpLine("  -target <triple>           compile for another target (vax-dec-vms: the VAX)");
-    LLVMHelpLine("  -verbose                   print the commands poc runs");
+    HelpLine("  -verbose                   list the source and .sym files poc reads and writes");
+    HelpLine("                             (given twice: and the commands poc runs)");
     HelpLine("");
     HelpLine("environment:");
     HelpLine("  POC_IMPORT_PATH            the import path to start from (dir:dir:...)");
@@ -3965,7 +3975,7 @@ MODULE Poc;
   BEGIN
     RETURN (option = "-emit-llvm-ir") OR (option = "-dump-llvm-types")
       OR (option = "-opt") OR (option = "-lto") OR (option = "-rebuild") OR (option = "-static")
-      OR (option = "-c-flag") OR (option = "-verbose") OR (option = "-no-shared-library")
+      OR (option = "-c-flag") OR (option = "-no-shared-library")
   END IsLLVMOption;
 
   (* whether option is one of the commands that write a VAX module's files,
@@ -4287,8 +4297,10 @@ MODULE Poc;
             LLVMBackEnd.SetRebuild;
             INC(i)
           ELSIF arg = "-verbose" THEN
-            (* Phase 12 step 1: voc's -V, as far as it shows the C compiler's command *)
-            LLVMBackEnd.SetVerbose;
+            (* Phase 12 step 1, voc's -V; once, the source and .sym files
+               read and written, twice the commands run too ("Ongoing
+               implementation enhancements" 18) *)
+            INC(Diagnostics.verbosity);
             INC(i)
           ELSIF arg = "-c-flag" THEN
             (* Phase 13 step 2: flags for clang when it compiles a module's C part *)

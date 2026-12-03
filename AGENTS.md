@@ -128,7 +128,7 @@ for poc unless it adopted them:
 
 **Which of voc's options poc has** (Phase 12 step 1, decided with the user
 2026-09-27; `doc/developer/voc-options.md` has the table, option by option): `-r` is
-`poc -range-checks`, `-M` is `-static`, `-V` is `-verbose` (the clang command),
+`poc -range-checks`, `-M` is `-static`, `-V` is `-verbose -verbose` (the commands; one `-verbose` lists the source and `.sym` files read and written),
 and `-link <arg>` stands for voc's `LDFLAGS`/`LDLIBS`. `-S` and `-m` are
 `-emit-llvm-ir` and `-build`; `-c` is `-compile` (step 2f). poc's checks
 cannot be turned off (`-a`, `-t`, `-x`, `-p`); `-e`/`-s`/`-F`, `-f`, `-OV` and

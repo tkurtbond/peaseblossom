@@ -806,7 +806,7 @@ together, and one compile writes each file they name.
 | `-c-flag <arg>` | Passes `<arg>` to clang when it compiles a module's C part, `<Module>.c` beside `<Module>.Mod`, or clang++ its C++ part, `<Module>.cpp` (`-I<dir>`, `-D<name>`); repeatable. |
 | `-lto` | Compiles to LLVM bitcode and optimizes the whole program when it is linked. On NetBSD it needs lld (pkgsrc's `lld`). Ignored for 32-bit x86 NetBSD unless poc runs on 32-bit x86 NetBSD. |
 | `-rebuild` | Compiles every module's object again, reusing none (section 8). |
-| `-verbose` | Prints each command poc runs (clang's). |
+| `-verbose` | Prints on stderr each Oberon source and `.sym` file poc reads or writes, `poc: reading <path>` or `poc: writing <path>`, every time it does; given twice, also each command poc runs (clang, the link, `nm`, the shell's), before running it. Any target. |
 
 `doc/developer/voc-options.md` lists voc's options and what each is in poc.
 
@@ -829,7 +829,7 @@ target.
 |---|---|
 | `POC_IMPORT_PATH` | Directories, separated by colons, that start the import path; `-import-path` adds after them. |
 | `POC_LIBRARY_PATH` | Directories, separated by colons, searched for libraries after `-library-path`'s and before poc's own. |
-| `PATH` | Where poc finds `clang`, and the shell finds what `-verbose` shows. |
+| `PATH` | Where poc finds `clang`, and the shell finds what `-verbose -verbose` shows. |
 
 poc's own library directory is `<directory of poc>/../lib/poc`, found
 through the path poc was started by, a symbolic link followed.

@@ -1108,6 +1108,9 @@ Those done while Phase 18 was current, 5-7, are in
       unless a message image is loaded, so the kit also builds
       `POCMSG.EXE` and `SETUP.COM` runs `SET MESSAGE` on it.
 
+18. `-verbose` shows the files poc reads and writes [done]:
+    `doc/history/ongoing-work.md`.
+
 ## Open design questions
 
 None at present.

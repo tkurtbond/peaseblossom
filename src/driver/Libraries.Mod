@@ -67,7 +67,7 @@ MODULE Libraries;
      finds, reads and writes manifests, and checks that the libraries a
      program would link agree with each other. *)
 
-  IMPORT Files, Platform, Directories, Err, Version, BuildInfo;
+  IMPORT Files, Platform, Directories, Err, Diagnostics, Version, BuildInfo;
 
   CONST
     nameLength* = 256;
@@ -314,7 +314,7 @@ MODULE Libraries;
     IF create THEN Append(command, ' && mkdir -p "$d"') END;
     Append(command, ' && cd "$d" 2>/dev/null && pwd >');
     Append(command, scratch);
-    status := Platform.System(command);
+    Diagnostics.ReportCommand(command); status := Platform.System(command);
     f := Files.Old(scratch);
     IF f # NIL THEN
       Files.Set(r, f, 0); Files.ReadLine(r, result); Files.Close(f)
@@ -453,7 +453,7 @@ MODULE Libraries;
     command := "cd '"; Append(command, base); Append(command, "' 2>/dev/null && for f in */");
     Append(command, sizeModel); Append(command, "/"); Append(command, name);
     Append(command, '.owner; do [ -f "$f" ] && echo "${f%%/*}"; done >'); Append(command, scratch);
-    status := Platform.System(command);
+    Diagnostics.ReportCommand(command); status := Platform.System(command);
     f := Files.Old(scratch);
     IF f # NIL THEN
       Files.Set(r, f, 0);
@@ -892,7 +892,7 @@ MODULE Libraries;
     END;
     ScratchFile("object", scratch);
     command := "nm -P '"; Append(command, path); Append(command, "' >"); Append(command, scratch);
-    status := Platform.System(command);
+    Diagnostics.ReportCommand(command); status := Platform.System(command);
     f := Files.Old(scratch);
     IF (status # 0) OR (f = NIL) THEN
       IF f # NIL THEN Files.Close(f) END;

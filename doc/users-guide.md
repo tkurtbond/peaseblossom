@@ -184,7 +184,11 @@ LONGINT: 8 bytes, MAX 9223372036854775807
   with `-link` records the arguments, and every program that links the
   library gets them. For `vax-dec-vms` each is a line of the Linker's
   options file instead (the *VAX/VMS Guide*, chapter 3).
-- `-verbose`: prints each command poc runs.
+- `-verbose`: lists each Oberon source and `.sym` file poc reads or
+  writes, as `poc: reading <path>` and `poc: writing <path>`, every time it
+  does (an import's `.sym` is read again for each module that imports it).
+  Given twice, `-verbose -verbose`, it also prints each command poc runs,
+  clang's and the link's among them, before running it.
 - `-target <triple>`: builds for another target than the host's, as far as
   clang can (it needs that target's C library to link).
 - `-range-checks`, `-trap-location`: section 7. `-g`: section 8.
@@ -1836,7 +1840,7 @@ written for voc usually builds unchanged. What differs:
   module it imports; there are no per-file options, and an option does not
   toggle when it is repeated. voc's `-m` is poc's default, `-M` is
   `-static`, `-S` is `-emit-llvm-ir`, `-c` is `-compile`, `-r` is
-  `-range-checks` and `-V` is `-verbose`. voc's `CFLAGS`, `LDFLAGS` and
+  `-range-checks` and `-V` is `-verbose -verbose`. voc's `CFLAGS`, `LDFLAGS` and
   `LDLIBS` are `-c-flag` and `-link`. `voc -e`, `-s` and `-F` have no
   counterpart: poc writes every `.sym` again from the source.
 - **The checks are always on.** voc's `-a`, `-t`, `-x` and `-p` are on by

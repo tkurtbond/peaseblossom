@@ -45,7 +45,7 @@ relink() {
     fi
   fi
 }
-poc -clear-library-path -verbose -o "$exe" -build client.mod 2>&1 >/dev/null | tail -1 >link.cmd
+poc -clear-library-path -verbose -verbose -o "$exe" -build client.mod 2>&1 >/dev/null | tail -1 >link.cmd
 echo "== lib with a new body" >>../result
 relink ../libbody.mod
 echo "== lib with a new interface" >>../result

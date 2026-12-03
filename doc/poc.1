@@ -406,10 +406,9 @@ and refuses those only the LLVM back end has:
 .Fl opt ,
 .Fl lto ,
 .Fl rebuild ,
-.Fl static ,
-.Fl c-flag
+.Fl static
 and
-.Fl verbose .
+.Fl c-flag .
 .Fl emit-macro32 ,
 .Fl emit-vax-object
 and
@@ -649,9 +648,21 @@ Without it, an object whose recorded stamp, a hash of its
 .Xr clang 1
 command and of what it was compiled from, matches is linked as it is.
 .It Fl verbose
-Print each command
+Print, on standard error, the name of each Oberon source file and
+.Pa .sym
+file
 .Nm
-runs.
+reads or writes, as
+.Dq poc: reading Ar path
+or
+.Dq poc: writing Ar path ,
+once for every time it does.
+Given twice, also print each command
+.Nm
+runs, before running it:
+.Xr clang 1 ,
+the link, and the probes and shell commands around them.
+For any target.
 .El
 .Sh MODULES AND LIBRARIES
 A module named in an

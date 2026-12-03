@@ -85,7 +85,7 @@ echo "exit=$?" >>../result
 ./shared >>../result 2>&1
 needed shared
 echo "-- how the archive is named" >>../result
-link=$(poc -verbose -library-path before -shared-libraries -o named -build ../main.mod 2>&1 | grep -F -e "-o 'named'")
+link=$(poc -verbose -verbose -library-path before -shared-libraries -o named -build ../main.mod 2>&1 | grep -F -e "-o 'named'")
 echo "by path: $(echo "$link" | grep -c "before/$triple/O2/libgreet\.a")" >>../result
 echo "-lgreet: $(echo "$link" | grep -c -e '-lgreet')" >>../result
 echo "search paths: $(echo "$link" | grep -c -E "(-L|rpath,)[^ ]*before")" >>../result

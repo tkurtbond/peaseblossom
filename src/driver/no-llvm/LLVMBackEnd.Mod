@@ -42,9 +42,6 @@ MODULE LLVMBackEnd;
   PROCEDURE SetRebuild*;
   END SetRebuild;
 
-  PROCEDURE SetVerbose*;
-  END SetVerbose;
-
   PROCEDURE SetOptimizationLevel*(level: ARRAY OF CHAR): BOOLEAN;
   BEGIN
     RETURN FALSE

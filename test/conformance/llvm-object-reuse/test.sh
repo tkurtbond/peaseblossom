@@ -19,7 +19,7 @@ unset POC_IMPORT_PATH POC_LIBRARY_PATH
 build() {
   echo "-- $1"
   shift
-  if poc "$@" -verbose -o m -build M.Mod >build.out 2>&1; then
+  if poc "$@" -verbose -verbose -o m -build M.Mod >build.out 2>&1; then
     grep -E '^clang(\+\+)? -c' build.out | grep -oE "'(A|B|M)\.(ll|c)'" | sed 's/^/compiled /'
     ./m
   else
@@ -56,7 +56,7 @@ build "-opt 1" -opt 1 >>../result
 build "-opt 1 again" -opt 1 >>../result
 build "-rebuild" -opt 1 -rebuild >>../result
 echo "== 6." >>../result
-compiles() { poc "$@" -verbose -compile A.Mod 2>&1 | grep -c "^clang -c .*'A\.ll'"; }
+compiles() { poc "$@" -verbose -verbose -compile A.Mod 2>&1 | grep -c "^clang -c .*'A\.ll'"; }
 (echo "-- -compile"; compiles -opt 1; echo "-- -compile again"; compiles -opt 1) >>../result
 clang -c -o A.o -x c /dev/null
 build "A.o without the stamp" -opt 1 >>../result

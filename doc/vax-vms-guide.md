@@ -419,7 +419,7 @@ wildcards, `*` and `%`, itself, since DCL does not.
 
 poc on VMS has no LLVM back end. It compiles for VAX/VMS only, and refuses
 the options that only the LLVM back end has: `-lto`, `-opt`,
-`-static`, `-c-flag`, `-rebuild`, `-verbose`, `-emit-llvm-ir` and
+`-static`, `-c-flag`, `-rebuild`, `-emit-llvm-ir` and
 `-dump-llvm-types`. On Unix, `-target vax-dec-vms` refuses them too. `-g`
 gives the VMS debugger's records to the objects poc writes itself.
 
