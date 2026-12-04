@@ -647,3 +647,47 @@ rebuilt. It was made as `doc/developer/DEVELOPER.md` section 7 says:
 - **The guest's `DUA1:[POC]`** holds 0.16.0, from the published kits,
   checked as `POC2` (`HELLO.MOD` built and run). The tree held only
   0.15.0.
+
+## Peaseblossom 0.17.0
+
+What `main` had gained since 0.16.0 was released as **Peaseblossom
+0.17.0** on 2026-12-03: implementation enhancements 18, `-verbose`'s two
+levels, the Oberon source and `.sym` files poc reads and writes and then
+every command it runs (`474f6fa1`), and 19, `poc -show-module <module>`,
+a module's interface by its name, as voc's `showdef` (`0fd22511`). The
+runtime libraries did not change, but poc refuses a library from another
+version, so a library from an older poc must be rebuilt. It was made as
+`doc/developer/DEVELOPER.md` section 7 says:
+
+- **The version** was set in `5927bcaa` by `make set-version`. The gate
+  passed on atla, cymoril, artos and alerik (565 fixtures, the fixed
+  point, `check-strict`, `check-install` and `check-seed` on each, and
+  atla's `check-opt2`, 403). rackhir passed `5927bcaa` (565) on a second
+  run, the first having been stopped by a SIGTERM whose sender was not
+  found, with no fixture failed; `make check-vax-kit` with `-full` passed on
+  the guest.
+- **The tarball** came from `make distcheck` (SHA-256 `17e4dd07...`,
+  15164743 bytes). It is signed, with the signed tag `v0.17.0`, and
+  published as a GitHub release with the kits `POC-0-17-0.COM`,
+  `POC-VMS-0-17-0.COM`, `POC-EXAMPLES-0-17-0.COM` and
+  `POC-EXAMPLES-SOURCE-0-17-0.COM`.
+- **Each package** was made from the published tarball (only the
+  `distinfo` files changed, packing lists unchanged), copied to each
+  host's distfiles from atla, on alerik, rackhir (after its check),
+  cymoril, jherek, artos and yishana, replacing 0.16.0 and checked
+  against the installed poc. sadric (arm64, as `sadricstar`) and the
+  `debian:trixie` container on atla (amd64) built the Debian packages,
+  which replace 0.16.0 on sadric. The installs on the VMs and sadric
+  went by `ssh root@<host>`. `mock` built the RPMs, and on atla 0.17.0
+  replaces 0.16.0, with `peaseblossom-vax`. The package scripts came
+  from `~/Repos/Oberon/general/poc-release`, whose scripts were still
+  0.15.0's.
+- **The RPMs and `SHA256SUMS`** were signed, gathered by
+  `tools/release-files` (25 files; `DEBIAN_HOSTS="atla sadricstar"`;
+  gpg timed out waiting for the passphrase, so the user signed
+  `SHA256SUMS`) and attached to the release; every asset's SHA-256 as
+  GitHub reports it matches the local file, and `SHA256SUMS` and its
+  signature check.
+- **The guest's `DUA1:[POC]`** holds 0.17.0, from the published kits,
+  checked as `POC2` (`HELLO.MOD` built and run). The tree held only
+  0.16.0.
