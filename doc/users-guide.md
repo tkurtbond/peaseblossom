@@ -358,6 +358,14 @@ it imports, and writes nothing: "semantic OK", or the errors. An import must
 be compiled already, in a library or as its `.sym` file (`poc -compile`
 writes one); `-check` compiles no source.
 
+`poc -show-module <module>` prints what a module exports, found by its
+name rather than its file: `poc -show-module Files` shows the runtime's
+`Files` as the library has it. poc looks in the libraries first, then for
+the module's source and then its `.sym` in the current directory and on
+the import path. The name's case does not matter (`poc -show-module
+files` will do), and the module is shown under its own name. `poc
+-show-interface <file>` does the same for a source file.
+
 poc accepts a few things the report does not: `HUGEINT`, variable and field
 initializers, `ASSERT`, underscores in names and others (the Reference Guide
 lists them). `-strict` makes each an error in the module named, so that a

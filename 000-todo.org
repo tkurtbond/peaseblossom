@@ -5,14 +5,17 @@ Done 2026-12-01: recorded, with its cause and a proposal, as PLAN.md "Ongoing bu
 ** DONE NEW of a zero length array stops with an error?
 Done 2026-12-01: yes, on purpose, as voc does (doc/developer/language-extensions.md; the report says nothing).  Kept (the user, 2026-12-01); the trap's message, voc's "Too many, or negative number of, elements", now says zero too.
 * General Improvements
-** TODO -verbose makes poc print files it is working on.
+** DONE -verbose makes poc print files it is working on.
+Done 2026-12-03 (474f6fa1; PLAN.md "Ongoing implementation enhancements" 18): one -verbose prints each Oberon source and .sym file poc reads and each .sym it writes, and a second -verbose also every command poc runs.
 ** TODO Should poc continue to assume every file given on the command line is Oberon-2 source?
 Escept for when it doesn't, like .CLD when using the VAX/VMS backend.
-** TODO pocdef
+** DONE pocdef
+Done 2026-12-03 as `poc -show-module <module>` (PLAN.md "Ongoing implementation enhancements" 19).
 ** DONE SHORTCARD, CARDINAL, LONGCARD, HUGECARD types that are not in system.
 These are unsigned types with the same number of bits in each size modle as
 SHORTINT, INTEGER, LONGINT, HUGEINT have in that size model.  These are regular types, available everywhere, not part of the SySTEM module.  They are separate from the integer types.
 ** TODO `++` concatenates strings (arrays of characters), stopping each piece at a NUL, and `+++` concatenates arrays, always copying the whole array (even arrays of characters).
+Open, for Phase 19 (candidate 8, PLAN.md).
 ** DONE Have poc link object files listed on the poc command line (.o on Unix, .obj on VMS) into the resulting executable or put them in the object library when producing a library.
 ** DONE Need a better way to access external variables than declaring them as external procedures and converting the value from a procedure.
 ** TODO Should poc use go's approach of rebuilding by content rather than timestamps?
@@ -25,6 +28,8 @@ When you run go build or go test, Go decides whether a package needs compiling b
 - the hashes of the packages it imports.
 
 It looks that hash up in its build cache (~/.cache/go-build). File modification times play no part. 
+
+Open, in PLAN.md ("Ongoing implementation enhancements" 20).  poc already reuses an object by a hash of its compile command and IR, not by times (0.5.0; reference-guide.md, "Objects reused"); what Go has beyond that is skipping the front end itself, and a cache shared between directories.
 ** DONE Better CSS for HTML output.
 The default pandoc CSS makes the text wdith too narrow.
 Done 2026-10-08: tools/doc/html-header.html, included by make doc in each page pandoc writes: a 60em text column instead of pandoc's 36em, code blocks that scroll rather than wrap, shaded table headers, blue links.
@@ -191,7 +196,8 @@ SET is 32 bits under both models, SET32 is SET, SYSTEM.SET64 is a distinct 8-byt
 ** DONE Consider voc's read-only parameters, `PROCEDURE P(x-: T)`.
 From voc (OPP.Mod; not in its doc/): passed by reference like VAR, not assignable (err 76), the actual must be a variable (err 122, so not a string literal), `VAR x-` rejected (err 246).  The Oakwood Guidelines (1995) describe it in 5.13, "Read only VAR Parameters", and recommend it not be implemented ("really a compiler code optimisation issue").  Component Pascal's IN mode is the same idea, for arrays and records only.  poc rejects the mark today (2026-09-25).  If adopted: poc's own source would not use it, and -strict (Phase 11 step 6) must reject it.  doc/developer/language-extensions.md, "Read-only parameters (decided and implemented, 2026-10-05)".
 Decided 2026-10-05 (the user): adopt it, in a version that also takes a constant (a string included), which voc's refuses - needed for the runtime's OutStr and InStr (PLAN.md, "Ongoing library enhancements"), whose string parameter a value parameter would copy on every call.  Moved out of Phase 19 the same day, to be done now: PLAN.md, "Ongoing language enhancements".  An actual that is neither a variable nor a constant is evaluated into a temporary; -strict only rejects the mark.  Implemented 2026-10-05; fixtures semantic-reject-readonly-param, semantic-strict-readonly-params, llvm-readonly-params.
-** TODO Decide the lowest 32-bit x86 CPU (-march=i686 for every 32-bit x86 triple?).
+** DONE Decide the lowest 32-bit x86 CPU (-march=i686 for every 32-bit x86 triple?).
+Done 2026-11-18 (doc/developer/32-bit-x86-cpu.md; PLAN.md "Open design questions"): 32-bit x86 Linux gets -march=i686 on every clang command, released in 0.15.0; the BSDs keep their own defaults, none above i686.  Earlier note follows.
 Deferred to Phase 12 on 2026-09-26, and at its close-out (2026-10-02, user) to PLAN.md's "Open design questions", with no phase: needs a 32-bit NetBSD test host, and a 32-bit FreeBSD one if FreeBSD still has an i386 build.
 ** DONE Look at all of voc's command line switches, and decide which ones poc should have.
 Done 2026-09-27 (Phase 12 step 1, decided with the user): doc/developer/voc-options.md has the table.  Adopted: -range-checks (voc's -r; SHORT and CHR that do not fit trap, status 14), -static (-M), -verbose (-V), and a repeatable -link <arg> (voc's LDFLAGS/LDLIBS).  No switch turns a check off.  The triage also made two checks the report requires, and voc makes, always on: a function that reaches its END (status 12) and a record assigned to a VAR parameter or p^ whose dynamic type extends its static type (status 13).  (doc/history/phase-11-inventory.md C10.)

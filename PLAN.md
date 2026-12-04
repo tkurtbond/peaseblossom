@@ -692,6 +692,17 @@ A24, moved here 2026-09-26), are Phase 14 now.
    day (`doc/developer/tasks.md`; "Ongoing library enhancements", 5;
    `language-extensions.md`, "Tasks"). **Undecided**: a heap re-entry
    trap on LLVM like the VAX's trap 15.
+8. **Concatenation operators `++` and `+++`** (`000-todo.org`; added
+   2026-12-03): `++` concatenates strings (arrays of characters), each
+   piece stopping at its 0X; `+++` concatenates arrays, always copying
+   each whole, arrays of characters included. To decide: where the result
+   lives (a value of what length, and whether it may be assigned only to a
+   variable long enough, or passed as an open-array value parameter), how
+   it meets the array assignment rule and candidate 3 (which also decides
+   whether a character array's 0X matters), and constant folding of
+   string constants. Undecided; a survey of other dialects (Active
+   Oberon, Oberon+, Component Pascal's `+` on strings, Modula-2 and -3)
+   comes first.
 
 **Exit gate**: every candidate has a recorded decision; each adopted one has
 fixtures, is rejected by `-strict`, and passes `make check` on Linux and the
@@ -902,6 +913,24 @@ Those done while Phase 15 was current, 1 and 2, are in
 
 8.  `In.Peek` [done]: `doc/history/ongoing-work.md`.
 
+9.  Listing a directory's files in `Directories`, on Unix as on VMS.
+    Found while making `poc -show-module` match a module's name ignoring
+    case ("Ongoing implementation enhancements" 19, 2026-12-03): Files
+    cannot read a directory, and `Directories.NextFile` finds files by
+    pattern only on VMS (`LIB$FIND_FILE`, `rtl/vax`); on Unix it returns
+    the pattern itself. So poc lists directories through the shell:
+    `Poc.ModuleNameIgnoringCase` (`ls -1` of the library, interface,
+    current and import-path directories, when no file is spelt as given)
+    and `Libraries.OtherTargets` (`*/<model>/<M>.owner`), each with
+    `Platform.System` and a scratch file in `/tmp`, skipping a directory
+    whose name has a single quote. Wanted: `NextFile` (or a procedure
+    beside it) giving each entry of a directory in turn on the LLVM back
+    end, from `opendir`/`readdir` in `Directories.c`, on Linux and the
+    three BSDs; and the same in `rtl/voc/Directories.Mod`, Stage 0's
+    twin, since poc's own source would call it. Then both shell uses go,
+    with their fork, scratch file and quoting limit. Kept as the shell
+    for now (the user, 2026-12-03): `-show-module`'s is a rare fallback.
+
 ## Ongoing language enhancements
 
 Language extensions that using poc on other programs shows are wanted,
@@ -1110,6 +1139,23 @@ Those done while Phase 18 was current, 5-7, are in
 
 18. `-verbose` shows the files poc reads and writes [done]:
     `doc/history/ongoing-work.md`.
+
+19. `poc -show-module`, as voc's `showdef` [done]:
+    `doc/history/ongoing-work.md`.
+
+20. Rebuilding by content, as Go does (`000-todo.org`; added
+    2026-12-03). Go hashes a package's source, the compiler's flags and
+    version, and its imports' hashes, and looks the result up in a build
+    cache, with no use of file times. poc already reuses an object
+    that way (0.5.0; reference-guide.md, "Objects reused": a hash of the
+    `clang -c` command and the IR, and for a C part of every file it
+    read), but it runs the front end and writes the IR on every build,
+    and its objects sit in the output directory, not a cache shared by
+    every build. To investigate: what a build of poc itself or of a
+    larger program would save by skipping the front end for a module
+    whose source, options, poc version and imports' keys hash the same
+    (its `.sym` and `.ll` kept); and whether a shared cache is worth its
+    cleaning. Not started.
 
 ## Open design questions
 
