@@ -25,7 +25,7 @@
 %global __provides_exclude_from ^%{_prefix}/lib/poc/.*$
 
 Name:           peaseblossom
-Version:        0.16.0
+Version:        0.17.0
 Release:        1%{?dist}
 Summary:        Oberon-2 compiler (poc) using LLVM
 
@@ -112,6 +112,15 @@ test/install/check-vax.sh %{buildroot}%{_bindir}/poc %{_builddir}/check-install-
 %{_docdir}/%{name}-vax/
 
 %changelog
+* Thu Dec 03 2026 T. Kurt Bond <tkurtbond@gmail.com> - 0.17.0-1
+- Update to 0.17.0: poc -show-module <module> prints a module's
+  interface by its name, as voc's showdef does, from a library on the
+  library path or its source or .sym in the current directory or on the
+  import path, its name in any case. -verbose lists the Oberon source and
+  .sym files poc reads and writes, and -verbose -verbose also every
+  command poc runs; -target vax-dec-vms takes it too. Libraries from an
+  older poc must be rebuilt.
+
 * Wed Dec 02 2026 T. Kurt Bond <tkurtbond@gmail.com> - 0.16.0-1
 - Update to 0.16.0: a NEW the heap cannot satisfy always traps 11
   (LIB$STOP of LIB$_INSVIRMEM on VAX/VMS), never leaving NIL, after

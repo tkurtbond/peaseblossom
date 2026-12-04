@@ -1,3 +1,15 @@
+peaseblossom (0.17.0-1) unstable; urgency=medium
+
+  * Update to 0.17.0: poc -show-module <module> prints a module's
+    interface by its name, as voc's showdef does, from a library on the
+    library path or its source or .sym in the current directory or on the
+    import path, its name in any case. -verbose lists the Oberon source
+    and .sym files poc reads and writes, and -verbose -verbose also every
+    command poc runs; -target vax-dec-vms takes it too. Libraries from an
+    older poc must be rebuilt.
+
+ -- T. Kurt Bond <tkurtbond@gmail.com>  Thu, 03 Dec 2026 20:32:33 -0500
+
 peaseblossom (0.16.0-1) unstable; urgency=medium
 
   * Update to 0.16.0: a NEW the heap cannot satisfy always traps 11
