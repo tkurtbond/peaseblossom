@@ -48,6 +48,13 @@ and `LDLIBS`, added to its C compiler's command. For the last two poc has
 static C library into a directory whose name has a space and links it both
 ways.
 
+voc's companion command `showdef <Module>`, which prints a module's
+definition from its symbol file, is **`poc -show-module <module>`**
+(2026-12-03, `PLAN.md` "Ongoing implementation enhancements" 19): the
+module's interface as `-show-interface` prints it, from a library on the
+library path, else its source or its `.sym` in the current directory or on
+the import path, its name in any case. Fixture `poc-show-module`.
+
 ## What the triage found missing in poc
 
 Probing voc's switches turned up checks voc makes that poc did not, both of

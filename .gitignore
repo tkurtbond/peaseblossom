@@ -233,6 +233,7 @@ test/conformance/llvm-relro/llvm-relro
 test/conformance/llvm-using-modules/work/
 test/conformance/llvm-lto/work/
 test/conformance/llvm-library-no-shared/work/
+test/conformance/poc-show-module/work/
 test/conformance/poc-import-wrong-module/work/
 test/conformance/llvm-libraries-i686/work/
 test/conformance/poc-object-files/work/

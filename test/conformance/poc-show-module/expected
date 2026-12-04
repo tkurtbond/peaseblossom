@@ -1,0 +1,108 @@
+== -library-path lib -import-path ../src -show-module Greeting
+MODULE Greeting;
+  CONST
+    greeting* = "hello, library";
+  TYPE
+    Count* = RECORD n*: INTEGER END;
+  PROCEDURE Greet*(VAR c: Count);
+END Greeting.
+exit=0
+== -import-path ../src -show-module Greeting
+MODULE Greeting;
+  CONST
+    greeting* = "hello, source";
+END Greeting.
+exit=0
+== -import-path .. -show-module Shapes
+MODULE Shapes;
+  TYPE
+    Shape* = POINTER TO ShapeDesc;
+    ShapeDesc* = RECORD x*: INTEGER END;
+  VAR
+    count-: INTEGER;
+  PROCEDURE (self: Shape) Move*(dx: INTEGER);
+  PROCEDURE Draw*(s: Shape);
+END Shapes.
+exit=0
+== -library-path lib -import-path ../src -show-module greeting
+MODULE Greeting;
+  CONST
+    greeting* = "hello, library";
+  TYPE
+    Count* = RECORD n*: INTEGER END;
+  PROCEDURE Greet*(VAR c: Count);
+END Greeting.
+exit=0
+== -import-path ../src -show-module GREETING
+MODULE Greeting;
+  CONST
+    greeting* = "hello, source";
+END Greeting.
+exit=0
+== -import-path .. -show-module sHaPeS
+MODULE Shapes;
+  TYPE
+    Shape* = POINTER TO ShapeDesc;
+    ShapeDesc* = RECORD x*: INTEGER END;
+  VAR
+    count-: INTEGER;
+  PROCEDURE (self: Shape) Move*(dx: INTEGER);
+  PROCEDURE Draw*(s: Shape);
+END Shapes.
+exit=0
+== -target vax-dec-vms -import-path .. -show-module Shapes
+MODULE Shapes;
+  TYPE
+    Shape* = POINTER TO ShapeDesc;
+    ShapeDesc* = RECORD x*: INTEGER END;
+  VAR
+    count-: INTEGER;
+  PROCEDURE (self: Shape) Move*(dx: INTEGER);
+  PROCEDURE Draw*(s: Shape);
+END Shapes.
+exit=0
+files written: 0
+== -show-module Shapes
+MODULE Shapes;
+  TYPE
+    Shape* = POINTER TO ShapeDesc;
+    ShapeDesc* = RECORD x*: INTEGER END;
+  VAR
+    count-: INTEGER;
+  PROCEDURE (self: Shape) Move*(dx: INTEGER);
+  PROCEDURE Draw*(s: Shape);
+END Shapes.
+exit=0
+== -show-module shapes
+MODULE Shapes;
+  TYPE
+    Shape* = POINTER TO ShapeDesc;
+    ShapeDesc* = RECORD x*: INTEGER END;
+  VAR
+    count-: INTEGER;
+  PROCEDURE (self: Shape) Move*(dx: INTEGER);
+  PROCEDURE Draw*(s: Shape);
+END Shapes.
+exit=0
+== -import-path .. -show-module Wrong
+../Wrong.Mod:1:1: error: this file declares another module: Other
+1 error(s)
+exit=1
+== -import-path .. -show-module wrong
+../Wrong.Mod:1:1: error: this file declares another module: Other
+1 error(s)
+exit=1
+== -import-path .. -show-module Faulty
+../Faulty.Mod:2:11: error: undeclared identifier: Undeclared
+1 error(s)
+exit=1
+== -show-module Shapes.Mod
+poc: -show-module takes a module's name, not Shapes.Mod; -show-interface shows a source file's interface
+exit=1
+== -show-module
+poc: -show-module requires a module's name
+run poc -help for the commands and options
+exit=1
+== -show-module Missing
+poc: no module Missing
+poc: note: no Missing.Mod, Missing.mod or Missing.sym in the current directory (the import path is empty)

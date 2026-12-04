@@ -19,6 +19,7 @@ commands:
   -install-library <name>    install the library <name> from the library path
   -emit-interface <file>     write the module's interface, <Module>.sym
   -show-interface <file>     print the module's interface
+  -show-module <module>      print the interface of a module by its name
   -emit-llvm-ir <file>       write the module's LLVM IR, <Module>.ll
   -emit-macro32 <file>       write the module's VAX MACRO-32, <Module>.mar
   -print-import-path         print the import path, a directory a line

@@ -244,7 +244,7 @@ MODULE Libraries;
      Files.Old opens for writing first, which the running executable
      refuses. *)
   (* /tmp/poc-<what>-<pid>, for a command's output *)
-  PROCEDURE ScratchFile(what: ARRAY OF CHAR; VAR scratch: ARRAY OF CHAR);
+  PROCEDURE ScratchFile*(what: ARRAY OF CHAR; VAR scratch: ARRAY OF CHAR);
     VAR number: ARRAY 12 OF CHAR; n, i: INTEGER;
   BEGIN
     n := Platform.PID; i := 0;

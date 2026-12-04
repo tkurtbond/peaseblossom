@@ -1999,3 +1999,51 @@ were current are in those phases' records, `doc/history/phases/`.
       files poc reads and writes; `-verbose -verbose` also prints every
       command poc runs (what one `-verbose` printed before, and the
       probes and shell commands around it). Any target."
+
+19. `poc -show-module`, as voc's `showdef` [done] (`000-todo.org`'s
+    `pocdef`; the user, 2026-12-03: "a small driver command that finds a
+    module's .sym, from source or from a library on the path, and prints
+    it"). A `.sym` is already textual and DEFINITION-like, chosen partly
+    so that a `showdef` would come for free (`PLAN.md`, "Module interface
+    mechanism"). Made on the branch `show-module`.
+    - **Decided with the user.** A poc command, `poc -show-module
+      <module>`, beside `-show-interface <file>`, not a separate program.
+      The module is looked for as an import is: a library on the library
+      path that has it first, else its source (`<M>.Mod` or `<M>.mod`) in
+      the current directory or on the import path, checked fresh, else
+      its `.sym` there. The output is what `-show-interface` prints: only
+      what is exported, no hidden fields, a procedure's heading once.
+      The name's case does not matter, on every system (the user,
+      2026-12-03, after asking whether it was worth doing on VMS, where
+      DCL capitalizes an unquoted argument): a file spelt as given wins,
+      else the first whose name is the module's but for case, in the
+      same order, and the module is shown under its own name. The rule
+      that no two file names differ only in case keeps that unambiguous.
+    - **How.** `Poc.ShowModule`: a source module is parsed and checked as
+      `-show-interface` checks one (`SetCheckTarget`: its imports from
+      libraries and `.sym` files only), a `.sym` with the interface
+      parser, as `ResolveImport` reads an import; both are printed by
+      `ModuleInterface.Show`. Nothing is written. A name that is not an
+      identifier (a file name) is refused, pointing at `-show-interface`;
+      a module not found gets `ExplainMissingModule`'s notes, for which
+      `Diagnostics.Note` leaves out `:line:column` at line 0; a file
+      declaring another module is an error. `-target vax-dec-vms` takes
+      it, folding for the VAX's word size, as `-show-interface` does.
+      For the case: on VMS, file names (and so `.owner` lookups) ignore
+      case already, so only the module-name check needed `CAP`; elsewhere
+      `ModuleNameIgnoringCase` has the shell list the libraries' tuple
+      directories, the interface directory, the current directory and the
+      import path (Files cannot read a directory), takes the first stem
+      that matches but for case with `.owner`, then `.mod`/`.Mod`, then
+      `.sym`, and the lookup is made again with that name. A listing
+      primitive in `Directories` to replace the shell is `PLAN.md`'s
+      "Ongoing library enhancements" 9.
+    - **Tests.** New fixture `poc-show-module` (a library before source,
+      source, a `.sym` alone, the VAX target, the errors, each of the
+      first three by a name in another case), left out of
+      `check-opt2` and `check-lto` with the other VAX-target fixtures;
+      `poc-usage` and `poc-output-streams` have the help's new line.
+    - Release-note item: "`poc -show-module <module>` prints a module's
+      interface by its name, from a library on the library path or its
+      source or `.sym` in the current directory or on the import path, its
+      name in any case, as voc's `showdef` does."

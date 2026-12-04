@@ -864,6 +864,203 @@ MODULE Poc;
     END
   END EmitInterface;
 
+  (* Whether name can be a module's name: an identifier, with the letters
+     poc allows (underscores and dollar signs, Phase 11 A25), not a file *)
+  PROCEDURE IsModuleName(name: ARRAY OF CHAR): BOOLEAN;
+    VAR i: INTEGER; c: CHAR;
+  BEGIN
+    i := 0;
+    LOOP
+      c := name[i];
+      IF c = 0X THEN EXIT END;
+      IF ~((CAP(c) >= "A") & (CAP(c) <= "Z") OR (c = "_") OR (c = "$") OR (i > 0) & (c >= "0") & (c <= "9")) THEN
+        RETURN FALSE
+      END;
+      INC(i)
+    END;
+    RETURN i > 0
+  END IsModuleName;
+
+  (* Whether a and b are the same but for the case of their letters *)
+  PROCEDURE SameIgnoringCase(a, b: ARRAY OF CHAR): BOOLEAN;
+    VAR i: INTEGER;
+  BEGIN
+    i := 0;
+    WHILE (a[i] # 0X) & (CAP(a[i]) = CAP(b[i])) DO INC(i) END;
+    RETURN CAP(a[i]) = CAP(b[i])
+  END SameIgnoringCase;
+
+  (* Adds to command the shell's listing of dir, after a line "=tag", unless
+     dir has a single quote or command has no room for it and the 80
+     characters that end it (a scratch file's name) *)
+  PROCEDURE AppendListing(VAR command: ARRAY OF CHAR; tag: CHAR; dir: ARRAY OF CHAR);
+    VAR i, n: INTEGER; part: ARRAY 2 * Libraries.pathLength OF CHAR;
+  BEGIN
+    i := 0;
+    WHILE dir[i] # 0X DO
+      IF dir[i] = "'" THEN RETURN END;
+      INC(i)
+    END;
+    part := "echo '="; part[7] := tag; part[8] := 0X;
+    Strcat(part, "'; ls -1 '"); Strcat(part, dir); Strcat(part, "' 2>/dev/null; ");
+    i := 0; WHILE command[i] # 0X DO INC(i) END;
+    n := 0; WHILE part[n] # 0X DO INC(n) END;
+    IF i + n + 80 < LEN(command) THEN Strcat(command, part) END
+  END AppendListing;
+
+  (* In realName, the module's name as its files spell it, where it differs
+     from name only in case (Unix; on VMS files ignore case anyway): from
+     the first file, in the order ShowModule looks, whose name but for case
+     is name followed by .owner in a library's tuple directory, else .mod or
+     .Mod in the current directory or on the import path, else .sym in the
+     interface directory, the current one or on the import path. The shell
+     lists the directories, as Files cannot read one. FALSE when no file
+     matches. *)
+  PROCEDURE ModuleNameIgnoringCase(name: ARRAY OF CHAR; VAR realName: ARRAY OF CHAR): BOOLEAN;
+    CONST passes = 3;
+    VAR
+      command: ARRAY 16 * Libraries.pathLength OF CHAR;
+      scratch: ARRAY 64 OF CHAR;
+      dir: Libraries.Path;
+      line: ARRAY ModuleInterface.pathBufferLength OF CHAR;
+      stem: SyntaxTree.Ident;
+      library: Libraries.PathEntry;
+      entry: ModuleInterface.SearchPathEntry;
+      f: Files.File; r: Files.Rider;
+      tag: CHAR;
+      pass, i, n, dot, status: INTEGER;
+      found: BOOLEAN;
+  BEGIN
+    command := "{ ";
+    library := Libraries.FirstPathEntry();
+    WHILE library # NIL DO
+      Libraries.TupleDirectory(library.dir, dir);
+      AppendListing(command, "L", dir);
+      n := 0; WHILE dir[n] # 0X DO INC(n) END;
+      IF (n > 2) & (dir[n - 2] = "-") & (dir[n - 1] = "g") THEN (* -g: <model>-g, then <model> *)
+        dir[n - 2] := 0X; AppendListing(command, "L", dir)
+      END;
+      library := library.next
+    END;
+    ModuleInterface.GetInterfaceDir(dir);
+    IF dir[0] # 0X THEN AppendListing(command, "I", dir) END;
+    AppendListing(command, "P", ".");
+    entry := ModuleInterface.FirstSearchPathEntry();
+    WHILE entry # NIL DO AppendListing(command, "P", entry.dir); entry := entry.next END;
+    Libraries.ScratchFile("modules", scratch);
+    Strcat(command, "} >"); Strcat(command, scratch);
+    Diagnostics.ReportCommand(command); status := Platform.System(command);
+    found := FALSE;
+    f := Files.Old(scratch);
+    IF f # NIL THEN
+      pass := 0;
+      WHILE ~found & (pass < passes) DO
+        Files.Set(r, f, 0); tag := 0X;
+        REPEAT
+          Files.ReadLine(r, line);
+          IF line[0] = "=" THEN tag := line[1]
+          ELSIF line[0] # 0X THEN
+            n := 0; dot := -1;
+            WHILE line[n] # 0X DO IF line[n] = "." THEN dot := n END; INC(n) END;
+            IF (dot > 0) & (dot < LEN(stem)) THEN
+              FOR i := 0 TO dot - 1 DO stem[i] := line[i] END;
+              stem[dot] := 0X;
+              IF SameIgnoringCase(stem, name) & IsModuleName(stem) THEN
+                CASE pass OF
+                  0: found := (tag = "L") & (line[dot + 1] = "o") & (line[dot + 2] = "w") & (line[dot + 3] = "n")
+                        & (line[dot + 4] = "e") & (line[dot + 5] = "r") & (line[dot + 6] = 0X)
+                | 1: found := (tag = "P") & ((line[dot + 1] = "m") OR (line[dot + 1] = "M"))
+                        & (line[dot + 2] = "o") & (line[dot + 3] = "d") & (line[dot + 4] = 0X)
+                | 2: found := ((tag = "I") OR (tag = "P")) & (line[dot + 1] = "s") & (line[dot + 2] = "y")
+                        & (line[dot + 3] = "m") & (line[dot + 4] = 0X)
+                END;
+                IF found THEN COPY(stem, realName) END
+              END
+            END
+          END
+        UNTIL found OR r.eof;
+        INC(pass)
+      END;
+      Files.Close(f)
+    END;
+    status := Platform.Unlink(scratch);
+    RETURN found
+  END ModuleNameIgnoringCase;
+
+  (* poc -show-module (PLAN.md, "Ongoing implementation enhancements" 19;
+     voc's showdef): the interface of the module name, as -show-interface
+     prints a source file's, from where an importer would take it - a
+     library on the library path, else its source in the current directory
+     or on the import path (checked now, so never a stale .sym), else a
+     .sym there. A .sym is read as an import's is, with the interface
+     parser, and shown in the same exported view. *)
+  PROCEDURE ShowModule(name, explicitTriple: ARRAY OF CHAR);
+    VAR
+      buffer: Lexer.CharBuffer;
+      length: LONGINT;
+      parser: Parser.Parser;
+      module: SyntaxTree.ModuleNode;
+      scope: SymbolTable.Scope;
+      dir: ARRAY ModuleInterface.pathBufferLength OF CHAR;
+      found, fromSource: BOOLEAN;
+      moduleName: SyntaxTree.Ident;
+  BEGIN
+    IF ~IsModuleName(name) THEN
+      failed := TRUE; Err.String("poc: -show-module takes a module's name, not "); Err.String(name);
+      Err.String("; -show-interface shows a source file's interface"); Err.Ln;
+      RETURN
+    END;
+    SetCheckTarget(explicitTriple);
+    COPY(name, moduleName);
+    fromSource := FALSE;
+    IF LibraryInterfaceDir(name, dir) THEN
+      ModuleInterface.ReadSource(name, buffer, length, found)
+    ELSE
+      ModuleInterface.ReadModuleSource(moduleName, buffer, length, found);
+      IF found THEN fromSource := TRUE
+      ELSE ModuleInterface.ReadSource(name, buffer, length, found)
+      END
+    END;
+    IF ~found & ~runningOnVms & ModuleNameIgnoringCase(name, moduleName) THEN
+      (* as the files spell it; on VMS they ignore case already *)
+      IF LibraryInterfaceDir(moduleName, dir) THEN
+        ModuleInterface.ReadSource(moduleName, buffer, length, found)
+      ELSE
+        ModuleInterface.ReadModuleSource(moduleName, buffer, length, found);
+        IF found THEN fromSource := TRUE
+        ELSE ModuleInterface.ReadSource(moduleName, buffer, length, found)
+        END
+      END
+    END;
+    IF ~found THEN
+      failed := TRUE; Err.String("poc: no module "); Err.String(name); Err.Ln;
+      Diagnostics.Reset("poc");
+      importsFromSymOnly := FALSE; (* its source was looked for too *)
+      ExplainMissingModule("", name, 0, 0);
+      RETURN
+    END;
+    IF fromSource THEN
+      Diagnostics.Reset(ModuleInterface.sourcePath);
+      Parser.InitParser(parser, buffer, length)
+    ELSE
+      Diagnostics.Reset(ModuleInterface.interfacePath);
+      Diagnostics.strict := FALSE; (* a .sym is not the strict module's text, as for an import *)
+      Parser.InitInterfaceParser(parser, buffer, length)
+    END;
+    module := Parser.ParseModule(parser);
+    IF (Diagnostics.errorCount = 0) & ~SameIgnoringCase(module.name^, name) THEN
+      Diagnostics.ErrorAbout(module.line, module.column, "this file declares another module", module.name^)
+    END;
+    IF Diagnostics.errorCount = 0 THEN
+      scope := SemanticActions.CheckModule(module, ParseModuleAdapter)
+    END;
+    IF Diagnostics.errorCount > 0 THEN
+      Err.Int(Diagnostics.errorCount, 0); Err.String(" error(s)"); Err.Ln
+    ELSE
+      ModuleInterface.Show(module, scope)
+    END
+  END ShowModule;
+
   (* PLAN.md Phase 8 step 12: recursively discovers and compiles every
      module reachable from name's own IMPORT list (transitively), the
      same recursive-descent shape SemanticActions.ResolveImport already
@@ -3853,6 +4050,7 @@ MODULE Poc;
     HelpLine("  -install-library <name>    install the library <name> from the library path");
     HelpLine("  -emit-interface <file>     write the module's interface, <Module>.sym");
     HelpLine("  -show-interface <file>     print the module's interface");
+    HelpLine("  -show-module <module>      print the interface of a module by its name");
     LLVMHelpLine("  -emit-llvm-ir <file>       write the module's LLVM IR, <Module>.ll");
     HelpLine("  -emit-macro32 <file>       write the module's VAX MACRO-32, <Module>.mar");
     HelpLine("  -print-import-path         print the import path, a directory a line");
@@ -4018,8 +4216,8 @@ MODULE Poc;
     RETURN (option = "-dump-tokens") OR (option = "-check-syntax") OR (option = "-check")
       OR (option = "-dump-layout") OR (option = "-dump-llvm-types") OR (option = "-dump-nested")
       OR (option = "-dump-vax-types") OR (option = "-dump-vax-names")
-      OR (option = "-emit-interface") OR (option = "-show-interface") OR (option = "-emit-llvm-ir")
-      OR (option = "-emit-macro32") OR (option = "-emit-vax-image") OR (option = "-emit-vax-object")
+      OR (option = "-emit-interface") OR (option = "-show-interface") OR (option = "-show-module")
+      OR (option = "-emit-llvm-ir") OR (option = "-emit-macro32") OR (option = "-emit-vax-image") OR (option = "-emit-vax-object")
       OR (option = "-build")
   END IsFileCommand;
 
@@ -4049,6 +4247,8 @@ MODULE Poc;
       EmitInterface(fileName, outputDir, targetTriple, FALSE)
     ELSIF option = "-show-interface" THEN
       EmitInterface(fileName, outputDir, targetTriple, TRUE)
+    ELSIF option = "-show-module" THEN
+      ShowModule(fileName, targetTriple)
     ELSIF option = "-emit-llvm-ir" THEN
       EmitLLVMIR(fileName, outputDir, targetTriple)
     ELSIF IsVaxEmit(option) THEN
@@ -4402,6 +4602,8 @@ MODULE Poc;
               ELSE
                 RunCommand(arg, param, outputDir, targetTriple, exePath)
               END
+            ELSIF arg = "-show-module" THEN
+              BadUsage(arg, " requires a module's name")
             ELSIF IsFileCommand(arg) THEN
               BadUsage(arg, " requires a file")
             ELSE

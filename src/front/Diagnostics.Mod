@@ -92,8 +92,10 @@ MODULE Diagnostics;
      import that was not found was looked for) *)
   PROCEDURE Note*(line, column: INTEGER; message: ARRAY OF CHAR);
   BEGIN
-    Err.String(fileName); Err.Char(":");
-    Err.Int(line, 0); Err.Char(":"); Err.Int(column, 0);
+    Err.String(fileName);
+    IF line > 0 THEN (* line 0: about no place in a file (poc -show-module) *)
+      Err.Char(":"); Err.Int(line, 0); Err.Char(":"); Err.Int(column, 0)
+    END;
     Err.String(": note: "); Err.String(message); Err.Ln
   END Note;
 

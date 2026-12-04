@@ -28,6 +28,9 @@
 .Ar file
 .Nm
 .Op Ar option ...
+.Fl show-module Ar module
+.Nm
+.Op Ar option ...
 .Fl print-import-path | print-library-path
 .Nm
 .Op Fl target Ar triple
@@ -249,6 +252,22 @@ Write the module's interface,
 .Pa Module.sym .
 .It Fl show-interface Ar file
 Print the module's interface on the standard output.
+.It Fl show-module Ar module
+Print the interface of the module named, as
+.Fl show-interface
+prints it, from the first of: a library on the library path that has it,
+its source in the current directory or on the import path, its
+.Pa .sym
+there.
+The name's case does not matter: where no file has it as given, the
+first whose name is the module's but for case is taken, in the same
+order, and the module is shown under its own name.
+A source module is checked as
+.Fl check
+checks it.
+Nothing is written.
+This is voc's
+.Nm showdef .
 .It Fl emit-llvm-ir Ar file
 Write the module's LLVM IR,
 .Pa Module.ll .
@@ -395,6 +414,7 @@ is the VAX/VMS target, which takes
 .Fl check ,
 .Fl emit-interface ,
 .Fl show-interface ,
+.Fl show-module ,
 .Fl build ,
 .Fl compile ,
 .Fl library
