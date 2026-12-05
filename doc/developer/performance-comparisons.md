@@ -5,9 +5,8 @@ builds runs, against other compilers on the same machine: DEC's on the
 SIMH VAX/VMS guest (section 1), and GCC, Clang and other LLVM-based
 compilers on atla (section 2). Measured 2026-12-05 with poc 0.17.0.
 
-The tools that generate the programs and take the measurements are kept
-outside this repository, in `~/Repos/scratch/Language-Design/compile-speed`
-(its `README.md` says how to run them):
+The tools that generate the programs and take the measurements are in
+`tools/compile-speed` (its `README.md` says how to run them):
 
 - `gen.py N OUTDIR [REPS]` writes the program in Oberon-2, C, C++,
   FORTRAN, VAX BASIC, Ada 83 and Modula-2.
