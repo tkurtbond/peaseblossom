@@ -1606,6 +1606,22 @@ Those done while Phase 18 was current, 5-7, are in
     or fewer of them; the encoder's labels and fixups could be resolved
     and dropped at each routine's end. Neither is done.
 
+    Parsing once (bug 44's change and `ReadMembers`' header-only parse)
+    and `Operand.realText` as a pointer, V1 on the guest (2026-12-06,
+    `37a882f1`, two runs each, without the probe), against the
+    `Types.Value.realText` run above:
+
+    | Program        | CPU before | CPU after               | page faults                | peak virtual pages |
+    |----------------|------------|-------------------------|----------------------------|--------------------|
+    | hello          | 1.52 s     | 1.26, 1.33 s            | 3,130 → 3,114, 2,919       | 8,287 → 8,290      |
+    | 400 functions  | 93.1 s     | 77.5, 76.6 s (-17%)     | 34,506 → 32,973, 34,006    | 19,903 → 21,130    |
+    | 1000 functions | 242.4 s    | 216.4, 215.3 s (-11%)   | 100,879 → 102,252, 103,288 | 40,128 → 40,796    |
+
+    The two runs of each agree within 1.2%, but the earlier run was a
+    different session, so the cut is less certain than that. The peaks
+    rise a little (6% and 2%), likely the last collection falling later
+    again, as with `Types.Value.realText`; not traced.
+
 ## Open design questions
 
 None at present.
