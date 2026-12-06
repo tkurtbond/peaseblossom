@@ -2,8 +2,9 @@
 . ../../testenv.sh
 # "Ongoing implementation enhancements" 18 (the user, 2026-12-03): poc
 # -verbose names each Oberon source and .sym file poc reads or writes, on
-# standard error, every read included (a module's source is read once to
-# bring its .sym up to date and again to compile it); -verbose -verbose
+# standard error, every read included (a module named on the command line
+# is read once, to bring its .sym up to date, and kept to compile it:
+# "Ongoing bug fixing", 44); -verbose -verbose
 # also prints each command poc runs, before running it, the helpers' (clang
 # -dumpmachine and nm here) included. -check only reads, a .sym -compile
 # wrote. The VAX target takes

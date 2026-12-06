@@ -896,6 +896,9 @@ Those fixed while Phase 18 was current, 8-10, are in
 43. On VAX/VMS, `rtl/vax/GarbageCollectedHeap.Mod` made a program
     fails in the encoder [fixed]: `doc/history/ongoing-work.md`.
 
+44. `poc -strict -compile` and `poc -strict -library` accept an extension
+    the checker finds [fixed]: `doc/history/ongoing-work.md`.
+
 ## Ongoing library enhancements
 
 Additions to the runtime library (`rtl/llvm`) that using poc on other
