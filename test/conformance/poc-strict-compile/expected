@@ -1,0 +1,20 @@
+llvm -compile StrictUse exit 0
+llvm -compile StrictOwn exit 1
+StrictOwn.mod:3:10: error: HUGEINT is not in the Oberon-2 report (-strict)
+1 error(s)
+llvm -compile StrictLate exit 1
+StrictLate.mod:4:3: error: a CONST, TYPE or VAR section after a procedure is not in the Oberon-2 report (-strict)
+1 error(s)
+llvm -library StrictOwn exit 1
+StrictOwn.mod:3:10: error: HUGEINT is not in the Oberon-2 report (-strict)
+1 error(s)
+vax -compile StrictUse exit 0
+vax -compile StrictOwn exit 1
+StrictOwn.mod:3:10: error: HUGEINT is not in the Oberon-2 report (-strict)
+1 error(s)
+vax -compile StrictLate exit 1
+StrictLate.mod:4:3: error: a CONST, TYPE or VAR section after a procedure is not in the Oberon-2 report (-strict)
+1 error(s)
+vax -library StrictOwn exit 1
+StrictOwn.mod:3:10: error: HUGEINT is not in the Oberon-2 report (-strict)
+1 error(s)

@@ -906,6 +906,9 @@ Those fixed while Phase 18 was current, 8-10, are in
     program, but poc should say so in words, or make the calls as the
     module's own.
 
+44. `poc -strict -compile` and `poc -strict -library` accept an extension
+    the checker finds [fixed]: `doc/history/ongoing-work.md`.
+
 ## Ongoing library enhancements
 
 Additions to the runtime library (`rtl/llvm`) that using poc on other
