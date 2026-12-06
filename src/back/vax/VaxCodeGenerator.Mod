@@ -166,7 +166,8 @@ MODULE VaxCodeGenerator;
       constant: Types.Value; (* immediate integer of a constant expression: its value, which
                                 Types.ConstantOperandType types next to a CARD (section 20) *)
       bits, bitsHigh: SET; (* immediate SET, or SYSTEM.SET64's low and high longwords *)
-      realText: ARRAY realTextLength OF CHAR; (* immediate REAL or LONGREAL: its MACRO-32 text (RealConstant) *)
+      realText: VaxInstructions.Text; (* immediate REAL or LONGREAL: its MACRO-32 text (RealConstant),
+                                        never changed in place; else NIL *)
       symbol: VaxTypes.Symbol; (* memory: a variable; empty for the frame *)
       outside: BOOLEAN; (* memory: symbol is another module's, G^symbol (section 7) *)
       offset: LONGINT; (* memory: from symbol, or from FP, AP or baseOp's register *)
@@ -619,7 +620,7 @@ MODULE VaxCodeGenerator;
   PROCEDURE NewOperand(kind: INTEGER; t: Types.Type): Operand;
     VAR x: Operand;
   BEGIN
-    NEW(x); x.kind := kind; x.type := t; x.value := 0; x.bits := {}; x.bitsHigh := {}; x.realText[0] := 0X;
+    NEW(x); x.kind := kind; x.type := t; x.value := 0; x.bits := {}; x.bitsHigh := {}; x.realText := NIL;
     x.symbol[0] := 0X; x.outside := FALSE; x.offset := 0; x.slot := -1; x.slots := 0; x.reg := -1;
     x.onAP := FALSE; x.deferred := FALSE; x.baseOp := NIL; x.ownsBase := FALSE;
     x.index := NIL; x.ownsIndex := FALSE;
@@ -639,9 +640,17 @@ MODULE VaxCodeGenerator;
   PROCEDURE RealImmediate(t: Types.Type; text: ARRAY OF CHAR): Operand;
     VAR x: Operand;
   BEGIN
-    x := NewOperand(immediate, t); COPY(text, x.realText);
+    x := NewOperand(immediate, t); x.realText := VaxInstructions.NewText(text);
     RETURN x
   END RealImmediate;
+
+  (* A REAL or LONGREAL immediate of the integer value *)
+  PROCEDURE IntegerRealImmediate(t: Types.Type; value: LONGINT): Operand;
+    VAR text: ARRAY realTextLength OF CHAR;
+  BEGIN
+    IF value = 0 THEN COPY("0.0", text) ELSE text[0] := 0X; AppendInt(text, value) END;
+    RETURN RealImmediate(t, text)
+  END IntegerRealImmediate;
 
   (* What an expression the backend cannot lower gives, so that generating
      goes on to report what else it cannot: nothing is written *)
@@ -689,8 +698,8 @@ MODULE VaxCodeGenerator;
         IF half = 0 THEN spec := VaxInstructions.Hexadecimal(x.bits)
         ELSE spec := VaxInstructions.Hexadecimal(x.bitsHigh)
         END
-      ELSIF x.type = Types.Real THEN spec := VaxInstructions.Real(x.realText, "F")
-      ELSIF x.type = Types.LongReal THEN spec := VaxInstructions.Real(x.realText, "G")
+      ELSIF x.type = Types.Real THEN spec := VaxInstructions.Real(x.realText^, "F")
+      ELSIF x.type = Types.LongReal THEN spec := VaxInstructions.Real(x.realText^, "G")
       ELSIF IsQuad(x) THEN
         (* ASH, not DIV two32: voc's DIV is wrong for a dividend near
            MIN(LONGINT) (vishap-bugs 07), so that the voc-built poc wrote
@@ -741,7 +750,7 @@ MODULE VaxCodeGenerator;
   BEGIN
     IF x.kind # immediate THEN RETURN FALSE
     ELSIF Types.IsSet(x.type) THEN RETURN (x.bits = {}) & (x.bitsHigh = {})
-    ELSIF IsReal(x.type) THEN RETURN x.realText = "0.0"
+    ELSIF IsReal(x.type) THEN RETURN x.realText^ = "0.0"
     ELSE RETURN x.value = 0
     END
   END IsZero;
@@ -1249,10 +1258,9 @@ MODULE VaxCodeGenerator;
       COPY("CVT", op); AppendChar(op, s); AppendChar(op, d);
       Emit2(op, src, dst)
     ELSIF src.kind = immediate THEN
-      IF IsReal(dst.type) & IsReal(src.type) THEN imm := RealImmediate(dst.type, src.realText)
+      IF IsReal(dst.type) & IsReal(src.type) THEN imm := RealImmediate(dst.type, src.realText^)
       ELSIF IsReal(dst.type) THEN
-        imm := RealImmediate(dst.type, ""); AppendInt(imm.realText, src.value);
-        IF src.value = 0 THEN imm.realText := "0.0" END
+        imm := IntegerRealImmediate(dst.type, src.value)
       ELSE imm := Immediate(dst.type, src.value); imm.bits := src.bits; imm.bitsHigh := src.bitsHigh
       END;
       IF IsZero(imm) THEN Op("CLR", d, "", op); Emit1(op, dst)
@@ -3318,9 +3326,7 @@ MODULE VaxCodeGenerator;
   BEGIN
     IF x.type = t THEN RETURN x
     ELSIF (x.kind = immediate) & ~IsReal(x.type) & ((x.value >= 0) OR ~IsCardinal(x.type)) THEN
-      r := RealImmediate(t, ""); AppendInt(r.realText, x.value);
-      IF x.value = 0 THEN r.realText := "0.0" END;
-      RETURN r
+      RETURN IntegerRealImmediate(t, x.value)
     ELSIF IsCardinal(x.type) & IsQuad(x) THEN
       x := RuntimeOf("POC_CTOG", x, Types.LongReal, line, column);
       IF t = Types.LongReal THEN RETURN x END
@@ -7225,7 +7231,7 @@ MODULE VaxCodeGenerator;
       IF v.kind = Types.intValue THEN r.kind := Types.realValue; r.realVal := v.intVal; r.realText := NIL END;
       x := RealConstant(r, 0, 0);
       IF t = Types.Real THEN COPY(".F_FLOATING", directive) ELSE COPY(".G_FLOATING", directive) END;
-      PutDirective1(directive, VaxInstructions.RealNumeral(x.realText))
+      PutDirective1(directive, VaxInstructions.RealNumeral(x.realText^))
     ELSIF Types.IsSet(t) THEN
       PutDirective1(".LONG", VaxInstructions.Hex(v.setLow));
       IF size = 8 THEN PutDirective1(".LONG", VaxInstructions.Hex(v.setHigh)) END

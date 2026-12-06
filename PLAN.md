@@ -1544,7 +1544,14 @@ Those done while Phase 18 was current, 5-7, are in
       itself now gets only the header's errors, not those that followed
       from them in the rest of the file.)
     - `VaxCodeGenerator.Operand` holds `realText` inline too, 33 bytes,
-      used by an immediate real only: about 1.3 MB.
+      used by an immediate real only: about 1.3 MB. (Done 2026-12-06:
+      a `VaxInstructions.Text`, NIL but for an immediate real, made by
+      `RealImmediate` and never changed in place, since an operand
+      copied whole shares it; an integer made real gets its text from
+      `IntegerRealImmediate`. Objects, `-g` objects and MACRO-32 for
+      `rtl/vax`, BenchO and the VAX fixtures with reals, 81 modules,
+      are unchanged, as are the messages. BenchO's VAX `-compile` on
+      atla: 1.476 billion instructions before, 1.444 after.)
     - The lines and specifiers, 20 MB, are the code itself: fewer only
       with fewer instructions (step 4), or smaller records.
 
