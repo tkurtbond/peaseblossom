@@ -1341,6 +1341,43 @@ Those done while Phase 18 was current, 5-7, are in
        own 44), not a one-module program.
     5. Inline names in `Relocation` and the encoder's `Label`.
 
+    Candidate 1 done (2026-12-05, before the allocation count): the
+    debugger descriptions are made only under `-g`
+    (`VaxCodeGenerator.describeForDebugger`, set by the driver's `-g`:
+    `DescribeLocal`, `DescribeConstants` and `WriteVariables`' data
+    symbols, which nothing reads without it); `VaxImage.Atom` keeps one
+    `TypeSpec` per code and `Procedure` one in all; and the names of
+    `TypeSpec`, `FieldSpec`, `Variable` and `Routine` are
+    `VaxImage.Text`, a `POINTER TO ARRAY OF CHAR` as long as the name
+    (cut at 255 characters as before). Objects are byte for byte those
+    of `main`'s Stage 2 in 39 compiles, with and without `-g`. atla's
+    census after BenchO is written: 8.41 MB live to 7.00 MB (-17%),
+    `TypeSpec` and `Variable` gone, `Routine` 141 KB to 38 KB; the 5,645
+    `Line`s and 10,442 `Specifier`s remain, so they are not the
+    data-symbol lines (candidate 2).
+
+    On the guest (2026-12-05, the branch's V1 before and after, the
+    one before kept as `DUA1:[USERS.POC.BASE21]`, run alternately, SIMH
+    pinned to atla's performance cores with `taskset -acp 0-15`; CPU
+    seconds, memory in pages):
+
+    | Program        | CPU before          | CPU after           | virtual peak     | working set peak | page faults        |
+    |----------------|---------------------|---------------------|------------------|------------------|--------------------|
+    | hello          | 1.42, 1.39          | 0.88, 1.43          | 8,281 to 8,286   | about the same   | about the same     |
+    | 400 functions  | 127.2, 124.1, 107.1 | 135.3, 113.6, 105.5 | 31,238 to 27,667 (-11%) | about 23,100 to 18,700 (-19%) | about 55,800 to 46,300 (-17%) |
+    | 1000 functions | 283.9, 280.5        | 293.5, 292.0        | 61,002 to 47,621 (-22%) | about 53,000 to 42,400 (-20%) | about 157,500 to 118,700 (-24%) |
+
+    So memory falls as the census said, but time does not measurably:
+    the same image varied by nearly 20% from run to run (107 to 127 s;
+    the afternoon's probe had 101 s), more than the 5% or so a 17% cut
+    in live data could save from collecting a third of the time, and
+    the 1,000-function program was about 3.5% slower after in both
+    pairs, unexplained and inside the noise. The guest's CPU time counts
+    ticks of SIMH's clock, which is calibrated against atla's wall
+    clock, so atla's own load moves it; pinning did not steady it. To
+    see the collector's share, time with the collection probe again
+    (its ticks and live bytes) rather than the total.
+
 ## Open design questions
 
 None at present.

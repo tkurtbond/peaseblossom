@@ -723,7 +723,7 @@ MODULE VaxObjectWriter;
   BEGIN
     v := VaxImage.FirstVariable(m, r);
     WHILE v # NIL DO
-      WriteSymbol(m, v.name, v.type, v.flags, v.section, v.value);
+      WriteSymbol(m, v.name^, v.type, v.flags, v.section, v.value);
       v := VaxImage.NextVariable(v)
     END
   END WriteVariables;
@@ -766,10 +766,10 @@ MODULE VaxObjectWriter;
     nextLocation := recordCount + 1;
     FOR i := 0 TO recordCount - 1 DO
       t := records[i];
-      DbgBegin(dstRecordBegin); DstByte(noValue); DstBytes(0, 4); DstName(t.name); DstBytes(8 * t.size, 4);
+      DbgBegin(dstRecordBegin); DstByte(noValue); DstBytes(0, 4); DstName(t.name^); DstBytes(8 * t.size, 4);
       t.index := i + 1; defined := t; Dst(m);
       f := t.fields;
-      WHILE f # NIL DO WriteSymbol(m, f.name, f.type, bitOffset, NIL, 8 * f.offset); f := f.next END;
+      WHILE f # NIL DO WriteSymbol(m, f.name^, f.type, bitOffset, NIL, 8 * f.offset); f := f.next END;
       DbgBegin(dstRecordEnd); Dst(m)
     END
   END WriteRecords;
@@ -781,12 +781,12 @@ MODULE VaxObjectWriter;
   PROCEDURE WriteRoutine(m: VaxImage.Module; r, first, next: VaxImage.Routine);
     VAR c: VaxImage.Routine;
   BEGIN
-    DstBegin(dstRoutineBegin); DstByte(0); DstAddress(r.section, r.offset); DstName(r.path); Dst(m);
+    DstBegin(dstRoutineBegin); DstByte(0); DstAddress(r.section, r.offset); DstName(r.path^); Dst(m);
     IF (source # NIL) & (r.prolog >= 0) THEN DbgBegin(dstProlog); DstAddress(r.section, r.prolog); Dst(m) END;
     IF source # NIL THEN WriteVariables(m, r) END;
     c := first;
     WHILE c # next DO
-      IF IsChild(c.path, r.path) THEN WriteRoutine(m, c, first, next) END;
+      IF IsChild(c.path^, r.path^) THEN WriteRoutine(m, c, first, next) END;
       c := VaxImage.NextRoutine(c)
     END;
     DstBegin(dstRoutineEnd); DstByte(0); DstBytes(r.size, 4); Dst(m)
@@ -871,7 +871,7 @@ MODULE VaxObjectWriter;
     r := VaxImage.FirstRoutine(m);
     WHILE r # NIL DO
       next := VaxImage.NextRoutine(r);
-      WHILE (next # NIL) & IsNested(next.path) DO next := VaxImage.NextRoutine(next) END;
+      WHILE (next # NIL) & IsNested(next.path^) DO next := VaxImage.NextRoutine(next) END;
       WriteRoutine(m, r, VaxImage.NextRoutine(r), next);
       r := next
     END;

@@ -324,6 +324,13 @@ MODULE VaxCodeGenerator;
     (* -trap-location: a trap's message names its file, line, column and
        procedure, as on LLVM (section 14, item 10) *)
     trapLocation*: BOOLEAN;
+    (* poc -g: the debugger's descriptions of variables and constants are
+       made (DataSymbol lines, VaxImage's variables and their types); without
+       it nothing reads them (VaxObjectWriter writes them only for -g, and
+       MACRO-32 does not show them), and they were a sixth of what the
+       400-procedure program of tools/compile-speed kept live (PLAN.md,
+       "Ongoing implementation enhancements" 21) *)
+    describeForDebugger*: BOOLEAN;
     (* the global symbols of every module written in one run, a program's
        or -compile's, or NIL (section 5.1, layer 2, for modules compiled
        from source together): two exports of different modules with one
@@ -6259,6 +6266,7 @@ MODULE VaxCodeGenerator;
   PROCEDURE DescribeLocal(l: Local; VAR first, last: Instruction);
     VAR type, element: VaxImage.TypeSpec; flags: LONGINT; d: Instruction;
   BEGIN
+    IF ~describeForDebugger THEN RETURN END;
     IF OpenDims(l.obj.type) > 0 THEN
       element := DebugType(OpenBase(l.obj.type));
       IF element = NIL THEN RETURN END;
@@ -6285,6 +6293,7 @@ MODULE VaxCodeGenerator;
     VAR obj: SymbolTable.Object; v: Types.Value; type: INTEGER; value: VaxInstructions.Item;
         d: Instruction; text: ARRAY 64 OF CHAR; ok: BOOLEAN; i: INTEGER;
   BEGIN
+    IF ~describeForDebugger THEN RETURN END;
     WHILE c # NIL DO
       obj := SymbolTable.FindLocal(scope, c.name.name);
       value := NIL;
@@ -6974,6 +6983,7 @@ MODULE VaxCodeGenerator;
     VAR vd: SyntaxTree.VarDeclNode; nm: SyntaxTree.IdentDefNode; obj: SymbolTable.Object;
         full, clash: ARRAY 2 * 256 + 2 OF CHAR; symbol: VaxTypes.Symbol; text: ARRAY 600 OF CHAR;
         directive: ARRAY 8 OF CHAR; align: LONGINT; ok, header: BOOLEAN; convention: SyntaxTree.Ident;
+        spec: VaxImage.TypeSpec;
   BEGIN
     ok := TRUE; header := FALSE;
     IF module.declarations = NIL THEN RETURN TRUE END;
@@ -7025,8 +7035,11 @@ MODULE VaxCodeGenerator;
           ELSIF align = 8 THEN PutDirective1(".ALIGN", VaxInstructions.Keyword("QUAD"))
           END;
           PutSymbolLabel(symbol, obj.exported);
-          IF DebugType(obj.type) # NIL THEN
-            AppendOut(VaxInstructions.DataSymbol(nm.name^, DebugType(obj.type), staticAddress, VaxInstructions.Number(0)))
+          IF describeForDebugger THEN
+            spec := DebugType(obj.type);
+            IF spec # NIL THEN
+              AppendOut(VaxInstructions.DataSymbol(nm.name^, spec, staticAddress, VaxInstructions.Number(0)))
+            END
           END;
           IF IsSliceScalar(obj.type) THEN
             Op(".BLK", Suffix(obj.type), "", directive);

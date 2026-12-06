@@ -4473,6 +4473,7 @@ MODULE Poc;
             LLVMBackEnd.SetDebugInfo;
             Libraries.SetDebug(TRUE);
             VaxToolchainDriver.debug := TRUE; (* and for the VMS debugger (Phase 18 step 5b) *)
+            VaxCodeGenerator.describeForDebugger := TRUE;
             INC(i)
           ELSIF arg = "-opt" THEN
             (* Phase 11 D13: the optimization level -build passes clang *)
