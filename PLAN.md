@@ -884,6 +884,15 @@ Those fixed while Phase 18 was current, 8-10, are in
 41. The VAX backend refuses an `&` or `OR` value nested a few deep,
     which a condition takes [fixed]: `doc/history/ongoing-work.md`.
 
+42. The fixture `llvm-platform-files` fails now and then on cymoril
+    (OpenBSD i386) with "poc and voc disagree under -O2": on 2026-10-02
+    (Phase 12 step 5c, then put down to a killed run's leftover
+    `test.sh`) and on 2026-12-06 in item 21's gate for candidate 4, a
+    VAX-only change, after which three reruns of the fixture alone
+    passed. The fixture keeps neither program's output, so what differed
+    is not known; it should keep `voc-O2-output` and `poc-output` on a
+    disagreement, and the next failure then shows which check.
+
 ## Ongoing library enhancements
 
 Additions to the runtime library (`rtl/llvm`) that using poc on other
@@ -1424,6 +1433,22 @@ Those done while Phase 18 was current, 5-7, are in
     makes each collection cheaper, yet CPU time falls by only about 5%,
     so most of the time is spent outside the collector (its share is not
     yet measured).
+
+    Candidate 4 done (2026-12-06): the driver's `EmitModule` calls
+    `VaxCodeGenerator.ReleaseModule` once a module's files are written,
+    which drops what `GenerateModule` kept in its globals (the tree and
+    scope, `first`/`last` and `out`, the names, strings, descriptors and
+    the rest; `allocates` and the options stay), and `VaxEncoder.Finish`
+    no longer keeps the image it returns. Before, they stayed live until
+    the next module was generated, or to the end. Objects and MACRO-32
+    are byte for byte those of `main`'s Stage 2: 35 of each compiled one
+    to a run, with and without `-g`, and 34 with all of `rtl/vax` in one
+    `-compile`. atla's census after the write: the 400-function program
+    3.89 MB live to 0.82 MB, the 1000-function one 9.86 MB to 2.24 MB;
+    the heap is unchanged (15.0 MB, 39.7 MB), its peak being before the
+    write, so a single-module compile gains nothing in time from it; a
+    build of several modules (poc's own on the guest) no longer carries
+    one module's leftovers through the next one's checking.
 
 ## Open design questions
 

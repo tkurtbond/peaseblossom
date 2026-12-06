@@ -7768,6 +7768,24 @@ MODULE VaxCodeGenerator;
     RETURN out
   END ModuleLines;
 
+  (* What GenerateModule kept of the module it wrote last - its syntax
+     tree and scope, its lines and the tables made from it - dropped,
+     once the driver has written it (ModuleLines, VaxEncoder.Finish), so
+     that the collector need not trace them while the next module is
+     checked and generated, or while the program ends (PLAN.md, "Ongoing
+     implementation enhancements" 21, candidate 4). The options and
+     allocates, which the driver reads after, are kept. *)
+  PROCEDURE ReleaseModule*;
+  BEGIN
+    module := NIL; scope := NIL; moduleScope := NIL; names := NIL;
+    narrowings := NIL; debugRecords := NIL;
+    first := NIL; last := NIL; out := NIL; outLast := NIL; outEncoded := NIL;
+    code := NIL; codeLast := NIL; live := NIL;
+    wheres := NIL; wheresLast := NIL; externals := NIL; homes := NIL;
+    strings := NIL; structureds := NIL; initRecords := NIL; descriptors := NIL;
+    nestedRoot := NIL; nestedSyms := NIL; locals := NIL; resultType := NIL
+  END ReleaseModule;
+
 BEGIN
   unsupportedCount := 0; programNames := NIL;
   two31 := 2147483647; INC(two31); two32 := two31 * 2

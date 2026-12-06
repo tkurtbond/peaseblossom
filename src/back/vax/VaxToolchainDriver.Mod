@@ -254,6 +254,7 @@ MODULE VaxToolchainDriver;
     ok := VaxCodeGenerator.GenerateModule(module, scope, key, isMain)
       & (~writeMacro OR WriteMacro32(module.name^, outputDir))
       & (~(writeImage OR writeObject) OR WriteEncoded(module.name^, outputDir));
+    VaxCodeGenerator.ReleaseModule;
     IF ~ok THEN RemoveModuleFiles(outputDir, module.name^) END;
     RETURN ok
   END EmitModule;

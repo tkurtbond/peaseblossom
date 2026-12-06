@@ -738,7 +738,7 @@ MODULE VaxEncoder;
   (* The object module begun, its references resolved; NIL, with an error
      reported, if its lines could not be encoded *)
   PROCEDURE Finish*(): VaxImage.Module;
-    VAR f: Fixup;
+    VAR f: Fixup; m: VaxImage.Module;
   BEGIN
     f := fixups;
     WHILE f # NIL DO Resolve(f); f := f.next END;
@@ -749,8 +749,12 @@ MODULE VaxEncoder;
     END;
     fixups := NIL; transfer := NIL;
     labels := NIL; labelCount := 0;
+    (* the module is its caller's now: kept here it would stay live until
+       the next Begin (PLAN.md, "Ongoing implementation enhancements" 21,
+       candidate 4) *)
+    m := module; module := NIL; current := NIL; routine := NIL; asideSection := NIL;
     IF errors > 0 THEN RETURN NIL END;
-    RETURN module
+    RETURN m
   END Finish;
 
   (* The object module the lines from first on make; NIL, with an error
