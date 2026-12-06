@@ -1378,6 +1378,53 @@ Those done while Phase 18 was current, 5-7, are in
     see the collector's share, time with the collection probe again
     (its ticks and live bytes) rather than the total.
 
+    Candidate 2 needs nothing (2026-12-05). The 5,645 lines and 10,442
+    specifiers are the module body's: the benchmark's body is 400
+    statements `total := (total + P390(50)) MOD 1000000`, about 14 lines
+    each, and with an empty body atla's census after the write has none
+    of them (7.00 MB live to 4.56 MB, the body's tree included). A
+    procedure's lines are already encoded and dropped as it is written;
+    the body cannot be until it is done, since its prologue needs its
+    frame size, so it is one list, placed in the initializer at the end.
+    It is live only for that last stretch, and is large only in a program
+    whose body is (as `tools/compile-speed`'s are, so these programs
+    overstate a body's cost). After the write it stays live only through
+    `VaxCodeGenerator`'s globals `first` and `last`, which candidate 4
+    clears. Without the body, the tree is most of what is live (4.56 MB:
+    `Designator`, the expression and statement nodes), then `LineMark`
+    330 KB and `Relocation` 310 KB: candidate 3 next.
+
+    Candidate 3 done (2026-12-05): `VaxCodeGenerator.Procedures` drops
+    each procedure's body (`statements`, `declarations`) once it is
+    generated (`ReleaseBody`). Later readers of a procedure (the module
+    descriptor's commands, `EnterInterface`) read only its heading, and
+    the driver parses and checks a module again before generating it, so
+    nothing reads the body again. Objects are byte for byte those of
+    `main`'s Stage 2 in 39 compiles, with and without `-g`. atla's census
+    after the write: the 400-function program 7.00 MB live to 3.89 MB
+    (-44%; 8.41 MB on `main`), the heap 16.1 MB to 15.0 MB; the
+    1000-function one 21.1 MB live on `main` to 9.86 MB with candidates
+    1 and 3, the heap 55.4 MB to 39.7 MB. What is left after the write is
+    the module body's tree and lines (candidates 2 and 4) and the image.
+    On the guest (2026-12-05, SIMH on atla's P-cores, V1 of each, the
+    runs interleaved; CPU in seconds, the peak virtual size in pages):
+
+    | Program        | Candidate 1         | Candidates 1 and 3  | Change   |
+    |----------------|---------------------|---------------------|----------|
+    | hello          | 1.24, 1.29 s        | 1.23, 1.21 s        | none     |
+    | 400 functions  | 103.2, 101.7, 102.2 | 96.0, 96.7, 97.6    | -5%      |
+    |   peak, faults | 27,667; 45,500      | 21,344; 36,500      | -23%, -20% |
+    | 1000 functions | 282.9, 328.5        | 269.0, 273.2        | -5% to -6% |
+    |   peak, faults | 47,621; 113,800     | 38,160; 92,000      | -20%, -19% |
+
+    (`main`'s peaks were 31,238 and 61,002 pages, so candidates 1 and 3
+    together take a third off the 400-function compile's and over a
+    fifth off the 1000-function one's. The 328.5 s run is an outlier:
+    candidate 1's earlier two were 293.5 and 292.0 s.) Less to trace
+    makes each collection cheaper, yet CPU time falls by only about 5%,
+    so most of the time is spent outside the collector (its share is not
+    yet measured).
+
 ## Open design questions
 
 None at present.

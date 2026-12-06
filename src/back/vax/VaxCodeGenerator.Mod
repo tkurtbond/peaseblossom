@@ -6813,9 +6813,24 @@ MODULE VaxCodeGenerator;
     END
   END CollectDescriptors;
 
+  (* pd's body - its statements and its declarations, the procedures
+     nested in it among them - dropped once ProcedureDecl has generated
+     it, so that the collector need not trace it while the rest of the
+     module is generated (PLAN.md, "Ongoing implementation enhancements"
+     21, candidate 3): it was most of what the 400-procedure program kept
+     live. What reads a procedure later (the module descriptor's commands,
+     EnterInterface) reads only its heading, and the driver checks a
+     module again before generating it and drops its tree once it is
+     written (doc/developer/vms-memory.md, step 5), so nothing reads the
+     body again. *)
+  PROCEDURE ReleaseBody(pd: SyntaxTree.ProcDeclNode);
+  BEGIN
+    pd.statements := NIL; pd.declarations := NIL
+  END ReleaseBody;
+
   (* The module's procedures: their symbols entered, two names with one
      symbol an error (section 5) - an external one's linkage name checked
-     instead - then each generated *)
+     instead - then each generated, and its body dropped *)
   PROCEDURE Procedures;
     VAR p: SyntaxTree.ProcDeclNode; full, clash: ARRAY 3 * 256 + 3 OF CHAR; symbol: VaxTypes.Symbol;
         typeObj: SymbolTable.Object; owner: Types.RecordType;
@@ -6859,7 +6874,7 @@ MODULE VaxCodeGenerator;
       p := p.next
     END;
     p := module.declarations.procDecls;
-    WHILE p # NIL DO ProcedureDecl(p); p := p.next END
+    WHILE p # NIL DO ProcedureDecl(p); ReleaseBody(p); p := p.next END
   END Procedures;
 
   (* Every record reached from t that this module declares and the front
