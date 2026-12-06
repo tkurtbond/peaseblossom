@@ -95,6 +95,14 @@ MODULE Names;
     RETURN name
   END Intern;
 
+  (* name's hash, the one Intern uses (0 for NIL), in 0..hashModulus - 1:
+     for a table of Names kept elsewhere (SymbolTable's scopes) *)
+  PROCEDURE Hash*(name: Name): LONGINT;
+  BEGIN
+    IF name = NIL THEN RETURN 0 END;
+    RETURN HashOf(name^, LEN(name^) - 1)
+  END Hash;
+
   (* TRUE when name's text is text up to its first 0X; NIL is "" *)
   PROCEDURE Equals*(name: Name; text: ARRAY OF CHAR): BOOLEAN;
     VAR i: LONGINT;

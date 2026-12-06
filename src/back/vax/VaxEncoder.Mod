@@ -33,7 +33,12 @@ MODULE VaxEncoder;
   IMPORT Diagnostics, DecimalToDouble, VaxInstructions, VaxOpcodes, VaxImage;
 
   CONST
-    buckets = 1021;
+    (* the label table's chains at first; it doubles when it holds twice
+       as many labels as chains (a module of thousands of procedures has
+       tens of thousands of labels) *)
+    initialChains = 1024;
+    (* a prime below 2^20: hash * 31 + 255 stays below 2^31 *)
+    hashModulus = 1048573;
     absoluteSection = ".  ABS  .";
 
     (* FixupDesc.kind *)
@@ -56,8 +61,11 @@ MODULE VaxEncoder;
       name: VaxImage.Name;
       defined, absolute: BOOLEAN; (* absolute: defined by "==" *)
       section: VaxImage.Section; offset: LONGINT; (* a defined label's place, or an absolute one's value *)
-      next: Label (* in the same bucket *)
+      hash: LONGINT; (* Hash(name) *)
+      next: Label (* in the same chain *)
     END;
+
+    Chains = POINTER TO ARRAY OF Label;
 
     Fixup = POINTER TO FixupDesc;
     FixupDesc = RECORD
@@ -71,7 +79,8 @@ MODULE VaxEncoder;
   VAR
     module: VaxImage.Module;
     current: VaxImage.Section;
-    labels: ARRAY buckets OF Label;
+    labels: Chains; (* NIL outside Begin .. Finish *)
+    labelCount: LONGINT;
     fixups: Fixup;
     transfer: Label;
     errors: INTEGER;
@@ -90,29 +99,56 @@ MODULE VaxEncoder;
 
   (* Labels *)
 
-  PROCEDURE Hash(VAR name: ARRAY OF CHAR): INTEGER;
-    VAR h, i: INTEGER;
+  PROCEDURE Hash(VAR name: ARRAY OF CHAR): LONGINT;
+    VAR h, i: LONGINT;
   BEGIN
     h := 0; i := 0;
-    WHILE (i < LEN(name)) & (name[i] # 0X) DO h := (h * 31 + ORD(name[i])) MOD buckets; INC(i) END;
+    WHILE (i < LEN(name)) & (name[i] # 0X) DO h := (h * 31 + ORD(name[i])) MOD hashModulus; INC(i) END;
     RETURN h
   END Hash;
 
-  (* The label called name, made undefined if there is none yet *)
-  PROCEDURE Find(name: ARRAY OF CHAR): Label;
-    VAR h: INTEGER; l: Label;
+  PROCEDURE NewLabelTable;
+    VAR c: LONGINT;
   BEGIN
-    h := Hash(name); l := labels[h];
-    WHILE (l # NIL) & (l.name # name) DO l := l.next END;
+    NEW(labels, initialChains);
+    FOR c := 0 TO LEN(labels^) - 1 DO labels[c] := NIL END;
+    labelCount := 0
+  END NewLabelTable;
+
+  PROCEDURE DoubleLabelTable;
+    VAR larger: Chains; l, following: Label; c, chain: LONGINT;
+  BEGIN
+    NEW(larger, 2 * LEN(labels^));
+    FOR c := 0 TO LEN(larger^) - 1 DO larger[c] := NIL END;
+    FOR c := 0 TO LEN(labels^) - 1 DO
+      l := labels[c];
+      WHILE l # NIL DO
+        following := l.next;
+        chain := l.hash MOD LEN(larger^);
+        l.next := larger[chain]; larger[chain] := l;
+        l := following
+      END
+    END;
+    labels := larger
+  END DoubleLabelTable;
+
+  (* The label called name, made undefined if there is none yet *)
+  PROCEDURE Find(VAR name: ARRAY OF CHAR): Label;
+    VAR h: LONGINT; l: Label;
+  BEGIN
+    h := Hash(name); l := labels[h MOD LEN(labels^)];
+    WHILE (l # NIL) & ~((l.hash = h) & (l.name = name)) DO l := l.next END;
     IF l = NIL THEN
       NEW(l); COPY(name, l.name); l.defined := FALSE; l.absolute := FALSE; l.section := NIL; l.offset := 0;
-      l.next := labels[h]; labels[h] := l
+      l.hash := h; l.next := labels[h MOD LEN(labels^)]; labels[h MOD LEN(labels^)] := l;
+      INC(labelCount);
+      IF labelCount > 2 * LEN(labels^) THEN DoubleLabelTable END
     END;
     RETURN l
   END Find;
 
   (* name defined here: the location counter's place *)
-  PROCEDURE Define(name: ARRAY OF CHAR): Label;
+  PROCEDURE Define(VAR name: ARRAY OF CHAR): Label;
     VAR l: Label;
   BEGIN
     l := Find(name);
@@ -617,11 +653,11 @@ MODULE VaxEncoder;
   (* A new object module begun, for EncodeLines, EncodeAside, PlaceAside
      and Finish to make *)
   PROCEDURE Begin*;
-    VAR b: INTEGER; s: VaxImage.Section;
+    VAR s: VaxImage.Section;
   BEGIN
     module := VaxImage.NewModule(); current := NIL; fixups := NIL; transfer := NIL; errors := 0; routine := NIL;
     asideSection := NIL; asideSize := 0;
-    FOR b := 0 TO buckets - 1 DO labels[b] := NIL END;
+    NewLabelTable;
     s := VaxImage.AddSection(module, absoluteSection, 0, {}) (* MACRO's, for the symbols of "==" *)
   END Begin;
 
@@ -702,7 +738,7 @@ MODULE VaxEncoder;
   (* The object module begun, its references resolved; NIL, with an error
      reported, if its lines could not be encoded *)
   PROCEDURE Finish*(): VaxImage.Module;
-    VAR f: Fixup; b: INTEGER;
+    VAR f: Fixup;
   BEGIN
     f := fixups;
     WHILE f # NIL DO Resolve(f); f := f.next END;
@@ -712,7 +748,7 @@ MODULE VaxEncoder;
       END
     END;
     fixups := NIL; transfer := NIL;
-    FOR b := 0 TO buckets - 1 DO labels[b] := NIL END;
+    labels := NIL; labelCount := 0;
     IF errors > 0 THEN RETURN NIL END;
     RETURN module
   END Finish;

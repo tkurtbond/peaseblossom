@@ -93,6 +93,7 @@ MODULE SemanticActions;
     LoadedModuleDesc = RECORD
       name: Names.Name;
       scope: SymbolTable.Scope;
+      module: SyntaxTree.ModuleNode; (* in libraryInterfaces only: the .sym parsed *)
       next: LoadedModule
     END;
 
@@ -150,6 +151,13 @@ MODULE SemanticActions;
        not each reported again ("not an imported module") after the error
        on the import itself. *)
     unresolvedModuleScope: SymbolTable.Scope;
+    (* The interfaces read from a library this run, each checked without an
+       error, kept from one CheckModule to the next: a library's .sym does
+       not change while poc runs, and the driver checks each module of a
+       program's library closure, each of which imports others (PLAN.md,
+       "Ongoing implementation enhancements" 21, step 1). Taken only for a
+       module ModuleInterface.InLibrary still finds in a library. *)
+    libraryInterfaces: LoadedModule;
     (* The TYPE declarations of the DeclSeq CheckDeclarations is checking
        that follow its next procedure, not yet declared: a POINTER TO base
        found among them gets a message saying why it cannot be used yet.
@@ -4315,6 +4323,29 @@ MODULE SemanticActions;
     IF cache = NIL THEN RETURN NIL ELSE RETURN cache.scope END
   END FindLoadedModule;
 
+  (* The interface of the library module name that this run has checked
+     already, its .sym parsed in module and checked in scope; FALSE when
+     there is none, or name is not a library's (ModuleInterface.InLibrary) *)
+  PROCEDURE FindLibraryInterface*(name: ARRAY OF CHAR; VAR module: SyntaxTree.ModuleNode;
+                                  VAR scope: SymbolTable.Scope): BOOLEAN;
+    VAR loaded: LoadedModule;
+  BEGIN
+    loaded := libraryInterfaces;
+    WHILE (loaded # NIL) & ~Names.Equals(loaded.name, name) DO loaded := loaded.next END;
+    IF (loaded = NIL) OR ~ModuleInterface.InLibrary(name) THEN RETURN FALSE END;
+    module := loaded.module; scope := loaded.scope;
+    RETURN TRUE
+  END FindLibraryInterface;
+
+  (* module, a library module's .sym parsed, checked without an error in
+     scope, kept for FindLibraryInterface *)
+  PROCEDURE NoteLibraryInterface*(module: SyntaxTree.ModuleNode; scope: SymbolTable.Scope);
+    VAR loaded: LoadedModule;
+  BEGIN
+    NEW(loaded); loaded.name := module.name; loaded.scope := scope; loaded.module := module;
+    loaded.next := libraryInterfaces; libraryInterfaces := loaded
+  END NoteLibraryInterface;
+
   (* Resolves one ImportNode: self-import and cyclic-import (via
      resolving, see ImportChain's own header comment) are rejected
      outright; otherwise reads and recursively resolves the imported
@@ -4356,6 +4387,7 @@ MODULE SemanticActions;
       bindName: Names.Name;
       obj: SymbolTable.Object;
       errorCountBefore: INTEGER;
+      fromLibrary: BOOLEAN;
   BEGIN
     IF imp.moduleName = module.name THEN
       Diagnostics.Error(imp.line, imp.column, "a module must not import itself")
@@ -4370,6 +4402,8 @@ MODULE SemanticActions;
       obj.moduleScope := SymbolTable.SystemScope; obj.realModuleName := imp.moduleName
     ELSE
       impScope := FindLoadedModule(cache, imp.moduleName);
+      (* else checked already this run, if a library's; FALSE leaves impScope NIL *)
+      IF impScope = NIL THEN found := FindLibraryInterface(imp.moduleName^, impModule, impScope) END;
       IF impScope # NIL THEN
         IF imp.alias # NIL THEN bindName := imp.alias ELSE bindName := imp.moduleName END;
         obj := SymbolTable.Insert(scope, bindName, SymbolTable.moduleClass, NIL, FALSE, FALSE,
@@ -4378,6 +4412,7 @@ MODULE SemanticActions;
         RETURN
       END;
       ModuleInterface.ReadSource(imp.moduleName^, buffer, length, found);
+      fromLibrary := ModuleInterface.fromLibrary; (* before the import's own imports are read *)
       IF ~found THEN
         Diagnostics.ErrorAbout(imp.line, imp.column, "unknown imported module", imp.moduleName^);
         IF ModuleInterface.explainMissingModule # NIL THEN
@@ -4408,6 +4443,9 @@ MODULE SemanticActions;
           COPY(savedFileName, Diagnostics.fileName);
           NEW(loaded); loaded.name := imp.moduleName; loaded.scope := impScope;
           loaded.next := cache; cache := loaded;
+          IF fromLibrary & (Diagnostics.errorCount = errorCountBefore) THEN
+            NoteLibraryInterface(impModule, impScope)
+          END;
           IF imp.alias # NIL THEN bindName := imp.alias ELSE bindName := imp.moduleName END;
           obj := SymbolTable.Insert(scope, bindName, SymbolTable.moduleClass, NIL, FALSE, FALSE,
                                      imp.line, imp.column);

@@ -146,6 +146,15 @@ MODULE Libraries;
       next: Checked
     END;
 
+    (* what ReadOwner found at path: a module's owner, or no .owner file *)
+    OwnerRead = POINTER TO OwnerReadDesc;
+    OwnerReadDesc = RECORD
+      path: Path;
+      found: BOOLEAN;
+      owner: Name;
+      next: OwnerRead
+    END;
+
     Library* = POINTER TO LibraryDesc;
     LibraryDesc* = RECORD
       name*: Name;
@@ -178,6 +187,11 @@ MODULE Libraries;
     defaultDir: Path; (* poc's own lib/poc, "" when it has none *)
     loaded: Library;
     checked: Checked;
+    (* the .owner files read this run, each read once: a lookup of an
+       imported module asks for several at every import (PLAN.md, "Ongoing
+       implementation enhancements" 21, step 1); forgotten whenever poc
+       writes or removes a library's files (ForgetOwners) *)
+    ownersRead: OwnerRead;
     (* the used libraries, each before those it needs (ComputeLinkOrder) *)
     linkOrder*: Library;
     (* how many manifests could not be used (Load reported each) *)
@@ -382,14 +396,29 @@ MODULE Libraries;
     ModelDirectory(base, debug, dir)
   END TupleDirectory;
 
+  (* The .owner files read so far forgotten, to be read again: for after
+     poc writes, copies or removes a library's files *)
+  PROCEDURE ForgetOwners*;
+  BEGIN
+    ownersRead := NIL
+  END ForgetOwners;
+
   (* The owner of name in the tuple directory dir, from <Module>.owner *)
   PROCEDURE ReadOwner(dir, name: ARRAY OF CHAR; VAR owner: ARRAY OF CHAR): BOOLEAN;
-    VAR path: Path; f: Files.File; r: Files.Rider;
+    VAR path: Path; f: Files.File; r: Files.Rider; read: OwnerRead;
   BEGIN
     Directories.MakePath(dir, name, path); Append(path, ".owner");
-    f := Files.Old(path);
-    IF f # NIL THEN Files.Set(r, f, 0); Files.ReadLine(r, owner); Files.Close(f) END;
-    RETURN f # NIL
+    read := ownersRead;
+    WHILE (read # NIL) & (read.path # path) DO read := read.next END;
+    IF read = NIL THEN
+      NEW(read); COPY(path, read.path); read.owner := "";
+      f := Files.Old(path);
+      read.found := f # NIL;
+      IF f # NIL THEN Files.Set(r, f, 0); Files.ReadLine(r, read.owner); Files.Close(f) END;
+      read.next := ownersRead; ownersRead := read
+    END;
+    IF read.found THEN COPY(read.owner, owner) END;
+    RETURN read.found
   END ReadOwner;
 
   (* The tuple directory under base with the module name, in dir, and its
@@ -823,6 +852,7 @@ MODULE Libraries;
       m := m.next
     END;
     Files.Register(f); Files.Close(f);
+    ForgetOwners;
     m := lib.modules;
     WHILE m # NIL DO
       Directories.MakePath(lib.dir, m.name, path); Append(path, ".owner");
@@ -1110,6 +1140,6 @@ MODULE Libraries;
   END ComputeLinkOrder;
 
 BEGIN
-  pathHead := NIL; pathTail := NIL; loaded := NIL; checked := NIL; linkOrder := NIL;
+  pathHead := NIL; pathTail := NIL; loaded := NIL; checked := NIL; ownersRead := NIL; linkOrder := NIL;
   triple[0] := 0X; model[0] := 0X; excluded[0] := 0X; errors := 0
 END Libraries.

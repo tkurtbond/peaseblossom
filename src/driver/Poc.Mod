@@ -1302,28 +1302,34 @@ MODULE Poc;
       module: SyntaxTree.ModuleNode; scope: SymbolTable.Scope; imp: SyntaxTree.ImportNode;
       entry: ModuleLists.ModuleList; errorCountBefore: INTEGER;
       savedFileName: ARRAY Diagnostics.fileNameLength + 1 OF CHAR; savedStrict: BOOLEAN;
-      symPath: ModuleLists.SourcePath; member: Libraries.Member;
+      symPath: ModuleLists.SourcePath; member: Libraries.Member; fromLibrary: BOOLEAN;
   BEGIN
-    ModuleInterface.ReadSource(name, buffer, length, found);
     Directories.MakePath(lib.dir, name, symPath); Strcat(symPath, ".sym");
-    IF ~found THEN
-      failed := TRUE; Err.String("poc: cannot read "); Err.String(symPath); Err.Ln;
-      ok := FALSE; RETURN
-    END;
-    COPY(Diagnostics.fileName, savedFileName); COPY(symPath, Diagnostics.fileName);
-    (* -strict is for the command line's module, as in DiscoverModule; a
-       .sym is not its text (Phase 14's "Ongoing bug fixing" 4) *)
-    savedStrict := Diagnostics.strict; Diagnostics.strict := FALSE;
-    errorCountBefore := Diagnostics.errorCount;
-    module := ParseModuleAdapter(buffer, length);
-    IF Diagnostics.errorCount = errorCountBefore THEN
-      scope := SemanticActions.CheckModule(module, ParseModuleAdapter)
-    END;
-    COPY(savedFileName, Diagnostics.fileName); Diagnostics.strict := savedStrict;
-    IF Diagnostics.errorCount > errorCountBefore THEN
-      Err.Int(Diagnostics.errorCount - errorCountBefore, 0);
-      Err.String(" error(s) in "); Err.String(symPath); Err.Ln;
-      ok := FALSE; RETURN
+    (* checked already when another module imported it (PLAN.md, "Ongoing
+       implementation enhancements" 21, step 1) *)
+    IF ~SemanticActions.FindLibraryInterface(name, module, scope) THEN
+      ModuleInterface.ReadSource(name, buffer, length, found);
+      fromLibrary := ModuleInterface.fromLibrary;
+      IF ~found THEN
+        failed := TRUE; Err.String("poc: cannot read "); Err.String(symPath); Err.Ln;
+        ok := FALSE; RETURN
+      END;
+      COPY(Diagnostics.fileName, savedFileName); COPY(symPath, Diagnostics.fileName);
+      (* -strict is for the command line's module, as in DiscoverModule; a
+         .sym is not its text (Phase 14's "Ongoing bug fixing" 4) *)
+      savedStrict := Diagnostics.strict; Diagnostics.strict := FALSE;
+      errorCountBefore := Diagnostics.errorCount;
+      module := ParseModuleAdapter(buffer, length);
+      IF Diagnostics.errorCount = errorCountBefore THEN
+        scope := SemanticActions.CheckModule(module, ParseModuleAdapter)
+      END;
+      COPY(savedFileName, Diagnostics.fileName); Diagnostics.strict := savedStrict;
+      IF Diagnostics.errorCount > errorCountBefore THEN
+        Err.Int(Diagnostics.errorCount - errorCountBefore, 0);
+        Err.String(" error(s) in "); Err.String(symPath); Err.Ln;
+        ok := FALSE; RETURN
+      END;
+      IF fromLibrary THEN SemanticActions.NoteLibraryInterface(module, scope) END
     END;
     imp := module.imports;
     WHILE (imp # NIL) & ok DO
@@ -3751,7 +3757,8 @@ MODULE Poc;
   PROCEDURE DeleteIn(dir, name: ARRAY OF CHAR);
     VAR path: Libraries.Path; res: INTEGER;
   BEGIN
-    Directories.MakePath(dir, name, path); Files.Delete(path, res)
+    Directories.MakePath(dir, name, path); Files.Delete(path, res);
+    Libraries.ForgetOwners
   END DeleteIn;
 
   (* The file name copied from the directory from to the directory to,
@@ -3760,6 +3767,7 @@ MODULE Poc;
     VAR source, target: Libraries.Path;
   BEGIN
     Directories.MakePath(from, name, source); Directories.MakePath(to, name, target);
+    Libraries.ForgetOwners;
     IF ~VaxToolchainDriver.CopyText(source, target) THEN
       failed := TRUE; Err.String("poc: cannot copy "); Err.String(source); Err.String(" to ");
       Err.String(to); Err.Ln;

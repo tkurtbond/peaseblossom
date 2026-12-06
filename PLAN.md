@@ -1158,6 +1158,70 @@ Those done while Phase 18 was current, 5-7, are in
     (its `.sym` and `.ll` kept); and whether a shared cache is worth its
     cleaning. Not started.
 
+21. Compiling faster, most of all on VAX/VMS (added 2026-12-05, from
+    `doc/developer/performance-comparisons.md`). On the SIMH guest poc
+    compiles the 400-function program of `tools/compile-speed` in 96 s
+    of CPU, 9-25× DEC's compilers, and "hello" in 3.7 s against DEC
+    Ada's 0.1 s. Timed stage by stage there (`-check-syntax`, `-check`,
+    `-emit-vax-object`): parsing 6.9 s, checking 4.9 s, code and object
+    84 s; for hello, checking 1.0 s (reading `Out`'s interfaces) and
+    code and object another 2.7 s, against 0.1 s for an empty module.
+    The same VAX compile on atla (`-target vax-dec-vms`) takes 0.11 s,
+    900× less, where ordinary code runs only about 300× faster there: poc
+    as a VAX program is about 3× slower than the machine explains, in
+    every stage. In order:
+    1. **Read each imported interface once per run.** Compiling hello
+       opens about 150 files on atla: `Out.sym` 6 times, `RealDigits.sym`
+       12, the `.owner` files 10-16 times each, since the driver's steps
+       (`Poc.Mod`'s many `ReadSource`/`ReadModuleSource` calls) each read
+       and parse an import again. Keep each interface's text, and each
+       owner found, for the rest of the run. Expected: hello on the guest
+       from 3.7 s to about 1 s.
+    2. **Hash a scope's names in `SymbolTable`.** `Find` and `FindLocal`
+       search a list, and the checker and both code generators look a
+       name up again at every use, so the time grows with uses ×
+       declarations: on atla `Find`/`FindLocal` are 7% of a VAX compile
+       at 400 procedures, 59% at 1,000 and 84% at 4,000. Names are
+       interned, so a table keyed by the name's pointer, made once a scope
+       has more than a few names, is local to `SymbolTable`.
+    3. **Profile on the guest.** The rest of atla's profile at 400
+       procedures is spread out (the collector about 30%, the lexer
+       about 12%, reading files about 15%), and on the guest those run as
+       poc's own VAX code with VMS's heap settings. DEC's PCA, if the
+       guest has it; else a `$SETIMR` sampler of the PC in poc's runtime,
+       switched on by a logical name. Add the stage timings to
+       `tools/compile-speed` (`vax-bench.sh phases`).
+    4. **Better VAX code from `VaxCodeGenerator`.** It keeps every
+       variable in memory and uses R0-R5 only within one expression;
+       poc's benchmark program runs 2.1× slower than VAX C's on the
+       guest, and poc is itself such a program. Keeping a procedure's
+       most-used locals in R6-R11 first. Needs a design first; speeds up
+       every program poc builds for the VAX too.
+    5. Then, as the profile says: the collector's growth and starting
+       size on VMS, and `-vax-macro32`'s memory (133 s and 63,072 pages
+       against the object path's 95 s and 26,570 for the 400-function
+       program).
+
+    Steps 1 and 2 done 2026-12-05 on the `compile-speed` branch, measured
+    on atla with `-target vax-dec-vms -emit-vax-object`, objects unchanged
+    byte for byte:
+    - Step 1: `SemanticActions` keeps each interface read from a library
+      and checked without an error for the rest of the run
+      (`FindLibraryInterface`, `NoteLibraryInterface`; the driver's
+      `DiscoverLibraryModule` uses it too), and `Libraries.ReadOwner`
+      each `.owner` file it read (forgotten when poc writes, deletes or
+      copies one). The cause was not the driver's steps but each
+      library module's check starting a fresh cache, so re-reading its
+      whole import closure. Hello opens 97 files, not 191: 11 `.sym`
+      files, not 47, and 20 `.owner` files, not 78.
+    - Step 2: a scope of more than 16 names gets chains by
+      `Names.Hash` of the name's text (a pointer has no hash in strict
+      Oberon), doubled as it grows. And `VaxEncoder`'s label table, fixed
+      at 1,021 chains, now doubles too: at 4,000 procedures its chains
+      had grown long. 1,000 procedures: 0.36 s to 0.16 s; 4,000: 6.0 s
+      to 0.77 s, memory the same. The collector is now about half of
+      the profile.
+
 ## Open design questions
 
 None at present.
