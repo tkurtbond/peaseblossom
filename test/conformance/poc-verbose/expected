@@ -6,9 +6,6 @@ poc: writing Greeting.sym
 poc: reading VerboseUse.mod
 poc: reading Greeting.sym
 poc: writing VerboseUse.sym
-poc: reading Greeting.mod
-poc: reading VerboseUse.mod
-poc: reading Greeting.sym
 exit=0
 == -verbose -check, with Greeting.sym
 poc: reading VerboseUse.mod
@@ -24,9 +21,6 @@ poc: writing Greeting.sym
 poc: reading VerboseUse.mod
 poc: reading Greeting.sym
 poc: writing VerboseUse.sym
-poc: reading Greeting.mod
-poc: reading VerboseUse.mod
-poc: reading Greeting.sym
 nm -P 'Greeting.o' ><scratch> 2>/dev/null
 clang -c --target=<triple> -O<level> -fPIC 'Greeting.ll' -o 'Greeting.o'
 nm -P 'VerboseUse.o' ><scratch> 2>/dev/null

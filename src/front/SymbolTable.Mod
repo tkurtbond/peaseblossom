@@ -8,10 +8,15 @@ MODULE SymbolTable;
      that belongs to SemanticActions.Mod and ConstantEvaluator.Mod, which
      both import this module rather than the other way around.
 
-     A scope's objects are a plain singly-linked list (ScopeDesc.objects,
-     via Object.next) searched linearly; scopes are rarely more than a
-     few dozen names deep here, so there is no reason to reach for a hash
-     table yet.
+     A scope's objects are a singly-linked list (ScopeDesc.objects, via
+     Object.next), newest first, which other modules walk. A scope of more
+     than indexThreshold names also has an index beside the list: chains
+     of the same objects, hashed by name (Names.Hash), through
+     Object.chainNext, newest first in each chain as in the list, doubled
+     when it holds twice as many names as chains. FindLocal searches the
+     index when there is one, else the list. A module of thousands of
+     procedures made every lookup in its scope a walk of thousands of
+     objects (PLAN.md, "Ongoing implementation enhancements" 21, step 2).
 
      pendingTypeNode and resolving exist only to let SemanticActions
      implement forward POINTER TO declarations (rule 3: a pointer base
@@ -56,6 +61,8 @@ MODULE SymbolTable;
   CONST
     constClass* = 0; typeClass* = 1; varClass* = 2; procClass* = 3;
     moduleClass* = 4;
+    (* a scope gets an index once it holds more names than this *)
+    indexThreshold = 16;
 
   TYPE
     (* Object and Scope are mutually recursive via pointer indirection
@@ -124,8 +131,11 @@ MODULE SymbolTable;
         used - ModuleInterface.Mod's writer needs this to re-emit a
         correct "IMPORT alias := RealName;" clause when a qualified type
         reference crosses into this import *)
-      next*: Object
+      next*: Object;
+      chainNext: Object (* the next object in its index chain, if indexed *)
     END;
+
+    Chains = POINTER TO ARRAY OF Object;
 
     ScopeDesc* = RECORD (Types.ScopeHandleDesc)
       objects*: Object;
@@ -147,7 +157,9 @@ MODULE SymbolTable;
          scope's own value matters; a value found by walking up from some
          other, unrelated scope proves nothing, since two different scopes
          can each sit inside their own, different, procedure. *)
-      enclosingProc*: SyntaxTree.ProcDeclNode
+      enclosingProc*: SyntaxTree.ProcDeclNode;
+      count: LONGINT; (* the objects in the list *)
+      chains: Chains (* the index; NIL until count passes indexThreshold *)
     END;
 
   VAR
@@ -181,7 +193,7 @@ MODULE SymbolTable;
   PROCEDURE OpenScope*(outer: Scope): Scope;
     VAR s: Scope;
   BEGIN
-    NEW(s); s.objects := NIL; s.outer := outer;
+    NEW(s); s.objects := NIL; s.outer := outer; s.count := 0; s.chains := NIL;
     (* propagate the enclosing top-level procedure, if any - see
        ScopeDesc.enclosingProc's own comment. outer = NIL only for
        Universe/SystemScope themselves, which stay at their NEW-given
@@ -195,11 +207,43 @@ MODULE SymbolTable;
     RETURN scope.outer
   END CloseScope;
 
+  (* Puts o at the end of its chain in chains: called for the list's
+     objects newest first, it keeps each chain newest first. *)
+  PROCEDURE AppendToChain(chains: Chains; o: Object);
+    VAR chain: LONGINT; last: Object;
+  BEGIN
+    o.chainNext := NIL;
+    chain := Names.Hash(o.name) MOD LEN(chains^);
+    IF chains[chain] = NIL THEN
+      chains[chain] := o
+    ELSE
+      last := chains[chain];
+      WHILE last.chainNext # NIL DO last := last.chainNext END;
+      last.chainNext := o
+    END
+  END AppendToChain;
+
+  (* Makes scope's index anew with chainCount chains, from its list. *)
+  PROCEDURE BuildIndex(scope: Scope; chainCount: LONGINT);
+    VAR chains: Chains; o: Object; i: LONGINT;
+  BEGIN
+    NEW(chains, chainCount);
+    FOR i := 0 TO chainCount - 1 DO chains[i] := NIL END;
+    o := scope.objects;
+    WHILE o # NIL DO AppendToChain(chains, o); o := o.next END;
+    scope.chains := chains
+  END BuildIndex;
+
   PROCEDURE FindLocal*(scope: Scope; name: Names.Name): Object;
     VAR o: Object;
   BEGIN
-    o := scope.objects;
-    WHILE (o # NIL) & (o.name # name) DO o := o.next END;
+    IF scope.chains # NIL THEN
+      o := scope.chains[Names.Hash(name) MOD LEN(scope.chains^)];
+      WHILE (o # NIL) & (o.name # name) DO o := o.chainNext END
+    ELSE
+      o := scope.objects;
+      WHILE (o # NIL) & (o.name # name) DO o := o.next END
+    END;
     RETURN o
   END FindLocal;
 
@@ -231,7 +275,7 @@ MODULE SymbolTable;
   PROCEDURE Insert*(scope: Scope; name: Names.Name; class: INTEGER;
                     type: Types.Type; exported, readOnly: BOOLEAN;
                     line, column: INTEGER): Object;
-    VAR o: Object;
+    VAR o: Object; chain: LONGINT;
   BEGIN
     IF FindLocal(scope, name) # NIL THEN
       Diagnostics.ErrorAbout(line, column, "identifier already declared in this scope", name^)
@@ -245,6 +289,17 @@ MODULE SymbolTable;
     o.externalConvention := NIL; o.externalName := NIL;
     o.moduleScope := NIL; o.realModuleName := NIL;
     o.next := scope.objects; scope.objects := o;
+    INC(scope.count);
+    IF scope.chains # NIL THEN
+      IF scope.count > 2 * LEN(scope.chains^) THEN
+        BuildIndex(scope, 2 * LEN(scope.chains^))
+      ELSE
+        chain := Names.Hash(name) MOD LEN(scope.chains^);
+        o.chainNext := scope.chains[chain]; scope.chains[chain] := o
+      END
+    ELSIF scope.count > indexThreshold THEN
+      BuildIndex(scope, 2 * indexThreshold)
+    END;
     RETURN o
   END Insert;
 

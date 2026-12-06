@@ -923,6 +923,64 @@ were current are in those phases' records, `doc/history/phases/`.
     `make test-vax` passed (700), and the gate passed on atla, cymoril,
     artos and alerik.
 
+43. **[fixed] On VAX/VMS, `rtl/vax/GarbageCollectedHeap.Mod` made a
+    program fails in the encoder.** Made a program (`poc -target
+    vax-dec-vms -emit-vax-object GarbageCollectedHeap.Mod`, and
+    `-emit-vax-image`) fails with three internal errors, "the VAX encoder
+    found G^ of a symbol the module defines" for
+    `GARBAGECOLLECTEDHEAP_INIT` (twice) and
+    `GARBAGECOLLECTEDHEAP_S_EA118OLO` (its `SetStackBase`): the program's
+    start calls the collector's initializer and `SetStackBase` through
+    `G^` as another module's, and here they are the module's own.
+    `-compile`, which makes no program, is unaffected. Found 2026-12-06 in
+    item 21, comparing poc's outputs, and the same before item 21's
+    changes. Nobody should make the collector a program, but poc should
+    say so in words, or make the calls as the module's own.
+
+    Fixed 2026-12-06 by making the calls as the module's own, as the user
+    chose: when the main module is the collector itself
+    (`collectorModule`), `GenerateModule`
+    (`src/back/vax/VaxCodeGenerator.Mod`) declares neither symbol
+    external, and the program's start calls the module's own initializer,
+    which sets the collector up, then pushes FP and calls `SetStackBase`,
+    both as the module's own, not by `G^`; the initializer is not called a
+    second time. Every other program's start is unchanged. The fixture
+    `vax-collector` now compiles `GarbageCollectedHeap` as a program, to
+    MACRO-32 and an object at once, and its start goes to `result` (poc
+    before the fix exits 1 there). On the guest the MACRO-32 assembled and
+    both it and the object, linked with the installed `POCRTL.EXE`, ran to
+    `%X00000001`.
+
+44. **[fixed] `poc -strict -compile` and `poc -strict -library` accept an
+    extension the checker finds.** Found 2026-12-06, looking into why a
+    module named on the command line is parsed three times: `poc -strict
+    -compile S.Mod`, with `VAR h: HUGEINT`, was silent on both back ends,
+    where a program (`poc -strict S.Mod`, LLVM or VAX) reports "HUGEINT is
+    not in the Oberon-2 report (-strict)". Only what the parser finds (a
+    `VAR` section after a procedure) was reported, by `ReadMembers`'
+    parse, the one made with `Diagnostics.strict` on; `RegenerateInterfaces`,
+    `DiscoverModule` and `CheckVaxModule` checked a module named with it
+    off, as for an import. `make check-strict` uses `-check`, so poc's own
+    source was checked all along.
+
+    Fixed 2026-12-06 with one of the three parses (`src/driver/Poc.Mod`),
+    as the user chose: `RegenerateInterfaces` checks a module named on the
+    command line with `-strict` as given, its imports still without, and
+    keeps its tree and scope (`KeepChecked`, in its `LibraryMember`) for
+    `DiscoverModule`, which neither parses nor checks it again. On LLVM
+    every such module is kept, as `DiscoverModule` kept them already; on
+    the VAX only the last one checked, so that at most one whole tree
+    waits to be written (`doc/developer/vms-memory.md`, step 5), and
+    `WriteVaxModules` drops it to its header once it is written; the
+    others are checked again by `CheckVaxModule`, as before. The output
+    for item 21's 1000-function program is unchanged on both back ends,
+    and its VAX `-compile` on atla runs 11% fewer instructions (1.763 to
+    1.570 billion). New fixture `poc-strict-compile`: `-compile` and
+    `-library` with `-strict` on both back ends, an import's extension
+    exempt and a parser's error reported once. `poc-verbose` now shows
+    each module's source and its imports' `.sym` files read once, not
+    twice.
+
 ## Ongoing library enhancements
 
 3.  OutStr should have versions of the appropriate procedures that

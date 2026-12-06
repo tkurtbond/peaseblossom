@@ -119,6 +119,11 @@ MODULE Poc;
       path: Libraries.Path; (* its source, or with compiled its .sym *)
       compiled: BOOLEAN; (* given as its .sym and .o (Phase 12 step 2f) or .ll (2g) *)
       objectPath, irPath: Libraries.Path; (* one of them, the other "" *)
+      (* its tree and scope as RegenerateInterfaces checked them, until
+         DiscoverModule takes them, so that it is parsed and checked once
+         more, not twice (KeepChecked); NIL otherwise *)
+      module: SyntaxTree.ModuleNode;
+      scope: SymbolTable.Scope;
       next: LibraryMember
     END;
 
@@ -1302,28 +1307,34 @@ MODULE Poc;
       module: SyntaxTree.ModuleNode; scope: SymbolTable.Scope; imp: SyntaxTree.ImportNode;
       entry: ModuleLists.ModuleList; errorCountBefore: INTEGER;
       savedFileName: ARRAY Diagnostics.fileNameLength + 1 OF CHAR; savedStrict: BOOLEAN;
-      symPath: ModuleLists.SourcePath; member: Libraries.Member;
+      symPath: ModuleLists.SourcePath; member: Libraries.Member; fromLibrary: BOOLEAN;
   BEGIN
-    ModuleInterface.ReadSource(name, buffer, length, found);
     Directories.MakePath(lib.dir, name, symPath); Strcat(symPath, ".sym");
-    IF ~found THEN
-      failed := TRUE; Err.String("poc: cannot read "); Err.String(symPath); Err.Ln;
-      ok := FALSE; RETURN
-    END;
-    COPY(Diagnostics.fileName, savedFileName); COPY(symPath, Diagnostics.fileName);
-    (* -strict is for the command line's module, as in DiscoverModule; a
-       .sym is not its text (Phase 14's "Ongoing bug fixing" 4) *)
-    savedStrict := Diagnostics.strict; Diagnostics.strict := FALSE;
-    errorCountBefore := Diagnostics.errorCount;
-    module := ParseModuleAdapter(buffer, length);
-    IF Diagnostics.errorCount = errorCountBefore THEN
-      scope := SemanticActions.CheckModule(module, ParseModuleAdapter)
-    END;
-    COPY(savedFileName, Diagnostics.fileName); Diagnostics.strict := savedStrict;
-    IF Diagnostics.errorCount > errorCountBefore THEN
-      Err.Int(Diagnostics.errorCount - errorCountBefore, 0);
-      Err.String(" error(s) in "); Err.String(symPath); Err.Ln;
-      ok := FALSE; RETURN
+    (* checked already when another module imported it (PLAN.md, "Ongoing
+       implementation enhancements" 21, step 1) *)
+    IF ~SemanticActions.FindLibraryInterface(name, module, scope) THEN
+      ModuleInterface.ReadSource(name, buffer, length, found);
+      fromLibrary := ModuleInterface.fromLibrary;
+      IF ~found THEN
+        failed := TRUE; Err.String("poc: cannot read "); Err.String(symPath); Err.Ln;
+        ok := FALSE; RETURN
+      END;
+      COPY(Diagnostics.fileName, savedFileName); COPY(symPath, Diagnostics.fileName);
+      (* -strict is for the command line's module, as in DiscoverModule; a
+         .sym is not its text (Phase 14's "Ongoing bug fixing" 4) *)
+      savedStrict := Diagnostics.strict; Diagnostics.strict := FALSE;
+      errorCountBefore := Diagnostics.errorCount;
+      module := ParseModuleAdapter(buffer, length);
+      IF Diagnostics.errorCount = errorCountBefore THEN
+        scope := SemanticActions.CheckModule(module, ParseModuleAdapter)
+      END;
+      COPY(savedFileName, Diagnostics.fileName); Diagnostics.strict := savedStrict;
+      IF Diagnostics.errorCount > errorCountBefore THEN
+        Err.Int(Diagnostics.errorCount - errorCountBefore, 0);
+        Err.String(" error(s) in "); Err.String(symPath); Err.Ln;
+        ok := FALSE; RETURN
+      END;
+      IF fromLibrary THEN SemanticActions.NoteLibraryInterface(module, scope) END
     END;
     imp := module.imports;
     WHILE (imp # NIL) & ok DO
@@ -1365,6 +1376,7 @@ MODULE Poc;
       lib: Libraries.Library; member: LibraryMember;
       symPath, objectPath, irPath: Libraries.Path;
       name: SyntaxTree.Ident;
+      kept: BOOLEAN;
   BEGIN
     IF ~ok THEN RETURN END;
     COPY(moduleName, name);
@@ -1387,7 +1399,14 @@ MODULE Poc;
     IF (member # NIL) & member.compiled THEN
       DiscoverCompiledModule(name, member.path, member.objectPath, member.irPath, modules, tail, ok); RETURN
     END;
-    ReadModuleText(name, buffer, length, found, sourcePath); (* before an import reads another *)
+    (* one named on the command line, which RegenerateInterfaces has
+       parsed and checked and kept (KeepChecked), is not parsed again *)
+    kept := (member # NIL) & (member.scope # NIL);
+    IF kept THEN
+      found := TRUE; COPY(member.path, sourcePath)
+    ELSE
+      ReadModuleText(name, buffer, length, found, sourcePath) (* before an import reads another *)
+    END;
     IF ~found THEN
       (* the checker found its .sym, or it would have stopped there: with
          <Module>.o (Phase 12 step 2f) or <Module>.ll (2g) beside it, a
@@ -1414,13 +1433,18 @@ MODULE Poc;
     COPY(sourcePath, Diagnostics.fileName);
     savedStrict := Diagnostics.strict; Diagnostics.strict := FALSE; (* -strict is for the command line's module *)
     errorCountBefore := Diagnostics.errorCount;
-    Parser.InitParser(parser, buffer, length);
-    IF forVax THEN
+    IF kept THEN
+      (* on the VAX kept whole until it is written (WriteVaxModules) *)
+      module := member.module; scope := member.scope;
+      member.module := NIL; member.scope := NIL
+    ELSIF forVax THEN
       (* doc/developer/vms-memory.md, step 5: a VAX program's module is
          kept as its header, and checked whole when it is written
          (CheckVaxModule); RegenerateInterfaces has checked it already *)
+      Parser.InitParser(parser, buffer, length);
       module := Parser.ParseModuleHeader(parser); scope := NIL
     ELSE
+      Parser.InitParser(parser, buffer, length);
       module := Parser.ParseModule(parser);
       IF Diagnostics.errorCount = errorCountBefore THEN
         scope := SemanticActions.CheckModule(module, ParseModuleAdapter)
@@ -1491,6 +1515,22 @@ MODULE Poc;
     Diagnostics.Error(imp.line, imp.column, message);
     RETURN TRUE
   END ImportCycle;
+
+  (* Keeps module and scope, a module named on the command line as
+     RegenerateInterfaces checked it, for DiscoverModule, which then
+     neither parses nor checks it again. On the VAX only the last one so
+     checked is kept, so that no more than one tree waits to be written
+     (doc/developer/vms-memory.md, step 5); the others are parsed and
+     checked again when they are written (CheckVaxModule). *)
+  PROCEDURE KeepChecked(member: LibraryMember; module: SyntaxTree.ModuleNode; scope: SymbolTable.Scope);
+    VAR other: LibraryMember;
+  BEGIN
+    IF forVax THEN
+      other := members;
+      WHILE other # NIL DO other.module := NIL; other.scope := NIL; other := other.next END
+    END;
+    member.module := module; member.scope := scope
+  END KeepChecked;
 
   (* PLAN.md Phase 9 step 4a: brings <name>.sym (and, first, every
      transitive import's) up to date from real source, post-order, before
@@ -1563,7 +1603,10 @@ MODULE Poc;
     END;
     COPY(Diagnostics.fileName, savedFileName);
     COPY(sourcePath, Diagnostics.fileName); (* the file opened, as DiscoverModule *)
-    savedStrict := Diagnostics.strict; Diagnostics.strict := FALSE; (* as DiscoverModule *)
+    (* -strict is for the modules named on the command line, checked here
+       for good (PLAN.md, "Ongoing bug fixing", 44), not their imports *)
+    savedStrict := Diagnostics.strict;
+    IF member = NIL THEN Diagnostics.strict := FALSE END;
     errorCountBefore := Diagnostics.errorCount; cyclic := FALSE;
     Parser.InitParser(parser, buffer, length);
     module := Parser.ParseModule(parser);
@@ -1603,6 +1646,8 @@ MODULE Poc;
         failed := TRUE; Err.String("poc: cannot write "); Err.String(path); Err.Ln
       END;
       ok := FALSE
+    ELSIF member # NIL THEN
+      KeepChecked(member, module, scope)
     END;
     COPY(savedFileName, Diagnostics.fileName); Diagnostics.strict := savedStrict;
     v.done := TRUE
@@ -2050,6 +2095,13 @@ MODULE Poc;
         END;
         m.usesCollector := VaxCodeGenerator.allocates;
         module := NIL; scope := NIL;
+        IF m.scope # NIL THEN
+          (* one RegenerateInterfaces kept whole (KeepChecked) is dropped
+             too, to its header, as the others are kept *)
+          m.module := SemanticActions.NewModule(m.module.name, m.module.imports, NIL, NIL, NIL,
+                                                m.module.line, m.module.column);
+          m.scope := NIL
+        END;
         MemoryCensus.Take(m.module.name^)
       END;
       m := m.next
@@ -2782,7 +2834,10 @@ MODULE Poc;
      object file (IsObjectFile, in objectFiles), or for vax-dec-vms a
      hand-written .mar (in vaxParts) or a VAX object file (in
      vaxObjectFiles; section 13.1, proposal 6), and a module a library on
-     the path has is refused, or poc -compile's *)
+     the path has is refused, or poc -compile's. Only a source's header is
+     parsed, for its name: RegenerateInterfaces parses and checks the
+     rest, and reports its errors (PLAN.md, "Ongoing implementation
+     enhancements", 21) *)
   PROCEDURE ReadMembers(firstFile: INTEGER; forLibrary: BOOLEAN; VAR ok: BOOLEAN);
     VAR
       file: Libraries.Path; i: INTEGER; member, tail: LibraryMember;
@@ -2834,7 +2889,7 @@ MODULE Poc;
       ELSE
         Diagnostics.Reset(file);
         Parser.InitParser(parser, buffer, length);
-        module := Parser.ParseModule(parser);
+        module := Parser.ParseModuleHeader(parser);
         IF Diagnostics.errorCount > 0 THEN
           Err.Int(Diagnostics.errorCount, 0); Err.String(" error(s)"); Err.Ln; ok := FALSE
         ELSIF FindMember(module.name^) # NIL THEN
@@ -3751,7 +3806,8 @@ MODULE Poc;
   PROCEDURE DeleteIn(dir, name: ARRAY OF CHAR);
     VAR path: Libraries.Path; res: INTEGER;
   BEGIN
-    Directories.MakePath(dir, name, path); Files.Delete(path, res)
+    Directories.MakePath(dir, name, path); Files.Delete(path, res);
+    Libraries.ForgetOwners
   END DeleteIn;
 
   (* The file name copied from the directory from to the directory to,
@@ -3760,6 +3816,7 @@ MODULE Poc;
     VAR source, target: Libraries.Path;
   BEGIN
     Directories.MakePath(from, name, source); Directories.MakePath(to, name, target);
+    Libraries.ForgetOwners;
     IF ~VaxToolchainDriver.CopyText(source, target) THEN
       failed := TRUE; Err.String("poc: cannot copy "); Err.String(source); Err.String(" to ");
       Err.String(to); Err.Ln;
@@ -4465,6 +4522,7 @@ MODULE Poc;
             LLVMBackEnd.SetDebugInfo;
             Libraries.SetDebug(TRUE);
             VaxToolchainDriver.debug := TRUE; (* and for the VMS debugger (Phase 18 step 5b) *)
+            VaxCodeGenerator.describeForDebugger := TRUE;
             INC(i)
           ELSIF arg = "-opt" THEN
             (* Phase 11 D13: the optimization level -build passes clang *)

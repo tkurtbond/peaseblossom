@@ -884,6 +884,21 @@ Those fixed while Phase 18 was current, 8-10, are in
 41. The VAX backend refuses an `&` or `OR` value nested a few deep,
     which a condition takes [fixed]: `doc/history/ongoing-work.md`.
 
+42. The fixture `llvm-platform-files` fails now and then on cymoril
+    (OpenBSD i386) with "poc and voc disagree under -O2": on 2026-10-02
+    (Phase 12 step 5c, then put down to a killed run's leftover
+    `test.sh`) and on 2026-12-06 in item 21's gate for candidate 4, a
+    VAX-only change, after which three reruns of the fixture alone
+    passed. The fixture keeps neither program's output, so what differed
+    is not known; it should keep `voc-O2-output` and `poc-output` on a
+    disagreement, and the next failure then shows which check.
+
+43. On VAX/VMS, `rtl/vax/GarbageCollectedHeap.Mod` made a program
+    fails in the encoder [fixed]: `doc/history/ongoing-work.md`.
+
+44. `poc -strict -compile` and `poc -strict -library` accept an extension
+    the checker finds [fixed]: `doc/history/ongoing-work.md`.
+
 ## Ongoing library enhancements
 
 Additions to the runtime library (`rtl/llvm`) that using poc on other
@@ -1157,6 +1172,455 @@ Those done while Phase 18 was current, 5-7, are in
     whose source, options, poc version and imports' keys hash the same
     (its `.sym` and `.ll` kept); and whether a shared cache is worth its
     cleaning. Not started.
+
+21. Compiling faster, most of all on VAX/VMS (added 2026-12-05, from
+    `doc/developer/performance-comparisons.md`). On the SIMH guest poc
+    compiles the 400-function program of `tools/compile-speed` in 96 s
+    of CPU, 9-25× DEC's compilers, and "hello" in 3.7 s against DEC
+    Ada's 0.1 s. Timed stage by stage there (`-check-syntax`, `-check`,
+    `-emit-vax-object`): parsing 6.9 s, checking 4.9 s, code and object
+    84 s; for hello, checking 1.0 s (reading `Out`'s interfaces) and
+    code and object another 2.7 s, against 0.1 s for an empty module.
+    The same VAX compile on atla (`-target vax-dec-vms`) takes 0.11 s,
+    900× less, where ordinary code runs only about 300× faster there: poc
+    as a VAX program is about 3× slower than the machine explains, in
+    every stage. In order:
+    1. **Read each imported interface once per run.** Compiling hello
+       opens about 150 files on atla: `Out.sym` 6 times, `RealDigits.sym`
+       12, the `.owner` files 10-16 times each, since the driver's steps
+       (`Poc.Mod`'s many `ReadSource`/`ReadModuleSource` calls) each read
+       and parse an import again. Keep each interface's text, and each
+       owner found, for the rest of the run. Expected: hello on the guest
+       from 3.7 s to about 1 s.
+    2. **Hash a scope's names in `SymbolTable`.** `Find` and `FindLocal`
+       search a list, and the checker and both code generators look a
+       name up again at every use, so the time grows with uses ×
+       declarations: on atla `Find`/`FindLocal` are 7% of a VAX compile
+       at 400 procedures, 59% at 1,000 and 84% at 4,000. Names are
+       interned, so a table keyed by the name's pointer, made once a scope
+       has more than a few names, is local to `SymbolTable`.
+    3. **Profile on the guest.** The rest of atla's profile at 400
+       procedures is spread out (the collector about 30%, the lexer
+       about 12%, reading files about 15%), and on the guest those run as
+       poc's own VAX code with VMS's heap settings. DEC's PCA, if the
+       guest has it; else a `$SETIMR` sampler of the PC in poc's runtime,
+       switched on by a logical name. Add the stage timings to
+       `tools/compile-speed` (`vax-bench.sh phases`).
+    4. **Better VAX code from `VaxCodeGenerator`.** It keeps every
+       variable in memory and uses R0-R5 only within one expression;
+       poc's benchmark program runs 2.1× slower than VAX C's on the
+       guest, and poc is itself such a program. Keeping a procedure's
+       most-used locals in R6-R11 first. Needs a design first; speeds up
+       every program poc builds for the VAX too.
+    5. Then, as the profile says: the collector's growth and starting
+       size on VMS, and `-vax-macro32`'s memory (133 s and 63,072 pages
+       against the object path's 95 s and 26,570 for the 400-function
+       program).
+
+    Steps 1 and 2 done 2026-12-05 on the `compile-speed` branch, measured
+    on atla with `-target vax-dec-vms -emit-vax-object`, objects unchanged
+    byte for byte:
+    - Step 1: `SemanticActions` keeps each interface read from a library
+      and checked without an error for the rest of the run
+      (`FindLibraryInterface`, `NoteLibraryInterface`; the driver's
+      `DiscoverLibraryModule` uses it too), and `Libraries.ReadOwner`
+      each `.owner` file it read (forgotten when poc writes, deletes or
+      copies one). The cause was not the driver's steps but each
+      library module's check starting a fresh cache, so re-reading its
+      whole import closure. Hello opens 97 files, not 191: 11 `.sym`
+      files, not 47, and 20 `.owner` files, not 78.
+    - Step 2: a scope of more than 16 names gets chains by
+      `Names.Hash` of the name's text (a pointer has no hash in strict
+      Oberon), doubled as it grows. And `VaxEncoder`'s label table, fixed
+      at 1,021 chains, now doubles too: at 4,000 procedures its chains
+      had grown long. 1,000 procedures: 0.36 s to 0.16 s; 4,000: 6.0 s
+      to 0.77 s, memory the same. The collector is now about half of
+      the profile.
+
+    On the guest (2026-12-05, `tools/compile-speed`'s programs, the
+    branch's V1 from `vax-stages -to v1 -install` against the installed
+    0.17.0, CPU seconds, median of three): hello 3.61 to 1.24; 400
+    functions 97.2 to 104.0 (+7% in all three runs; part may be the
+    build, since 0.17.0 is the release's image); 1,000 functions 279.7
+    to 269.6 (one run). Page faults about 10% fewer for the two big
+    programs. So step 1 works on VMS, and step 2 does nothing there:
+    the big programs' time is elsewhere. The guest has no PCA (no
+    `PCA*` file in `SYS$SYSTEM`, `SYS$LIBRARY` or `SYS$HELP`, no
+    logical name).
+
+    Profile on atla instead (2026-12-05): Stage 2's poc, `perf record
+    --call-graph dwarf` on one performance core, the same VAX compile
+    with `-import-path rtl/vax` (atla has no VAX library, so about 10%
+    is compiling `Out`'s closure; ignore it):
+    - The collector and allocator take 42% of the CPU at 400
+      functions (0.07 s), 53% at 1,000 (0.17 s), 71% at 20,000 (8.0 s).
+      There are 13, 13 and 15 collections, so it is not their number but
+      their size: each traces all live data, and poc keeps every
+      procedure's tree and code alive until the module is written. 40%
+      of `MarkCandidate` is the cache miss reading a block's header.
+      The mark stack overflows a little at 1,000 functions and more at
+      20,000 (`RetraceMarkedBlocks` 5% and 20%).
+    - `VaxTypes.Enter` searches one list of every external name, so is
+      quadratic: 1.8% at 1,000 functions, 8% at 20,000. Hash it as
+      step 2 did `SymbolTable`.
+    - `Lexer.LookupKeyword`, `VaxEncoder.Find`, `VaxOpcodes.Find`: 2-4%
+      each.
+    - Not measured on the guest, but likely worse there: the VAX heap
+      grows to 1.5 times the live data (0.9.0's memory work), not 2, so
+      about twice the collections, and each touches every live page
+      (55,000-60,000 page faults for 400 functions). Step 5's collector
+      settings therefore come before step 4; first confirm with a V1
+      that prints `GarbageCollectedHeap.CollectionCount()` and the time
+      spent collecting, then weigh a bigger starting heap or growth for
+      poc itself against 0.9.0's memory results, and releasing each
+      procedure's tree and code once it is written.
+
+    Confirmed on the guest (2026-12-05, a V1 with a temporary probe, since
+    removed: `LIB$STAT_TIMER`'s CPU time around `CollectNow`, printed with
+    `CollectionCount`, `HeapBytes` and `LiveBytes` at poc's end; one run
+    each):
+
+    | Program        | CPU     | collections | collecting  | heap    | live    |
+    |----------------|---------|-------------|-------------|---------|---------|
+    | hello          | 1.72 s  | 2           | 0.09 s (5%) | 0.8 MB  | 0.3 MB  |
+    | 400 functions  | 101.0 s | 27          | 31.2 s (31%)| 12.7 MB | 8.0 MB  |
+    | 1000 functions | 269.2 s | 29          | 103.5 s (38%)| 27.8 MB | 17.4 MB |
+
+    Twice atla's collections, as the 1.5 growth predicts, but collecting
+    is a third of the time, not the half or more atla showed (whose figure
+    included allocating and zeroing, which the probe does not count). The
+    other two thirds, 70 s and 166 s, are the compiler's own work as poc's
+    VAX code, which step 4 addresses. Growing to twice the live data would
+    save perhaps half the collecting (about 15% of the 400-function
+    compile) for about a third more heap; keeping less live data would
+    save collecting and memory both.
+
+    What is live (2026-12-05, `POC_MEMORY_CENSUS=1` on atla's Stage 2
+    cross-compiling the 400-function program; 64-bit sizes, the VAX's
+    pointers are half as wide). The census after BenchO is written finds
+    8.4 MB live in 108,000 blocks, against 0.2 MB when the module was
+    checked; the guest's last collection found 8.0 MB, so this is the
+    peak during generation. It stays live after the write only because
+    `VaxCodeGenerator`'s globals (`module`, `scope`, `moduleScope`,
+    `names`, `debugRecords`) and `VaxEncoder`'s `module` keep it until
+    the next `GenerateModule`:
+
+    | What                                                   | bytes   | share |
+    |--------------------------------------------------------|---------|-------|
+    | the whole syntax tree (`Designator`, the expression nodes, `AssignStatement`, `IdentDef`, ...) | ~3.7 MB | 45% |
+    | `VaxImage`: `TypeSpec` 673 KB and `Variable` 641 KB (debugger descriptions of ~2,000 variables, made without `-g` too), `Relocation` 385 KB, `LineMark` 346 KB, `Routine` 141 KB, the code bytes 262 KB | ~2.5 MB | 30% |
+    | `VaxInstructions`: 5,645 `Line`s, 10,442 `Specifier`s   | 1.8 MB  | 21%   |
+    | untagged blocks up to 32 bytes (mostly names)          | 0.5 MB  | 6%    |
+
+    Some records are larger than they need be: `TypeSpec`, `FieldSpec`
+    and `Variable` each hold an inline `ARRAY 256 OF CHAR` name, and
+    `VaxImage.Atom` allocates a new 336-byte `TypeSpec` on every call;
+    `Relocation` holds an inline 32-byte name. The 5,645 lines should not
+    be live: with objects and no MACRO-32 each procedure's are dropped
+    once encoded (vms-memory.md step 6), and what holds these (the
+    body's? the symbol lines?) is not yet found.
+
+    What less live data would buy in time. Nearly everything poc
+    allocates while generating stays live (the tree and the image only
+    grow), so with the heap at 1.5 times live the collections come at
+    geometric steps (27 for 400 functions, 29 for 1000), and their
+    marking totals about 3 times the final live size: collecting scales
+    with peak live data (31 s at 8 MB, 103 s at 17.4 MB, more than
+    proportional, paging included). But once each procedure's tree and
+    lines are dropped, live data stays small and level, and the
+    collector's work becomes proportional to the bytes allocated, about
+    2-3 bytes touched per byte allocated, whatever the live size. So
+    keeping less live cuts memory (31 MB virtual peak, 56,000 page faults
+    for 400 functions) and the sweep of a large heap, but cuts collecting
+    only as far as allocation is retained now; allocating less helps in
+    either case. First measure: a temporary counter of bytes allocated
+    in `NEW`, with the collection count and ticks, to learn how much of
+    the allocation is retained, before choosing among these, cheapest
+    first:
+
+    1. The debugger descriptions: one shared `TypeSpec` per atom code,
+       names as `POINTER TO ARRAY OF CHAR` (or interned), and perhaps
+       none without `-g` (checked against the MACRO-32 way, which the
+       object must match): about 1.2 MB to 0.1 MB, in `VaxImage` and
+       `VaxEncoder` alone.
+    2. Find what holds the 5,645 lines and drop them once encoded: up
+       to 1.8 MB.
+    3. Drop each procedure's subtree once it is generated: about 3 of
+       the 3.7 MB. Check first what looks at a procedure later:
+       `ResolveAncestors`, `DeclarationInits`, the `Changes`/`Needed`
+       analysis of nested and enclosing procedures, `-trap-location`'s
+       names. Generating each procedure as it is parsed would go
+       further, but poc checks the whole module first: a restructuring.
+    4. Clear `VaxCodeGenerator`'s and `VaxEncoder`'s module globals once
+       a module is written: trivial; helps a build of many modules (poc's
+       own 44), not a one-module program.
+    5. Inline names in `Relocation` and the encoder's `Label`.
+
+    Candidate 1 done (2026-12-05, before the allocation count): the
+    debugger descriptions are made only under `-g`
+    (`VaxCodeGenerator.describeForDebugger`, set by the driver's `-g`:
+    `DescribeLocal`, `DescribeConstants` and `WriteVariables`' data
+    symbols, which nothing reads without it); `VaxImage.Atom` keeps one
+    `TypeSpec` per code and `Procedure` one in all; and the names of
+    `TypeSpec`, `FieldSpec`, `Variable` and `Routine` are
+    `VaxImage.Text`, a `POINTER TO ARRAY OF CHAR` as long as the name
+    (cut at 255 characters as before). Objects are byte for byte those
+    of `main`'s Stage 2 in 39 compiles, with and without `-g`. atla's
+    census after BenchO is written: 8.41 MB live to 7.00 MB (-17%),
+    `TypeSpec` and `Variable` gone, `Routine` 141 KB to 38 KB; the 5,645
+    `Line`s and 10,442 `Specifier`s remain, so they are not the
+    data-symbol lines (candidate 2).
+
+    On the guest (2026-12-05, the branch's V1 before and after, the
+    one before kept as `DUA1:[USERS.POC.BASE21]`, run alternately, SIMH
+    pinned to atla's performance cores with `taskset -acp 0-15`; CPU
+    seconds, memory in pages):
+
+    | Program        | CPU before          | CPU after           | virtual peak     | working set peak | page faults        |
+    |----------------|---------------------|---------------------|------------------|------------------|--------------------|
+    | hello          | 1.42, 1.39          | 0.88, 1.43          | 8,281 to 8,286   | about the same   | about the same     |
+    | 400 functions  | 127.2, 124.1, 107.1 | 135.3, 113.6, 105.5 | 31,238 to 27,667 (-11%) | about 23,100 to 18,700 (-19%) | about 55,800 to 46,300 (-17%) |
+    | 1000 functions | 283.9, 280.5        | 293.5, 292.0        | 61,002 to 47,621 (-22%) | about 53,000 to 42,400 (-20%) | about 157,500 to 118,700 (-24%) |
+
+    So memory falls as the census said, but time does not measurably:
+    the same image varied by nearly 20% from run to run (107 to 127 s;
+    the afternoon's probe had 101 s), more than the 5% or so a 17% cut
+    in live data could save from collecting a third of the time, and
+    the 1,000-function program was about 3.5% slower after in both
+    pairs, unexplained and inside the noise. The guest's CPU time counts
+    ticks of SIMH's clock, which is calibrated against atla's wall
+    clock, so atla's own load moves it; pinning did not steady it. To
+    see the collector's share, time with the collection probe again
+    (its ticks and live bytes) rather than the total.
+
+    Candidate 2 needs nothing (2026-12-05). The 5,645 lines and 10,442
+    specifiers are the module body's: the benchmark's body is 400
+    statements `total := (total + P390(50)) MOD 1000000`, about 14 lines
+    each, and with an empty body atla's census after the write has none
+    of them (7.00 MB live to 4.56 MB, the body's tree included). A
+    procedure's lines are already encoded and dropped as it is written;
+    the body cannot be until it is done, since its prologue needs its
+    frame size, so it is one list, placed in the initializer at the end.
+    It is live only for that last stretch, and is large only in a program
+    whose body is (as `tools/compile-speed`'s are, so these programs
+    overstate a body's cost). After the write it stays live only through
+    `VaxCodeGenerator`'s globals `first` and `last`, which candidate 4
+    clears. Without the body, the tree is most of what is live (4.56 MB:
+    `Designator`, the expression and statement nodes), then `LineMark`
+    330 KB and `Relocation` 310 KB: candidate 3 next.
+
+    Candidate 3 done (2026-12-05): `VaxCodeGenerator.Procedures` drops
+    each procedure's body (`statements`, `declarations`) once it is
+    generated (`ReleaseBody`). Later readers of a procedure (the module
+    descriptor's commands, `EnterInterface`) read only its heading, and
+    the driver parses and checks a module again before generating it, so
+    nothing reads the body again. Objects are byte for byte those of
+    `main`'s Stage 2 in 39 compiles, with and without `-g`. atla's census
+    after the write: the 400-function program 7.00 MB live to 3.89 MB
+    (-44%; 8.41 MB on `main`), the heap 16.1 MB to 15.0 MB; the
+    1000-function one 21.1 MB live on `main` to 9.86 MB with candidates
+    1 and 3, the heap 55.4 MB to 39.7 MB. What is left after the write is
+    the module body's tree and lines (candidates 2 and 4) and the image.
+    On the guest (2026-12-05, SIMH on atla's P-cores, V1 of each, the
+    runs interleaved; CPU in seconds, the peak virtual size in pages):
+
+    | Program        | Candidate 1         | Candidates 1 and 3  | Change   |
+    |----------------|---------------------|---------------------|----------|
+    | hello          | 1.24, 1.29 s        | 1.23, 1.21 s        | none     |
+    | 400 functions  | 103.2, 101.7, 102.2 | 96.0, 96.7, 97.6    | -5%      |
+    |   peak, faults | 27,667; 45,500      | 21,344; 36,500      | -23%, -20% |
+    | 1000 functions | 282.9, 328.5        | 269.0, 273.2        | -5% to -6% |
+    |   peak, faults | 47,621; 113,800     | 38,160; 92,000      | -20%, -19% |
+
+    (`main`'s peaks were 31,238 and 61,002 pages, so candidates 1 and 3
+    together take a third off the 400-function compile's and over a
+    fifth off the 1000-function one's. The 328.5 s run is an outlier:
+    candidate 1's earlier two were 293.5 and 292.0 s.) Less to trace
+    makes each collection cheaper, yet CPU time falls by only about 5%,
+    so most of the time is spent outside the collector (its share is not
+    yet measured).
+
+    Candidate 4 done (2026-12-06): the driver's `EmitModule` calls
+    `VaxCodeGenerator.ReleaseModule` once a module's files are written,
+    which drops what `GenerateModule` kept in its globals (the tree and
+    scope, `first`/`last` and `out`, the names, strings, descriptors and
+    the rest; `allocates` and the options stay), and `VaxEncoder.Finish`
+    no longer keeps the image it returns. Before, they stayed live until
+    the next module was generated, or to the end. Objects and MACRO-32
+    are byte for byte those of `main`'s Stage 2: 35 of each compiled one
+    to a run, with and without `-g`, and 34 with all of `rtl/vax` in one
+    `-compile`. atla's census after the write: the 400-function program
+    3.89 MB live to 0.82 MB, the 1000-function one 9.86 MB to 2.24 MB;
+    the heap is unchanged (15.0 MB, 39.7 MB), its peak being before the
+    write, so a single-module compile gains nothing in time from it; a
+    build of several modules (poc's own on the guest) no longer carries
+    one module's leftovers through the next one's checking.
+
+    Collecting after candidates 1-4 (2026-12-06, the same temporary
+    probe on a V1 of the branch, since removed, now also counting the
+    sweep's CPU time and every allocation's block bytes; one run each,
+    the earlier probe's figures in brackets):
+
+    | Program        | CPU             | collections | collecting          | of it sweeping | allocated               | heap           | live           |
+    |----------------|-----------------|-------------|---------------------|----------------|-------------------------|----------------|----------------|
+    | hello          | 1.27 s          | 2           | 0.06 s              | 0.01 s         | 0.7 MB, 1,592 blocks    | 0.8 MB         | 0.3 MB         |
+    | 400 functions  | 97.4 s (101.0)  | 31 (27)     | 26.8 s, 27% (31.2)  | 6.2 s          | 41.2 MB, 581,382 blocks | 7.5 MB (12.7)  | 4.7 MB (8.0)   |
+    | 1000 functions | 265.8 s (269.2) | 32 (29)     | 95.6 s, 36% (103.5) | 17.1 s         | 102.8 MB, 1,450,789 blocks | 16.1 MB (27.8) | 10.1 MB (17.4) |
+
+    Peak live data is 40% lower, but collecting only 14% and 8% less, in
+    more collections. As predicted, collecting now follows the bytes
+    allocated: about nine tenths of what poc allocates soon becomes
+    garbage (41 MB allocated, 4.7 MB live at the end), and with the heap
+    grown to 1.5 times the live data a collection comes each time half
+    the live data's size more has been allocated, and costs about the
+    live data's size to mark plus the heap's to sweep. So the
+    collector's total is about the bytes allocated over
+    `growthDivisor`'s margin, whatever the live size. Two ways on, which
+    multiply:
+    - Allocate less: 41 MB, about 100 KB for each procedure of the
+      400-function program, in blocks of 74 bytes on average. Where it
+      goes is not measured yet; a count by type tag on atla (the same
+      compile cross to VAX, the count in `rtl/llvm`'s heap) would say.
+    - Grow the heap to twice the live data (`growthDivisor` 1), for poc
+      on VMS or for every VMS program. Half the collections would save
+      about 13 s of the 400-function compile (14%) and 48 s of the
+      1000-function one (18%), for heaps of about 9.4 MB and 20 MB, still
+      below the 12.7 and 27.8 before candidates 1-4. But the 0.9.0 work
+      measured factor 2 against 1.5 on Stage 1's build
+      (`vms-memory-results.md`, step 7 item 1): 4% less CPU for 55% more
+      page faults; paging eats part of the gain. Measure it on these
+      programs before choosing.
+    The rest, 70.6 s and 170.2 s, is poc's own work outside the
+    collector, unchanged by candidates 1-4 (69.8 s and 165.7 s before):
+    steps 3 and 4.
+
+    What is allocated (2026-12-06, a temporary count by type tag in
+    `rtl/llvm`'s `AllocateFrom`, reported through `MemoryCensus`, since
+    removed; Stage 2 on atla, the 400-function program cross to VAX with
+    `-import-path rtl/vax`, 64-bit sizes; tags `MemoryCensus` does not
+    name found with `nm`). 58.5 MB in 592,000 blocks (the guest's count
+    was 581,000 blocks, 41 MB at its narrower pointers): 11.7 MB until
+    every module is checked, 46.7 MB generating and writing BenchO:
+
+    | What                                                        | bytes   | blocks  | each  |
+    |-------------------------------------------------------------|---------|---------|-------|
+    | `VaxInstructions.Line` (generating)                         | 10.6 MB | 73,676  | 144   |
+    | `VaxInstructions.Specifier` (generating)                    |  9.7 MB | 100,823 | 96    |
+    | `VaxCodeGenerator.Operand` (generating)                     |  8.4 MB | 40,417  | 208   |
+    | `Types.Value` (6.0 MB generating, 2.8 MB checking)          |  8.8 MB | 24,082  | 368   |
+    | the syntax tree and its scopes, BenchO's parsed three times |  ~11 MB |         |       |
+    | `VaxEncoder.Fixup` and `Label`                              |  2.5 MB | 28,832  | 80, 96 |
+    | blocks without a tag up to 64 bytes (names, texts)          |  4.1 MB | 122,000 |       |
+    | `VaxImage.Relocation`, `LineMark`, the rest                 |  ~3 MB  |         |       |
+
+    So, per procedure of the program: 184 lines, 252 specifiers, 101
+    operands and 41 constant values. Where bytes can go:
+    - `Types.Value` holds `realText` inline, `ARRAY stringValueLength +
+      1 OF CHAR`, 256 bytes, for a real numeral's own text, empty in
+      every other value. As a `Lexer.Text` (NIL when empty) a Value is
+      112 bytes, not 368: about 6 MB less here, and on the VAX, whose
+      pointers are narrower but whose 256 bytes are not, about 7 of the
+      41 MB (17%). A change to the front end and both back ends
+      (`realText` in `ConstantEvaluator`, `Types`, `VaxCodeGenerator`,
+      `VaxInstructions`, `VaxEncoder`, `LLVMCodeGenerator`). Most of the
+      generator's 16,405 Values come from `ConstantEvaluator.Evaluate`
+      and `IsConstantExpr`, 33 calls in `VaxCodeGenerator`, which make a
+      new Value each time an expression is asked about.
+    - BenchO is parsed and checked three times: twice before every
+      module is checked (13,601 `Designator`s for each, beside the
+      imports'), and once again by `CheckVaxModule` before generating it
+      (which vms-memory.md step 5 chose, to drop each module's tree
+      between checking and generating). Why twice before is not yet
+      known; one parse is about 3.5 MB. (Found 2026-12-06: `ReadMembers`
+      parsed each file named whole only to learn its module's name, and
+      `RegenerateInterfaces` checked it before `DiscoverModule` or
+      `CheckVaxModule` did again. The second is gone with bug 44
+      (`doc/history/ongoing-work.md`, 44: the last module checked is kept
+      for writing), and `ReadMembers` now parses only the header,
+      `MODULE` and the import list, `RegenerateInterfaces` reporting the
+      rest's errors, so BenchO is parsed once. Its VAX `-compile` on
+      atla: 1.763 billion instructions, 1.562 after bug 44's change, 1.476
+      after this one; the output is unchanged. An error in the header
+      itself now gets only the header's errors, not those that followed
+      from them in the rest of the file.)
+    - `VaxCodeGenerator.Operand` holds `realText` inline too, 33 bytes,
+      used by an immediate real only: about 1.3 MB. (Done 2026-12-06:
+      a `VaxInstructions.Text`, NIL but for an immediate real, made by
+      `RealImmediate` and never changed in place, since an operand
+      copied whole shares it; an integer made real gets its text from
+      `IntegerRealImmediate`. Objects, `-g` objects and MACRO-32 for
+      `rtl/vax`, BenchO and the VAX fixtures with reals, 81 modules,
+      are unchanged, as are the messages. BenchO's VAX `-compile` on
+      atla: 1.476 billion instructions before, 1.444 after.)
+    - The lines and specifiers, 20 MB, are the code itself: fewer only
+      with fewer instructions (step 4), or smaller records.
+
+    `Types.Value.realText` a `Lexer.Text` (2026-12-06): NIL when the
+    value has no numeral, a new text for a negation
+    (`ConstantEvaluator.NegatedRealText`), never changed in place, since
+    a copied Value shares it. Objects, `-g` objects and MACRO-32 for
+    `rtl/vax` and BenchO, and the LLVM IR of every fixture source with
+    a real numeral (728 files), are unchanged; a numeral longer than 255
+    characters is now kept whole, not cut off. V1 on the guest, without
+    the probe (so the collector's share is not measured):
+
+    | Program        | CPU before | CPU after       | page faults      | peak virtual pages |
+    |----------------|------------|-----------------|------------------|--------------------|
+    | 400 functions  | 97.4 s     | 93.1 s (-4.5%)  | 37,665 → 34,506  | 21,348 → 19,903    |
+    | 1000 functions | 265.8 s    | 242.4 s (-8.8%) | 90,503 → 100,879 | 38,227 → 40,128    |
+
+    ("Before" is the run with the probe, whose own cost is small.)
+    Page faults vary from run to run by about a tenth. The higher peak
+    for 1000 functions is where the last collection falls (a trace of
+    every collection, in copies of the tree, before and after): 105.3
+    MB allocated becomes 91.4 (-13%), in 28 collections, not 32, with
+    the same live data, about 6.8 MB, for most of the compile; at the
+    end the live data climbs, from 6.8 MB to over 10, and the last
+    collection, at 89.3 MB, not 102.0, comes later in that climb (10.46
+    MB live, not 9.85), so the heap, never shrunk, ends at 1.5 times
+    that: 16.7 MB, not 15.7, the 1,962 more pages. For 400 functions it
+    fell the other way (6.6 MB, not 7.3). The climb at the end, about
+    3.6 MB, sets the peak: a candidate of its own.
+
+    The climb (2026-12-06, `MemoryCensus.Take` called from
+    `VaxCodeGenerator` through a temporary hook, Stage 2 on atla, the
+    1000-function program, 64-bit sizes): 9.6 MB live after the
+    procedures, 14.7 MB after the module body's statements, 15.2 MB at the
+    end of `GenerateModule`, 9.9 MB after `VaxEncoder.Finish`. The 5.1 MB
+    at the body is its own lines, 14,038 `VaxInstructions.Line` and 26,042
+    `Specifier`s: the body calls each of the 1000 functions, and the init
+    routine is the one routine whose lines are generated whole, then kept
+    until it is emitted at the end, after the tables. Through the
+    procedures, too, live data grows slowly (5.8 to 6.9 MB on the guest):
+    `VaxEncoder`'s `Label` and `Fixup` records (3.4 and 2.4 MB at the end
+    on atla), kept until `Finish`.
+
+    Tried: encoding the init routine aside as soon as it is made, as
+    `AddProcedure` does each procedure, so its lines go before the tables
+    are written. The output is unchanged (objects, `-g`, MACRO-32), but the
+    guest's trace of every collection is identical, collection for
+    collection, and so is the peak (40,134 pages): the last collection
+    falls while the body is still being generated, with its lines all
+    live, which no later encoding can help. Lowering this peak needs the
+    body's lines encoded as they are made (a statement or so at a time),
+    or fewer of them; the encoder's labels and fixups could be resolved
+    and dropped at each routine's end. Neither is done.
+
+    Parsing once (bug 44's change and `ReadMembers`' header-only parse)
+    and `Operand.realText` as a pointer, V1 on the guest (2026-12-06,
+    `37a882f1`, two runs each, without the probe), against the
+    `Types.Value.realText` run above:
+
+    | Program        | CPU before | CPU after               | page faults                | peak virtual pages |
+    |----------------|------------|-------------------------|----------------------------|--------------------|
+    | hello          | 1.52 s     | 1.26, 1.33 s            | 3,130 → 3,114, 2,919       | 8,287 → 8,290      |
+    | 400 functions  | 93.1 s     | 77.5, 76.6 s (-17%)     | 34,506 → 32,973, 34,006    | 19,903 → 21,130    |
+    | 1000 functions | 242.4 s    | 216.4, 215.3 s (-11%)   | 100,879 → 102,252, 103,288 | 40,128 → 40,796    |
+
+    The two runs of each agree within 1.2%, but the earlier run was a
+    different session, so the cut is less certain than that. The peaks
+    rise a little (6% and 2%), likely the last collection falling later
+    again, as with `Types.Value.realText`; not traced.
 
 ## Open design questions
 

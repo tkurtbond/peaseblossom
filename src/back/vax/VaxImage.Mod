@@ -60,6 +60,11 @@ MODULE VaxImage;
 
   TYPE
     Name* = ARRAY nameLength OF CHAR;
+    (* a routine's path, a debugger type's, field's or variable's name, as
+       long as it is (at most pathLength - 1 characters), not in a whole
+       ARRAY pathLength OF CHAR: with one per variable those were most of
+       their bytes (PLAN.md, "Ongoing implementation enhancements" 21) *)
+    Text* = POINTER TO ARRAY OF CHAR;
     Bytes = POINTER TO ARRAY OF CHAR;
 
     Section* = POINTER TO SectionDesc;
@@ -114,12 +119,14 @@ MODULE VaxImage;
        an open array of dimensions dimensions, the first one's length at
        length(AP), the next ones' in the longwords after it, its elements
        base, each of size bytes. index is the object writer's: the DST
-       location it saves a record's place under, 0 before it has one *)
+       location it saves a record's place under, 0 before it has one. An
+       atom and a procedure are shared, one of each for the run (Atom,
+       Procedure): nothing changes one once it is made *)
     TypeSpec* = POINTER TO TypeSpecDesc;
     FieldSpec* = POINTER TO FieldSpecDesc;
     TypeSpecDesc* = RECORD
       kind*, code*: INTEGER;
-      name*: ARRAY pathLength OF CHAR;
+      name*: Text; (* a record's, else NIL *)
       size*, length*: LONGINT;
       dimensions*: INTEGER;
       base*: TypeSpec;
@@ -127,7 +134,7 @@ MODULE VaxImage;
       index*: INTEGER
     END;
     FieldSpecDesc* = RECORD
-      name*: ARRAY pathLength OF CHAR;
+      name*: Text;
       offset*: LONGINT; (* in bytes *)
       type*: TypeSpec;
       next*: FieldSpec
@@ -140,7 +147,7 @@ MODULE VaxImage;
        offset value of section *)
     Variable* = POINTER TO VariableDesc;
     VariableDesc* = RECORD
-      name*: ARRAY pathLength OF CHAR;
+      name*: Text;
       type*: TypeSpec;
       flags*: INTEGER;
       section*: Section; (* NIL unless value is an offset in it *)
@@ -150,7 +157,7 @@ MODULE VaxImage;
 
     Routine* = POINTER TO RoutineDesc;
     RoutineDesc* = RECORD
-      path*: ARRAY pathLength OF CHAR; (* its Oberon name, "Outer.Inner" for a nested procedure *)
+      path*: Text; (* its Oberon name, "Outer.Inner" for a nested procedure *)
       section*: Section;
       offset*, size*: LONGINT;
       prolog*: LONGINT; (* where its entry sequence ends, -1 if that is not known *)
@@ -171,6 +178,23 @@ MODULE VaxImage;
       transferSection*: Section; (* NIL when the module has no transfer address *)
       transferOffset*: LONGINT
     END;
+
+  VAR
+    (* the atoms made so far, by code, and the procedure type, shared *)
+    atoms: ARRAY 256 OF TypeSpec;
+    procedureSpec: TypeSpec;
+
+  (* s, as a Text of its own length, cut to pathLength - 1 characters as
+     the ARRAY pathLength OF CHAR it replaces cut it *)
+  PROCEDURE NewText(s: ARRAY OF CHAR): Text;
+    VAR t: Text; n, i: LONGINT;
+  BEGIN
+    n := 0; WHILE (n < LEN(s)) & (n < pathLength - 1) & (s[n] # 0X) DO INC(n) END;
+    NEW(t, n + 1);
+    FOR i := 0 TO n - 1 DO t[i] := s[i] END;
+    t[n] := 0X;
+    RETURN t
+  END NewText;
 
   PROCEDURE NewModule*(): Module;
     VAR m: Module;
@@ -325,7 +349,7 @@ MODULE VaxImage;
   PROCEDURE AddRoutine*(m: Module; path: ARRAY OF CHAR; section: Section; offset: LONGINT): Routine;
     VAR r: Routine;
   BEGIN
-    NEW(r); COPY(path, r.path); r.section := section; r.offset := offset; r.size := 0; r.prolog := -1;
+    NEW(r); r.path := NewText(path); r.section := section; r.offset := offset; r.size := 0; r.prolog := -1;
     r.lines := NIL; r.lastLine := NIL; r.variables := NIL; r.lastVariable := NIL; r.next := NIL;
     IF m.lastRoutine = NIL THEN m.routines := r ELSE m.lastRoutine.next := r END;
     m.lastRoutine := r;
@@ -352,7 +376,7 @@ MODULE VaxImage;
   PROCEDURE NewType(kind: INTEGER): TypeSpec;
     VAR t: TypeSpec;
   BEGIN
-    NEW(t); t.kind := kind; t.code := 0; t.name := ""; t.size := 0; t.length := 0; t.dimensions := 0;
+    NEW(t); t.kind := kind; t.code := 0; t.name := NIL; t.size := 0; t.length := 0; t.dimensions := 0;
     t.base := NIL; t.fields := NIL; t.lastField := NIL; t.index := 0;
     RETURN t
   END NewType;
@@ -360,7 +384,9 @@ MODULE VaxImage;
   PROCEDURE Atom*(code: INTEGER): TypeSpec;
     VAR t: TypeSpec;
   BEGIN
+    IF (code >= 0) & (code < LEN(atoms)) & (atoms[code] # NIL) THEN RETURN atoms[code] END;
     t := NewType(atomType); t.code := code;
+    IF (code >= 0) & (code < LEN(atoms)) THEN atoms[code] := t END;
     RETURN t
   END Atom;
 
@@ -368,7 +394,7 @@ MODULE VaxImage;
   PROCEDURE Record*(name: ARRAY OF CHAR; size: LONGINT): TypeSpec;
     VAR t: TypeSpec;
   BEGIN
-    t := NewType(recordType); COPY(name, t.name); t.size := size;
+    t := NewType(recordType); t.name := NewText(name); t.size := size;
     RETURN t
   END Record;
 
@@ -376,7 +402,7 @@ MODULE VaxImage;
   PROCEDURE AddField*(r: TypeSpec; name: ARRAY OF CHAR; offset: LONGINT; type: TypeSpec);
     VAR f: FieldSpec;
   BEGIN
-    NEW(f); COPY(name, f.name); f.offset := offset; f.type := type; f.next := NIL;
+    NEW(f); f.name := NewText(name); f.offset := offset; f.type := type; f.next := NIL;
     IF r.lastField = NIL THEN r.fields := f ELSE r.lastField.next := f END;
     r.lastField := f
   END AddField;
@@ -390,7 +416,8 @@ MODULE VaxImage;
 
   PROCEDURE Procedure*(): TypeSpec;
   BEGIN
-    RETURN NewType(procedureType)
+    IF procedureSpec = NIL THEN procedureSpec := NewType(procedureType) END;
+    RETURN procedureSpec
   END Procedure;
 
   PROCEDURE Set*(bits: LONGINT; code: INTEGER): TypeSpec;
@@ -420,7 +447,7 @@ MODULE VaxImage;
                          section: Section; value: LONGINT);
     VAR v: Variable;
   BEGIN
-    NEW(v); COPY(name, v.name); v.type := type; v.flags := flags; v.section := section; v.value := value;
+    NEW(v); v.name := NewText(name); v.type := type; v.flags := flags; v.section := section; v.value := value;
     v.next := NIL;
     IF r = NIL THEN
       IF m.lastVariable = NIL THEN m.variables := v ELSE m.lastVariable.next := v END;

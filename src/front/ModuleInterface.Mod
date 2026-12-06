@@ -237,6 +237,8 @@ MODULE ModuleInterface;
     explainMissingModule*: MissingModuleExplainer;
     (* the .sym file ReadSource* opened last *)
     interfacePath*: ARRAY pathBufferLength OF CHAR;
+    (* TRUE when ReadSource* took that file from a library (libraryLookup) *)
+    fromLibrary*: BOOLEAN;
     (* Phase 12 step 2b: the key of every module whose .sym this run has
        written or read, the latest first *)
     keys: ModuleKey;
@@ -484,6 +486,14 @@ MODULE ModuleInterface;
     COPY(interfaceDir, dir)
   END GetInterfaceDir;
 
+  (* TRUE when ReadSource* would look for moduleName's .sym in a library
+     first (libraryLookup) *)
+  PROCEDURE InLibrary*(moduleName: ARRAY OF CHAR): BOOLEAN;
+    VAR dir: ARRAY searchPathDirLength OF CHAR;
+  BEGIN
+    RETURN (libraryLookup # NIL) & libraryLookup(moduleName, dir)
+  END InLibrary;
+
   PROCEDURE ReadSource*(moduleName: ARRAY OF CHAR; VAR buffer: Lexer.CharBuffer;
                         VAR length: LONGINT; VAR found: BOOLEAN);
     VAR
@@ -502,6 +512,7 @@ MODULE ModuleInterface;
       Directories.MakePath(dir, name, path);
       f := Files.Old(path)
     END;
+    fromLibrary := f # NIL;
     IF (f = NIL) & (interfaceDir[0] # 0X) THEN
       Directories.MakePath(interfaceDir, name, path);
       f := Files.Old(path)

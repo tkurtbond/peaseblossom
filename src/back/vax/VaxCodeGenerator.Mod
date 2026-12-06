@@ -166,7 +166,8 @@ MODULE VaxCodeGenerator;
       constant: Types.Value; (* immediate integer of a constant expression: its value, which
                                 Types.ConstantOperandType types next to a CARD (section 20) *)
       bits, bitsHigh: SET; (* immediate SET, or SYSTEM.SET64's low and high longwords *)
-      realText: ARRAY realTextLength OF CHAR; (* immediate REAL or LONGREAL: its MACRO-32 text (RealConstant) *)
+      realText: VaxInstructions.Text; (* immediate REAL or LONGREAL: its MACRO-32 text (RealConstant),
+                                        never changed in place; else NIL *)
       symbol: VaxTypes.Symbol; (* memory: a variable; empty for the frame *)
       outside: BOOLEAN; (* memory: symbol is another module's, G^symbol (section 7) *)
       offset: LONGINT; (* memory: from symbol, or from FP, AP or baseOp's register *)
@@ -324,6 +325,13 @@ MODULE VaxCodeGenerator;
     (* -trap-location: a trap's message names its file, line, column and
        procedure, as on LLVM (section 14, item 10) *)
     trapLocation*: BOOLEAN;
+    (* poc -g: the debugger's descriptions of variables and constants are
+       made (DataSymbol lines, VaxImage's variables and their types); without
+       it nothing reads them (VaxObjectWriter writes them only for -g, and
+       MACRO-32 does not show them), and they were a sixth of what the
+       400-procedure program of tools/compile-speed kept live (PLAN.md,
+       "Ongoing implementation enhancements" 21) *)
+    describeForDebugger*: BOOLEAN;
     (* the global symbols of every module written in one run, a program's
        or -compile's, or NIL (section 5.1, layer 2, for modules compiled
        from source together): two exports of different modules with one
@@ -612,7 +620,7 @@ MODULE VaxCodeGenerator;
   PROCEDURE NewOperand(kind: INTEGER; t: Types.Type): Operand;
     VAR x: Operand;
   BEGIN
-    NEW(x); x.kind := kind; x.type := t; x.value := 0; x.bits := {}; x.bitsHigh := {}; x.realText[0] := 0X;
+    NEW(x); x.kind := kind; x.type := t; x.value := 0; x.bits := {}; x.bitsHigh := {}; x.realText := NIL;
     x.symbol[0] := 0X; x.outside := FALSE; x.offset := 0; x.slot := -1; x.slots := 0; x.reg := -1;
     x.onAP := FALSE; x.deferred := FALSE; x.baseOp := NIL; x.ownsBase := FALSE;
     x.index := NIL; x.ownsIndex := FALSE;
@@ -632,9 +640,17 @@ MODULE VaxCodeGenerator;
   PROCEDURE RealImmediate(t: Types.Type; text: ARRAY OF CHAR): Operand;
     VAR x: Operand;
   BEGIN
-    x := NewOperand(immediate, t); COPY(text, x.realText);
+    x := NewOperand(immediate, t); x.realText := VaxInstructions.NewText(text);
     RETURN x
   END RealImmediate;
+
+  (* A REAL or LONGREAL immediate of the integer value *)
+  PROCEDURE IntegerRealImmediate(t: Types.Type; value: LONGINT): Operand;
+    VAR text: ARRAY realTextLength OF CHAR;
+  BEGIN
+    IF value = 0 THEN COPY("0.0", text) ELSE text[0] := 0X; AppendInt(text, value) END;
+    RETURN RealImmediate(t, text)
+  END IntegerRealImmediate;
 
   (* What an expression the backend cannot lower gives, so that generating
      goes on to report what else it cannot: nothing is written *)
@@ -682,8 +698,8 @@ MODULE VaxCodeGenerator;
         IF half = 0 THEN spec := VaxInstructions.Hexadecimal(x.bits)
         ELSE spec := VaxInstructions.Hexadecimal(x.bitsHigh)
         END
-      ELSIF x.type = Types.Real THEN spec := VaxInstructions.Real(x.realText, "F")
-      ELSIF x.type = Types.LongReal THEN spec := VaxInstructions.Real(x.realText, "G")
+      ELSIF x.type = Types.Real THEN spec := VaxInstructions.Real(x.realText^, "F")
+      ELSIF x.type = Types.LongReal THEN spec := VaxInstructions.Real(x.realText^, "G")
       ELSIF IsQuad(x) THEN
         (* ASH, not DIV two32: voc's DIV is wrong for a dividend near
            MIN(LONGINT) (vishap-bugs 07), so that the voc-built poc wrote
@@ -734,7 +750,7 @@ MODULE VaxCodeGenerator;
   BEGIN
     IF x.kind # immediate THEN RETURN FALSE
     ELSIF Types.IsSet(x.type) THEN RETURN (x.bits = {}) & (x.bitsHigh = {})
-    ELSIF IsReal(x.type) THEN RETURN x.realText = "0.0"
+    ELSIF IsReal(x.type) THEN RETURN x.realText^ = "0.0"
     ELSE RETURN x.value = 0
     END
   END IsZero;
@@ -1242,10 +1258,9 @@ MODULE VaxCodeGenerator;
       COPY("CVT", op); AppendChar(op, s); AppendChar(op, d);
       Emit2(op, src, dst)
     ELSIF src.kind = immediate THEN
-      IF IsReal(dst.type) & IsReal(src.type) THEN imm := RealImmediate(dst.type, src.realText)
+      IF IsReal(dst.type) & IsReal(src.type) THEN imm := RealImmediate(dst.type, src.realText^)
       ELSIF IsReal(dst.type) THEN
-        imm := RealImmediate(dst.type, ""); AppendInt(imm.realText, src.value);
-        IF src.value = 0 THEN imm.realText := "0.0" END
+        imm := IntegerRealImmediate(dst.type, src.value)
       ELSE imm := Immediate(dst.type, src.value); imm.bits := src.bits; imm.bitsHigh := src.bitsHigh
       END;
       IF IsZero(imm) THEN Op("CLR", d, "", op); Emit1(op, dst)
@@ -2901,7 +2916,7 @@ MODULE VaxCodeGenerator;
     ok := ConstantEvaluator.MaxMinBound(v.type, TRUE, bound);
     IF ConstantEvaluator.vaxHost THEN largest := bound.realVal ELSE largest := bound.realVal / 2.0D0 END;
     magnitude := ABS(v.realVal);
-    i := 0; WHILE v.realText[i] # 0X DO INC(i) END;
+    i := 0; IF v.realText # NIL THEN WHILE v.realText[i] # 0X DO INC(i) END END;
     IF magnitude = 0.0D0 THEN
       COPY("0.0", text)
     ELSIF magnitude = bound.realVal THEN
@@ -2915,7 +2930,7 @@ MODULE VaxCodeGenerator;
       Diagnostics.Error(line, column, message);
       RETURN Dummy()
     ELSIF (i > 0) & (i < realTextLength) THEN
-      COPY(v.realText, text)
+      COPY(v.realText^, text)
     ELSE
       ModuleInterface.FormatReal(v.realVal, FALSE, text, ok)
     END;
@@ -3311,9 +3326,7 @@ MODULE VaxCodeGenerator;
   BEGIN
     IF x.type = t THEN RETURN x
     ELSIF (x.kind = immediate) & ~IsReal(x.type) & ((x.value >= 0) OR ~IsCardinal(x.type)) THEN
-      r := RealImmediate(t, ""); AppendInt(r.realText, x.value);
-      IF x.value = 0 THEN r.realText := "0.0" END;
-      RETURN r
+      RETURN IntegerRealImmediate(t, x.value)
     ELSIF IsCardinal(x.type) & IsQuad(x) THEN
       x := RuntimeOf("POC_CTOG", x, Types.LongReal, line, column);
       IF t = Types.LongReal THEN RETURN x END
@@ -6259,6 +6272,7 @@ MODULE VaxCodeGenerator;
   PROCEDURE DescribeLocal(l: Local; VAR first, last: Instruction);
     VAR type, element: VaxImage.TypeSpec; flags: LONGINT; d: Instruction;
   BEGIN
+    IF ~describeForDebugger THEN RETURN END;
     IF OpenDims(l.obj.type) > 0 THEN
       element := DebugType(OpenBase(l.obj.type));
       IF element = NIL THEN RETURN END;
@@ -6285,6 +6299,7 @@ MODULE VaxCodeGenerator;
     VAR obj: SymbolTable.Object; v: Types.Value; type: INTEGER; value: VaxInstructions.Item;
         d: Instruction; text: ARRAY 64 OF CHAR; ok: BOOLEAN; i: INTEGER;
   BEGIN
+    IF ~describeForDebugger THEN RETURN END;
     WHILE c # NIL DO
       obj := SymbolTable.FindLocal(scope, c.name.name);
       value := NIL;
@@ -6299,8 +6314,8 @@ MODULE VaxCodeGenerator;
         ELSIF v.kind = Types.boolValue THEN
           IF v.boolVal THEN value := VaxInstructions.Number(1) ELSE value := VaxInstructions.Number(0) END
         ELSIF v.kind = Types.realValue THEN
-          i := 0; WHILE v.realText[i] # 0X DO INC(i) END;
-          IF (i > 0) & (i < realTextLength) THEN COPY(v.realText, text)
+          i := 0; IF v.realText # NIL THEN WHILE v.realText[i] # 0X DO INC(i) END END;
+          IF (i > 0) & (i < realTextLength) THEN COPY(v.realText^, text)
           ELSE ModuleInterface.FormatReal(v.realVal, FALSE, text, ok)
           END;
           i := 0;
@@ -6804,9 +6819,24 @@ MODULE VaxCodeGenerator;
     END
   END CollectDescriptors;
 
+  (* pd's body - its statements and its declarations, the procedures
+     nested in it among them - dropped once ProcedureDecl has generated
+     it, so that the collector need not trace it while the rest of the
+     module is generated (PLAN.md, "Ongoing implementation enhancements"
+     21, candidate 3): it was most of what the 400-procedure program kept
+     live. What reads a procedure later (the module descriptor's commands,
+     EnterInterface) reads only its heading, and the driver checks a
+     module again before generating it and drops its tree once it is
+     written (doc/developer/vms-memory.md, step 5), so nothing reads the
+     body again. *)
+  PROCEDURE ReleaseBody(pd: SyntaxTree.ProcDeclNode);
+  BEGIN
+    pd.statements := NIL; pd.declarations := NIL
+  END ReleaseBody;
+
   (* The module's procedures: their symbols entered, two names with one
      symbol an error (section 5) - an external one's linkage name checked
-     instead - then each generated *)
+     instead - then each generated, and its body dropped *)
   PROCEDURE Procedures;
     VAR p: SyntaxTree.ProcDeclNode; full, clash: ARRAY 3 * 256 + 3 OF CHAR; symbol: VaxTypes.Symbol;
         typeObj: SymbolTable.Object; owner: Types.RecordType;
@@ -6850,7 +6880,7 @@ MODULE VaxCodeGenerator;
       p := p.next
     END;
     p := module.declarations.procDecls;
-    WHILE p # NIL DO ProcedureDecl(p); p := p.next END
+    WHILE p # NIL DO ProcedureDecl(p); ReleaseBody(p); p := p.next END
   END Procedures;
 
   (* Every record reached from t that this module declares and the front
@@ -6974,6 +7004,7 @@ MODULE VaxCodeGenerator;
     VAR vd: SyntaxTree.VarDeclNode; nm: SyntaxTree.IdentDefNode; obj: SymbolTable.Object;
         full, clash: ARRAY 2 * 256 + 2 OF CHAR; symbol: VaxTypes.Symbol; text: ARRAY 600 OF CHAR;
         directive: ARRAY 8 OF CHAR; align: LONGINT; ok, header: BOOLEAN; convention: SyntaxTree.Ident;
+        spec: VaxImage.TypeSpec;
   BEGIN
     ok := TRUE; header := FALSE;
     IF module.declarations = NIL THEN RETURN TRUE END;
@@ -7025,8 +7056,11 @@ MODULE VaxCodeGenerator;
           ELSIF align = 8 THEN PutDirective1(".ALIGN", VaxInstructions.Keyword("QUAD"))
           END;
           PutSymbolLabel(symbol, obj.exported);
-          IF DebugType(obj.type) # NIL THEN
-            AppendOut(VaxInstructions.DataSymbol(nm.name^, DebugType(obj.type), staticAddress, VaxInstructions.Number(0)))
+          IF describeForDebugger THEN
+            spec := DebugType(obj.type);
+            IF spec # NIL THEN
+              AppendOut(VaxInstructions.DataSymbol(nm.name^, spec, staticAddress, VaxInstructions.Number(0)))
+            END
           END;
           IF IsSliceScalar(obj.type) THEN
             Op(".BLK", Suffix(obj.type), "", directive);
@@ -7194,10 +7228,10 @@ MODULE VaxCodeGenerator;
     size := VaxTypes.Size(t);
     IF IsReal(t) THEN
       NEW(r); r^ := v^; r.type := t;
-      IF v.kind = Types.intValue THEN r.kind := Types.realValue; r.realVal := v.intVal; r.realText[0] := 0X END;
+      IF v.kind = Types.intValue THEN r.kind := Types.realValue; r.realVal := v.intVal; r.realText := NIL END;
       x := RealConstant(r, 0, 0);
       IF t = Types.Real THEN COPY(".F_FLOATING", directive) ELSE COPY(".G_FLOATING", directive) END;
-      PutDirective1(directive, VaxInstructions.RealNumeral(x.realText))
+      PutDirective1(directive, VaxInstructions.RealNumeral(x.realText^))
     ELSIF Types.IsSet(t) THEN
       PutDirective1(".LONG", VaxInstructions.Hex(v.setLow));
       IF size = 8 THEN PutDirective1(".LONG", VaxInstructions.Hex(v.setHigh)) END
@@ -7558,6 +7592,7 @@ MODULE VaxCodeGenerator;
         ident: ARRAY 40 OF CHAR;
         before, errorsBefore: INTEGER; ok, hasRoots: BOOLEAN; e: External; sc: StringConstant; st: StructuredConstant; where: Where;
         heapInit, stackBase: VaxTypes.Symbol; symbolsFirst, symbolsLast: Instruction;
+        collectorItself: BOOLEAN;
   BEGIN
     module := m; scope := s; moduleScope := s; before := unsupportedCount;
     errorsBefore := Diagnostics.errorCount;
@@ -7608,9 +7643,14 @@ MODULE VaxCodeGenerator;
     ResolveAncestors;
     IF ~DeclareImports() THEN ok := FALSE END;
     IF isMain THEN AddExternal(linesHandler) END;
+    (* the program is the collector itself, whose initializer and
+       SetStackBase are its own, not another module's (PLAN.md, "Ongoing bug
+       fixing", 43) *)
+    collectorItself := module.name^ = collectorModule;
     IF isMain & withCollector THEN
-      IF VaxTypes.MakeInitSymbol(collectorModule, heapInit) THEN AddExternal(heapInit) END;
-      VaxTypes.MakeSymbol("GarbageCollectedHeap.SetStackBase", stackBase); AddExternal(stackBase)
+      IF VaxTypes.MakeInitSymbol(collectorModule, heapInit) & ~collectorItself THEN AddExternal(heapInit) END;
+      VaxTypes.MakeSymbol("GarbageCollectedHeap.SetStackBase", stackBase);
+      IF ~collectorItself THEN AddExternal(stackBase) END
     END;
     IF ~ok OR (unsupportedCount > before) OR (Diagnostics.errorCount > errorsBefore) THEN RETURN FALSE END;
     IF externals # NIL THEN
@@ -7713,12 +7753,19 @@ MODULE VaxCodeGenerator;
       AppendOut(VaxInstructions.RoutineBegin(main));
       PutDirective2(".ENTRY", VaxInstructions.Symbol(main, 0), VaxInstructions.Mask({}));
       PutInstruction2("MOVAB", ExternalRef(linesHandler), DeferredReg(VaxInstructions.fp));
-      IF withCollector THEN
-        PutInstruction2("CALLS", Literal(0), ExternalRef(heapInit));
+      IF withCollector & collectorItself THEN
+        (* its own initializer sets the collector up, then the stack's base *)
+        PutInstruction2("CALLS", Literal(0), LabelRef(init));
         PutInstruction1("PUSHL", Reg(VaxInstructions.fp));
-        PutInstruction2("CALLS", Literal(1), ExternalRef(stackBase))
+        PutInstruction2("CALLS", Literal(1), LabelRef(stackBase))
+      ELSE
+        IF withCollector THEN
+          PutInstruction2("CALLS", Literal(0), ExternalRef(heapInit));
+          PutInstruction1("PUSHL", Reg(VaxInstructions.fp));
+          PutInstruction2("CALLS", Literal(1), ExternalRef(stackBase))
+        END;
+        PutInstruction2("CALLS", Literal(0), LabelRef(init))
       END;
-      PutInstruction2("CALLS", Literal(0), LabelRef(init));
       PutInstruction2("MOVL", Literal(1), Reg(0));
       PutInstruction0("RET");
       AppendOut(VaxInstructions.RoutineEnd());
@@ -7739,6 +7786,24 @@ MODULE VaxCodeGenerator;
   BEGIN
     RETURN out
   END ModuleLines;
+
+  (* What GenerateModule kept of the module it wrote last - its syntax
+     tree and scope, its lines and the tables made from it - dropped,
+     once the driver has written it (ModuleLines, VaxEncoder.Finish), so
+     that the collector need not trace them while the next module is
+     checked and generated, or while the program ends (PLAN.md, "Ongoing
+     implementation enhancements" 21, candidate 4). The options and
+     allocates, which the driver reads after, are kept. *)
+  PROCEDURE ReleaseModule*;
+  BEGIN
+    module := NIL; scope := NIL; moduleScope := NIL; names := NIL;
+    narrowings := NIL; debugRecords := NIL;
+    first := NIL; last := NIL; out := NIL; outLast := NIL; outEncoded := NIL;
+    code := NIL; codeLast := NIL; live := NIL;
+    wheres := NIL; wheresLast := NIL; externals := NIL; homes := NIL;
+    strings := NIL; structureds := NIL; initRecords := NIL; descriptors := NIL;
+    nestedRoot := NIL; nestedSyms := NIL; locals := NIL; resultType := NIL
+  END ReleaseModule;
 
 BEGIN
   unsupportedCount := 0; programNames := NIL;

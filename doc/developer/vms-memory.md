@@ -313,7 +313,9 @@ counted once per importer.
    cannot find an error the first did not (the same source against the
    same `.sym` files), so nothing is reported twice. The LLVM back end
    keeps the whole list as now: it has hosts' memory, and its generator
-   reads the list.
+   reads the list. (Since 2026-12-06 the last module named on the command
+   line that `RegenerateInterfaces` checks is kept whole until it is
+   written, and not checked again: `PLAN.md`, "Ongoing bug fixing", 44.)
 5. **What it should save.** The peak becomes about the largest module's
    own check and generation plus the list of headers: from step 6's
    census, a few MB live where it was 14.7, so a heap of perhaps 10 MB
