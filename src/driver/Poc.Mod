@@ -2834,7 +2834,10 @@ MODULE Poc;
      object file (IsObjectFile, in objectFiles), or for vax-dec-vms a
      hand-written .mar (in vaxParts) or a VAX object file (in
      vaxObjectFiles; section 13.1, proposal 6), and a module a library on
-     the path has is refused, or poc -compile's *)
+     the path has is refused, or poc -compile's. Only a source's header is
+     parsed, for its name: RegenerateInterfaces parses and checks the
+     rest, and reports its errors (PLAN.md, "Ongoing implementation
+     enhancements", 21) *)
   PROCEDURE ReadMembers(firstFile: INTEGER; forLibrary: BOOLEAN; VAR ok: BOOLEAN);
     VAR
       file: Libraries.Path; i: INTEGER; member, tail: LibraryMember;
@@ -2886,7 +2889,7 @@ MODULE Poc;
       ELSE
         Diagnostics.Reset(file);
         Parser.InitParser(parser, buffer, length);
-        module := Parser.ParseModule(parser);
+        module := Parser.ParseModuleHeader(parser);
         IF Diagnostics.errorCount > 0 THEN
           Err.Int(Diagnostics.errorCount, 0); Err.String(" error(s)"); Err.Ln; ok := FALSE
         ELSIF FindMember(module.name^) # NIL THEN

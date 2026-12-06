@@ -1531,7 +1531,18 @@ Those done while Phase 18 was current, 5-7, are in
       imports'), and once again by `CheckVaxModule` before generating it
       (which vms-memory.md step 5 chose, to drop each module's tree
       between checking and generating). Why twice before is not yet
-      known; one parse is about 3.5 MB.
+      known; one parse is about 3.5 MB. (Found 2026-12-06: `ReadMembers`
+      parsed each file named whole only to learn its module's name, and
+      `RegenerateInterfaces` checked it before `DiscoverModule` or
+      `CheckVaxModule` did again. The second is gone with bug 44
+      (`doc/history/ongoing-work.md`, 44: the last module checked is kept
+      for writing), and `ReadMembers` now parses only the header,
+      `MODULE` and the import list, `RegenerateInterfaces` reporting the
+      rest's errors, so BenchO is parsed once. Its VAX `-compile` on
+      atla: 1.763 billion instructions, 1.562 after bug 44's change, 1.476
+      after this one; the output is unchanged. An error in the header
+      itself now gets only the header's errors, not those that followed
+      from them in the rest of the file.)
     - `VaxCodeGenerator.Operand` holds `realText` inline too, 33 bytes,
       used by an immediate real only: about 1.3 MB.
     - The lines and specifiers, 20 MB, are the code itself: fewer only
