@@ -169,8 +169,26 @@ it several times and merge the files.
 | **Phase timings** on the guest: one `-verbose` line per phase (starting the image, reading interfaces, parsing, checking, encoding, writing), timed with `LIB$INIT_TIMER` and `LIB$SHOW_TIMER` | Do first. It takes an afternoon, and it says at once whether "hello"'s 3.6 s is the image's start or `Out`'s interfaces. |
 | **`perf` on atla** of a host poc writing VAX objects | Do as well. Free, and exact for the algorithmic hot spots, though blind to VAX code quality. |
 | **SIMH's instruction history** (`SET CPU HISTORY`) | No. It means typing into the SIMH console, the VAX's operator console, which is ruled out. |
-| **DEC's Performance and Coverage Analyzer** | A layered product, probably not on the guest. If it turns up, it does all of this and more. |
+| **DEC's Performance and Coverage Analyzer** | On the guest since 2026-12-06, but not on every VMS system poc is meant for. Use it where it exists, and to check this profiler (below). |
 | **Instrumenting every procedure** (counting calls and time at entry and exit) | No. It changes the very costs being measured: `CALLS` overhead is one of the suspects. |
+
+**PCA on the guest.** VAX PCA 3.0-8 was installed on the guest on
+2026-12-06, and it works with poc's output. Compile with `-g`, then link
+with the options file that poc's `<M>.COM` writes, but with
+`LINK/DEBUG=SYS$LIBRARY:PCA$OBJ.OBJ` instead of `/DEBUG`. `RUN` then gives
+the collector's prompt (`SET DATAFILE x.PCA`, `SET PC_SAMPLING`, `GO`),
+and `PCA x` analyses the data (`PLOT PROGRAM_ADDRESS BY ROUTINE`,
+`TABULATE PROGRAM_ADDRESS BY LINE`). Both run from a command file through
+`tools/vax-do`. A test program that spends its time in one procedure gave
+all 217 samples to that procedure and to the line of its loop, from poc's
+`-g` records. Routine names appear mangled, and PCA notes
+`%PCA-I-NOTORIGSRC`, as the debugger does. PCA does not make this
+profiler unnecessary: a site that runs poc's programs may not have PCA,
+since it is a separately licensed layered product, and the VMS system
+poc is ultimately meant for cannot have it installed. PCA can
+profile poc on the guest now, and it can cross-check this profiler: on
+the same program, the two profilers' percentages by routine and by line
+should roughly agree.
 
 ## 6. Size, tests and documentation
 
