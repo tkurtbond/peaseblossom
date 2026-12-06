@@ -894,17 +894,7 @@ Those fixed while Phase 18 was current, 8-10, are in
     disagreement, and the next failure then shows which check.
 
 43. On VAX/VMS, `rtl/vax/GarbageCollectedHeap.Mod` made a program
-    (`poc -target vax-dec-vms -emit-vax-object GarbageCollectedHeap.Mod`,
-    and `-emit-vax-image`) fails with three internal errors, "the VAX
-    encoder found G^ of a symbol the module defines" for
-    `GARBAGECOLLECTEDHEAP_INIT` (twice) and `GARBAGECOLLECTEDHEAP_S_EA118OLO`
-    (its `SetStackBase`): the program's start calls the collector's
-    initializer and `SetStackBase` through `G^` as another module's, and
-    here they are the module's own. `-compile`, which makes no program, is
-    unaffected. Found 2026-12-06 in item 21, comparing poc's outputs, and
-    the same before item 21's changes. Nobody should make the collector a
-    program, but poc should say so in words, or make the calls as the
-    module's own.
+    fails in the encoder [fixed]: `doc/history/ongoing-work.md`.
 
 ## Ongoing library enhancements
 

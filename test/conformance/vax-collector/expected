@@ -5,6 +5,14 @@ CollectUse.mar matches expected-vax.mar
 GarbageCollectedHeap.mar matches expected-vax-GarbageCollectedHeap.mar
 CollectUse.image matches expected-vax.image
 GarbageCollectedHeap.image matches expected-vax-GarbageCollectedHeap.image
+GarbageCollectedHeap as a program exit 0
+	.ENTRY	GARBAGECOLLECTEDHEAP_MAIN, ^M<>
+	MOVAB	G^POC_LINES_HANDLER, (FP)
+	CALLS	#0, GARBAGECOLLECTEDHEAP_INIT
+	PUSHL	FP
+	CALLS	#1, GARBAGECOLLECTEDHEAP_S_EA118OLO
+	MOVL	#1, R0
+	RET
 LLVM build -O2 exit 0
 VAX build -O2 exit 0
 LLVM build -OC exit 0

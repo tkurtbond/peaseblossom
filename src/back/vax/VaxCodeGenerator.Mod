@@ -7586,6 +7586,7 @@ MODULE VaxCodeGenerator;
         ident: ARRAY 40 OF CHAR;
         before, errorsBefore: INTEGER; ok, hasRoots: BOOLEAN; e: External; sc: StringConstant; st: StructuredConstant; where: Where;
         heapInit, stackBase: VaxTypes.Symbol; symbolsFirst, symbolsLast: Instruction;
+        collectorItself: BOOLEAN;
   BEGIN
     module := m; scope := s; moduleScope := s; before := unsupportedCount;
     errorsBefore := Diagnostics.errorCount;
@@ -7636,9 +7637,14 @@ MODULE VaxCodeGenerator;
     ResolveAncestors;
     IF ~DeclareImports() THEN ok := FALSE END;
     IF isMain THEN AddExternal(linesHandler) END;
+    (* the program is the collector itself, whose initializer and
+       SetStackBase are its own, not another module's (PLAN.md, "Ongoing bug
+       fixing", 43) *)
+    collectorItself := module.name^ = collectorModule;
     IF isMain & withCollector THEN
-      IF VaxTypes.MakeInitSymbol(collectorModule, heapInit) THEN AddExternal(heapInit) END;
-      VaxTypes.MakeSymbol("GarbageCollectedHeap.SetStackBase", stackBase); AddExternal(stackBase)
+      IF VaxTypes.MakeInitSymbol(collectorModule, heapInit) & ~collectorItself THEN AddExternal(heapInit) END;
+      VaxTypes.MakeSymbol("GarbageCollectedHeap.SetStackBase", stackBase);
+      IF ~collectorItself THEN AddExternal(stackBase) END
     END;
     IF ~ok OR (unsupportedCount > before) OR (Diagnostics.errorCount > errorsBefore) THEN RETURN FALSE END;
     IF externals # NIL THEN
@@ -7741,12 +7747,19 @@ MODULE VaxCodeGenerator;
       AppendOut(VaxInstructions.RoutineBegin(main));
       PutDirective2(".ENTRY", VaxInstructions.Symbol(main, 0), VaxInstructions.Mask({}));
       PutInstruction2("MOVAB", ExternalRef(linesHandler), DeferredReg(VaxInstructions.fp));
-      IF withCollector THEN
-        PutInstruction2("CALLS", Literal(0), ExternalRef(heapInit));
+      IF withCollector & collectorItself THEN
+        (* its own initializer sets the collector up, then the stack's base *)
+        PutInstruction2("CALLS", Literal(0), LabelRef(init));
         PutInstruction1("PUSHL", Reg(VaxInstructions.fp));
-        PutInstruction2("CALLS", Literal(1), ExternalRef(stackBase))
+        PutInstruction2("CALLS", Literal(1), LabelRef(stackBase))
+      ELSE
+        IF withCollector THEN
+          PutInstruction2("CALLS", Literal(0), ExternalRef(heapInit));
+          PutInstruction1("PUSHL", Reg(VaxInstructions.fp));
+          PutInstruction2("CALLS", Literal(1), ExternalRef(stackBase))
+        END;
+        PutInstruction2("CALLS", Literal(0), LabelRef(init))
       END;
-      PutInstruction2("CALLS", Literal(0), LabelRef(init));
       PutInstruction2("MOVL", Literal(1), Reg(0));
       PutInstruction0("RET");
       AppendOut(VaxInstructions.RoutineEnd());

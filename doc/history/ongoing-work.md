@@ -923,6 +923,34 @@ were current are in those phases' records, `doc/history/phases/`.
     `make test-vax` passed (700), and the gate passed on atla, cymoril,
     artos and alerik.
 
+43. **[fixed] On VAX/VMS, `rtl/vax/GarbageCollectedHeap.Mod` made a
+    program fails in the encoder.** Made a program (`poc -target
+    vax-dec-vms -emit-vax-object GarbageCollectedHeap.Mod`, and
+    `-emit-vax-image`) fails with three internal errors, "the VAX encoder
+    found G^ of a symbol the module defines" for
+    `GARBAGECOLLECTEDHEAP_INIT` (twice) and
+    `GARBAGECOLLECTEDHEAP_S_EA118OLO` (its `SetStackBase`): the program's
+    start calls the collector's initializer and `SetStackBase` through
+    `G^` as another module's, and here they are the module's own.
+    `-compile`, which makes no program, is unaffected. Found 2026-12-06 in
+    item 21, comparing poc's outputs, and the same before item 21's
+    changes. Nobody should make the collector a program, but poc should
+    say so in words, or make the calls as the module's own.
+
+    Fixed 2026-12-06 by making the calls as the module's own, as the user
+    chose: when the main module is the collector itself
+    (`collectorModule`), `GenerateModule`
+    (`src/back/vax/VaxCodeGenerator.Mod`) declares neither symbol
+    external, and the program's start calls the module's own initializer,
+    which sets the collector up, then pushes FP and calls `SetStackBase`,
+    both as the module's own, not by `G^`; the initializer is not called a
+    second time. Every other program's start is unchanged. The fixture
+    `vax-collector` now compiles `GarbageCollectedHeap` as a program, to
+    MACRO-32 and an object at once, and its start goes to `result` (poc
+    before the fix exits 1 there). On the guest the MACRO-32 assembled and
+    both it and the object, linked with the installed `POCRTL.EXE`, ran to
+    `%X00000001`.
+
 ## Ongoing library enhancements
 
 3.  OutStr should have versions of the appropriate procedures that

@@ -10,11 +10,20 @@
 # guest-run.com): both must print output.expected. Last, HeapCeiling,
 # built for the VAX only and run there (guest-ceiling.com), whose heap
 # must stop at the ceiling taken from the paging file quota.
+# GarbageCollectedHeap compiled as a program itself (PLAN.md, "Ongoing
+# bug fixing", 43): its start must call its own initializer and
+# SetStackBase as the module's own, not by G^ as another module's, which
+# the encoder refused; the start goes to result.
 . ../../vaxfixture.sh
 rtl=../../../rtl/vax
 rm -f CollectOut.com HeapCeiling.com
 : >result
 vax_mar CollectUse -import-path $rtl
+rm -rf program; mkdir program
+(cd program && poc -target vax-dec-vms -import-path ../$rtl -emit-macro32 -emit-vax-object ../$rtl/GarbageCollectedHeap.Mod >/dev/null 2>&1
+ echo "GarbageCollectedHeap as a program exit $?"
+ sed -n '/_MAIN, /,/RET/p' GarbageCollectedHeap.mar) >>result 2>&1
+rm -rf program
 # Built and run both ways, from MACRO-32 and from poc's objects (vax_build).
 builds() {
 for model in -O2 -OC; do
