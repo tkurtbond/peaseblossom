@@ -893,6 +893,19 @@ Those fixed while Phase 18 was current, 8-10, are in
     is not known; it should keep `voc-O2-output` and `poc-output` on a
     disagreement, and the next failure then shows which check.
 
+43. On VAX/VMS, `rtl/vax/GarbageCollectedHeap.Mod` made a program
+    (`poc -target vax-dec-vms -emit-vax-object GarbageCollectedHeap.Mod`,
+    and `-emit-vax-image`) fails with three internal errors, "the VAX
+    encoder found G^ of a symbol the module defines" for
+    `GARBAGECOLLECTEDHEAP_INIT` (twice) and `GARBAGECOLLECTEDHEAP_S_EA118OLO`
+    (its `SetStackBase`): the program's start calls the collector's
+    initializer and `SetStackBase` through `G^` as another module's, and
+    here they are the module's own. `-compile`, which makes no program, is
+    unaffected. Found 2026-12-06 in item 21, comparing poc's outputs, and
+    the same before item 21's changes. Nobody should make the collector a
+    program, but poc should say so in words, or make the calls as the
+    module's own.
+
 ## Ongoing library enhancements
 
 Additions to the runtime library (`rtl/llvm`) that using poc on other
@@ -1557,6 +1570,30 @@ Those done while Phase 18 was current, 5-7, are in
     that: 16.7 MB, not 15.7, the 1,962 more pages. For 400 functions it
     fell the other way (6.6 MB, not 7.3). The climb at the end, about
     3.6 MB, sets the peak: a candidate of its own.
+
+    The climb (2026-12-06, `MemoryCensus.Take` called from
+    `VaxCodeGenerator` through a temporary hook, Stage 2 on atla, the
+    1000-function program, 64-bit sizes): 9.6 MB live after the
+    procedures, 14.7 MB after the module body's statements, 15.2 MB at the
+    end of `GenerateModule`, 9.9 MB after `VaxEncoder.Finish`. The 5.1 MB
+    at the body is its own lines, 14,038 `VaxInstructions.Line` and 26,042
+    `Specifier`s: the body calls each of the 1000 functions, and the init
+    routine is the one routine whose lines are generated whole, then kept
+    until it is emitted at the end, after the tables. Through the
+    procedures, too, live data grows slowly (5.8 to 6.9 MB on the guest):
+    `VaxEncoder`'s `Label` and `Fixup` records (3.4 and 2.4 MB at the end
+    on atla), kept until `Finish`.
+
+    Tried: encoding the init routine aside as soon as it is made, as
+    `AddProcedure` does each procedure, so its lines go before the tables
+    are written. The output is unchanged (objects, `-g`, MACRO-32), but the
+    guest's trace of every collection is identical, collection for
+    collection, and so is the peak (40,134 pages): the last collection
+    falls while the body is still being generated, with its lines all
+    live, which no later encoding can help. Lowering this peak needs the
+    body's lines encoded as they are made (a statement or so at a time),
+    or fewer of them; the encoder's labels and fixups could be resolved
+    and dropped at each routine's end. Neither is done.
 
 ## Open design questions
 
