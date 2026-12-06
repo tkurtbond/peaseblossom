@@ -380,7 +380,7 @@ MODULE ConstantEvaluator;
       v.kind := Types.realValue;
       IF expr.isLongReal THEN v.type := Types.LongReal ELSE v.type := Types.Real END;
       v.realVal := ParseReal(expr.lexeme^);
-      COPY(expr.lexeme^, v.realText)
+      v.realText := Lexer.NewText(expr.lexeme^)
     ELSIF expr.literalKind = Lexer.charConst THEN
       v.kind := Types.charValue; v.type := Types.Char;
       v.charVal := ParseCharConst(expr.lexeme^)
@@ -560,7 +560,7 @@ MODULE ConstantEvaluator;
      which is also word-size-dependent for those. REAL/LONGREAL (PLAN.md
      Phase 9 step 10) are IEEE 754's largest finite value and its
      negation - see MaxReal/MaxLongReal. The Value carries no numeral
-     (realText stays empty), so a backend emits it from realVal alone, and
+     (realText stays NIL), so a backend emits it from realVal alone, and
      ModuleInterface writes a CONST holding one through FormatReal.
      Returns FALSE (v left unpopulated) for a type MAX/MIN doesn't apply
      to. LLVMCodeGenerator's GenerateMaxMin uses this for every type. *)
@@ -740,30 +740,28 @@ MODULE ConstantEvaluator;
     RETURN result
   END EvaluateAsh;
 
-  (* Types.ValueDesc.realText's own negation: "1.5" becomes "-1.5" and
-     "-1.5" becomes "1.5"; an empty source stays empty (a computed value
-     has no numeral to negate), and a source too long to take one more
-     character is dropped too (empty), which only costs the backend its
-     exact-numeral shortcut, never correctness. *)
-  PROCEDURE NegateRealText(source: ARRAY OF CHAR; VAR negated: ARRAY OF CHAR);
-    VAR i: INTEGER;
+  (* Types.ValueDesc.realText's own negation, a new text: "1.5" becomes
+     "-1.5" and "-1.5" becomes "1.5"; NIL stays NIL (a computed value has
+     no numeral to negate) *)
+  PROCEDURE NegatedRealText(source: Lexer.Text): Lexer.Text;
+    VAR negated: Lexer.Text; i: LONGINT;
   BEGIN
-    negated[0] := 0X;
-    IF source[0] = "-" THEN
+    IF source = NIL THEN
+      negated := NIL
+    ELSIF source[0] = "-" THEN
+      NEW(negated, LEN(source^) - 1);
       i := 1;
       WHILE source[i] # 0X DO negated[i - 1] := source[i]; INC(i) END;
       negated[i - 1] := 0X
-    ELSIF source[0] # 0X THEN
+    ELSE
+      NEW(negated, LEN(source^) + 1);
+      negated[0] := "-";
       i := 0;
-      WHILE source[i] # 0X DO INC(i) END;
-      IF i < LEN(negated) - 1 THEN
-        negated[0] := "-";
-        i := 0;
-        WHILE source[i] # 0X DO negated[i + 1] := source[i]; INC(i) END;
-        negated[i + 1] := 0X
-      END
-    END
-  END NegateRealText;
+      WHILE source[i] # 0X DO negated[i + 1] := source[i]; INC(i) END;
+      negated[i + 1] := 0X
+    END;
+    RETURN negated
+  END NegatedRealText;
 
   (* ---- CONST ORD, ABS, CHR, CAP, ENTIER, LONG, SHORT, ODD ----
 
@@ -859,14 +857,14 @@ MODULE ConstantEvaluator;
      once, straight from its text (DecimalToDouble.ParseSingle), anything
      else, already a single-precision value, as it is *)
   PROCEDURE SingleValue(v: Types.Value): LONGREAL;
-    VAR i: INTEGER; unsigned: ARRAY Types.stringValueLength + 1 OF CHAR;
+    VAR unsigned: Lexer.Text;
   BEGIN
-    IF v.realText[0] = 0X THEN RETURN RoundToSingle(v.realVal)
+    IF v.realText = NIL THEN RETURN RoundToSingle(v.realVal)
     ELSIF v.realText[0] = "-" THEN
-      i := 0; REPEAT unsigned[i] := v.realText[i + 1]; INC(i) UNTIL unsigned[i - 1] = 0X;
-      RETURN -DecimalToDouble.ParseSingle(unsigned)
+      unsigned := NegatedRealText(v.realText);
+      RETURN -DecimalToDouble.ParseSingle(unsigned^)
     ELSE
-      RETURN DecimalToDouble.ParseSingle(v.realText)
+      RETURN DecimalToDouble.ParseSingle(v.realText^)
     END
   END SingleValue;
 
@@ -917,8 +915,8 @@ MODULE ConstantEvaluator;
       ELSIF (x.type = Types.Real) OR (x.type = Types.LongReal) THEN
         NEW(result); result.kind := Types.realValue; result.type := x.type;
         result.realVal := ABS(x.realVal);
-        IF x.realText[0] = "-" THEN NegateRealText(x.realText, result.realText)
-        ELSE COPY(x.realText, result.realText)
+        IF (x.realText # NIL) & (x.realText[0] = "-") THEN result.realText := NegatedRealText(x.realText)
+        ELSE result.realText := x.realText
         END;
         RETURN result
       ELSE
@@ -1490,7 +1488,7 @@ MODULE ConstantEvaluator;
         END;
         NEW(result); result.type := v.type; result.kind := v.kind;
         result.realVal := -v.realVal;
-        NegateRealText(v.realText, result.realText);
+        result.realText := NegatedRealText(v.realText);
         RETURN result
       ELSIF Types.IsSet(v.type) THEN
         (* within the operand's own type - a SET's 0..31, a SET64's 0..63 -
@@ -1921,7 +1919,7 @@ MODULE ConstantEvaluator;
   BEGIN
     NEW(v); v.type := t;
     IF (t = Types.Real) OR (t = Types.LongReal) THEN
-      v.kind := Types.realValue; v.realVal := 0.0; v.realText := "0.0"
+      v.kind := Types.realValue; v.realVal := 0.0; v.realText := Lexer.NewText("0.0")
     ELSIF t = Types.Boolean THEN
       v.kind := Types.boolValue; v.boolVal := FALSE
     ELSIF t = Types.Char THEN
@@ -2029,16 +2027,16 @@ MODULE ConstantEvaluator;
   PROCEDURE AssignedValue(v: Types.Value; t: Types.Type): Types.Value;
     VAR c, from, last: Types.Value; n, i: INTEGER; missing: Types.Field;
   BEGIN
-    IF (v.kind = Types.realValue) & (t = Types.Real) & (v.realText[0] # 0X) THEN
+    IF (v.kind = Types.realValue) & (t = Types.Real) & (v.realText # NIL) THEN
       (* a numeral, rounded once, straight to a REAL: a backend writes the
          value into a constant, where it cannot round the numeral itself *)
       c := CopyValue(v); c.realVal := SingleValue(v);
       (* a zero keeps its numeral, and so its sign *)
-      IF c.realVal # 0.0D0 THEN c.realText := "" END
+      IF c.realVal # 0.0D0 THEN c.realText := NIL END
     ELSIF (v.kind = Types.realValue) & (t = Types.Real) THEN
       c := CopyValue(v); c.realVal := RoundToSingle(v.realVal)
     ELSIF (v.kind = Types.intValue) & ((t = Types.Real) OR (t = Types.LongReal)) THEN
-      NEW(c); c.kind := Types.realValue; c.realVal := v.intVal; c.realText := "";
+      NEW(c); c.kind := Types.realValue; c.realVal := v.intVal; c.realText := NIL;
       IF t = Types.Real THEN c.realVal := RoundToSingle(c.realVal) END
     ELSIF (v.kind = Types.charValue) & IsFixedArray(t) THEN
       NEW(c); c.kind := Types.stringValue; NEW(c.stringVal, 2); c.stringVal[0] := v.charVal; c.stringVal[1] := 0X

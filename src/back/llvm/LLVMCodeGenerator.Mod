@@ -2084,7 +2084,7 @@ MODULE LLVMCodeGenerator;
   (* A REAL/LONGREAL immediate as a Value. numeral is the source text of
      the number the programmer wrote (a literal's lexeme, or
      Types.ValueDesc.realText for a CONST folded from one), empty for a
-     computed CONST, and folded its ParseReal-or-arithmetic value, which
+     computed CONST (whose realText is NIL), and folded its ParseReal-or-arithmetic value, which
      is used when numeral is empty (ConstantEvaluator.ParseReal is
      correctly rounded since Phase 11, so it is the number the programmer
      wrote for a LONGREAL; for a REAL the numeral still goes to LLVM, which
@@ -2792,7 +2792,7 @@ MODULE LLVMCodeGenerator;
     | Types.charValue: RETURN v.charVal = 0X
     | Types.boolValue: RETURN ~v.boolVal
     | Types.setValue: RETURN (v.setLow = {}) & (v.setHigh = {})
-    | Types.realValue: RETURN (v.realVal = 0.0D0) & (v.realText[0] # "-")
+    | Types.realValue: RETURN (v.realVal = 0.0D0) & ((v.realText = NIL) OR (v.realText[0] # "-"))
     | Types.nilValue: RETURN TRUE
     | Types.stringValue: RETURN v.stringVal[0] = 0X
     | Types.structuredValue:
@@ -2820,7 +2820,7 @@ MODULE LLVMCodeGenerator;
       IF t = Types.Real THEN
         rounded := SHORT(x); x := rounded (* through a variable: see RealConstant *)
       END;
-      IF (x = 0.0D0) & (v.kind = Types.realValue) & (v.realText[0] = "-") THEN
+      IF (x = 0.0D0) & (v.kind = Types.realValue) & (v.realText # NIL) & (v.realText[0] = "-") THEN
         COPY("-0.0", text) (* DoubleBitsText cannot tell -0.0 from 0.0 *)
       ELSE
         DoubleBitsText(x, text)
@@ -3415,7 +3415,9 @@ MODULE LLVMCodeGenerator;
       LLVMTypes.TypeString(result.oberonType, cg.sizeModel, result.llvmType);
       result.text[0] := 0X; SetToText(cv, result.oberonType = Types.Set64, result.text)
     ELSIF cv.kind = Types.realValue THEN
-      RealConstant(w, cg, cv.realText, cv.realVal, type = Types.Real, result)
+      IF cv.realText # NIL THEN RealConstant(w, cg, cv.realText^, cv.realVal, type = Types.Real, result)
+      ELSE RealConstant(w, cg, "", cv.realVal, type = Types.Real, result)
+      END
     ELSIF cv.kind = Types.nilValue THEN
       COPY("null", result.text); COPY("ptr", result.llvmType); result.oberonType := Types.NilType
     ELSIF (cv.stringVal[0] # 0X) & (cv.stringVal[1] = 0X) THEN

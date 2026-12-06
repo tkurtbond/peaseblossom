@@ -1531,6 +1531,33 @@ Those done while Phase 18 was current, 5-7, are in
     - The lines and specifiers, 20 MB, are the code itself: fewer only
       with fewer instructions (step 4), or smaller records.
 
+    `Types.Value.realText` a `Lexer.Text` (2026-12-06): NIL when the
+    value has no numeral, a new text for a negation
+    (`ConstantEvaluator.NegatedRealText`), never changed in place, since
+    a copied Value shares it. Objects, `-g` objects and MACRO-32 for
+    `rtl/vax` and BenchO, and the LLVM IR of every fixture source with
+    a real numeral (728 files), are unchanged; a numeral longer than 255
+    characters is now kept whole, not cut off. V1 on the guest, without
+    the probe (so the collector's share is not measured):
+
+    | Program        | CPU before | CPU after       | page faults      | peak virtual pages |
+    |----------------|------------|-----------------|------------------|--------------------|
+    | 400 functions  | 97.4 s     | 93.1 s (-4.5%)  | 37,665 → 34,506  | 21,348 → 19,903    |
+    | 1000 functions | 265.8 s    | 242.4 s (-8.8%) | 90,503 → 100,879 | 38,227 → 40,128    |
+
+    ("Before" is the run with the probe, whose own cost is small.)
+    Page faults vary from run to run by about a tenth. The higher peak
+    for 1000 functions is where the last collection falls (a trace of
+    every collection, in copies of the tree, before and after): 105.3
+    MB allocated becomes 91.4 (-13%), in 28 collections, not 32, with
+    the same live data, about 6.8 MB, for most of the compile; at the
+    end the live data climbs, from 6.8 MB to over 10, and the last
+    collection, at 89.3 MB, not 102.0, comes later in that climb (10.46
+    MB live, not 9.85), so the heap, never shrunk, ends at 1.5 times
+    that: 16.7 MB, not 15.7, the 1,962 more pages. For 400 functions it
+    fell the other way (6.6 MB, not 7.3). The climb at the end, about
+    3.6 MB, sets the peak: a candidate of its own.
+
 ## Open design questions
 
 None at present.

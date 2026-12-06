@@ -267,15 +267,17 @@ MODULE Types;
       realVal*: LONGREAL;
       (* PLAN.md Phase 9 step 2: for a realValue folded from a bare numeral
          (optionally unary-minus'd), that numeral's own source text, in
-         Oberon syntax ("1.5D-3", "-2.0"); empty for a value computed by
-         arithmetic. realVal is a correctly rounded LONGREAL (Phase 11:
+         Oberon syntax ("1.5D-3", "-2.0"); NIL for a value computed by
+         arithmetic (never empty: a pointer, not a 256-character array, since
+         most Values hold no real and a Value is made for every constant
+         operand; shared, never changed in place, as stringVal). realVal is a correctly rounded LONGREAL (Phase 11:
          ConstantEvaluator.ParseReal is exact), but a REAL numeral must be
          rounded once, straight to single precision, which a value already
          rounded to double cannot give, and a decimal string is the one thing
          LLVM reads exactly - so a backend that wants the number the
          programmer actually wrote reads this instead, and only falls back to
          realVal for a computed value. *)
-      realText*: ARRAY stringValueLength + 1 OF CHAR;
+      realText*: Lexer.Text;
       boolVal*: BOOLEAN;
       charVal*: CHAR;
       (* a string constant's text, as long as it is (Phase 14's "Ongoing bug

@@ -2908,7 +2908,7 @@ MODULE VaxCodeGenerator;
     ok := ConstantEvaluator.MaxMinBound(v.type, TRUE, bound);
     IF ConstantEvaluator.vaxHost THEN largest := bound.realVal ELSE largest := bound.realVal / 2.0D0 END;
     magnitude := ABS(v.realVal);
-    i := 0; WHILE v.realText[i] # 0X DO INC(i) END;
+    i := 0; IF v.realText # NIL THEN WHILE v.realText[i] # 0X DO INC(i) END END;
     IF magnitude = 0.0D0 THEN
       COPY("0.0", text)
     ELSIF magnitude = bound.realVal THEN
@@ -2922,7 +2922,7 @@ MODULE VaxCodeGenerator;
       Diagnostics.Error(line, column, message);
       RETURN Dummy()
     ELSIF (i > 0) & (i < realTextLength) THEN
-      COPY(v.realText, text)
+      COPY(v.realText^, text)
     ELSE
       ModuleInterface.FormatReal(v.realVal, FALSE, text, ok)
     END;
@@ -6308,8 +6308,8 @@ MODULE VaxCodeGenerator;
         ELSIF v.kind = Types.boolValue THEN
           IF v.boolVal THEN value := VaxInstructions.Number(1) ELSE value := VaxInstructions.Number(0) END
         ELSIF v.kind = Types.realValue THEN
-          i := 0; WHILE v.realText[i] # 0X DO INC(i) END;
-          IF (i > 0) & (i < realTextLength) THEN COPY(v.realText, text)
+          i := 0; IF v.realText # NIL THEN WHILE v.realText[i] # 0X DO INC(i) END END;
+          IF (i > 0) & (i < realTextLength) THEN COPY(v.realText^, text)
           ELSE ModuleInterface.FormatReal(v.realVal, FALSE, text, ok)
           END;
           i := 0;
@@ -7222,7 +7222,7 @@ MODULE VaxCodeGenerator;
     size := VaxTypes.Size(t);
     IF IsReal(t) THEN
       NEW(r); r^ := v^; r.type := t;
-      IF v.kind = Types.intValue THEN r.kind := Types.realValue; r.realVal := v.intVal; r.realText[0] := 0X END;
+      IF v.kind = Types.intValue THEN r.kind := Types.realValue; r.realVal := v.intVal; r.realText := NIL END;
       x := RealConstant(r, 0, 0);
       IF t = Types.Real THEN COPY(".F_FLOATING", directive) ELSE COPY(".G_FLOATING", directive) END;
       PutDirective1(directive, VaxInstructions.RealNumeral(x.realText))
