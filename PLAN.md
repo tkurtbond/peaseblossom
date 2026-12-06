@@ -1450,6 +1450,87 @@ Those done while Phase 18 was current, 5-7, are in
     build of several modules (poc's own on the guest) no longer carries
     one module's leftovers through the next one's checking.
 
+    Collecting after candidates 1-4 (2026-12-06, the same temporary
+    probe on a V1 of the branch, since removed, now also counting the
+    sweep's CPU time and every allocation's block bytes; one run each,
+    the earlier probe's figures in brackets):
+
+    | Program        | CPU             | collections | collecting          | of it sweeping | allocated               | heap           | live           |
+    |----------------|-----------------|-------------|---------------------|----------------|-------------------------|----------------|----------------|
+    | hello          | 1.27 s          | 2           | 0.06 s              | 0.01 s         | 0.7 MB, 1,592 blocks    | 0.8 MB         | 0.3 MB         |
+    | 400 functions  | 97.4 s (101.0)  | 31 (27)     | 26.8 s, 27% (31.2)  | 6.2 s          | 41.2 MB, 581,382 blocks | 7.5 MB (12.7)  | 4.7 MB (8.0)   |
+    | 1000 functions | 265.8 s (269.2) | 32 (29)     | 95.6 s, 36% (103.5) | 17.1 s         | 102.8 MB, 1,450,789 blocks | 16.1 MB (27.8) | 10.1 MB (17.4) |
+
+    Peak live data is 40% lower, but collecting only 14% and 8% less, in
+    more collections. As predicted, collecting now follows the bytes
+    allocated: about nine tenths of what poc allocates soon becomes
+    garbage (41 MB allocated, 4.7 MB live at the end), and with the heap
+    grown to 1.5 times the live data a collection comes each time half
+    the live data's size more has been allocated, and costs about the
+    live data's size to mark plus the heap's to sweep. So the
+    collector's total is about the bytes allocated over
+    `growthDivisor`'s margin, whatever the live size. Two ways on, which
+    multiply:
+    - Allocate less: 41 MB, about 100 KB for each procedure of the
+      400-function program, in blocks of 74 bytes on average. Where it
+      goes is not measured yet; a count by type tag on atla (the same
+      compile cross to VAX, the count in `rtl/llvm`'s heap) would say.
+    - Grow the heap to twice the live data (`growthDivisor` 1), for poc
+      on VMS or for every VMS program. Half the collections would save
+      about 13 s of the 400-function compile (14%) and 48 s of the
+      1000-function one (18%), for heaps of about 9.4 MB and 20 MB, still
+      below the 12.7 and 27.8 before candidates 1-4. But the 0.9.0 work
+      measured factor 2 against 1.5 on Stage 1's build
+      (`vms-memory-results.md`, step 7 item 1): 4% less CPU for 55% more
+      page faults; paging eats part of the gain. Measure it on these
+      programs before choosing.
+    The rest, 70.6 s and 170.2 s, is poc's own work outside the
+    collector, unchanged by candidates 1-4 (69.8 s and 165.7 s before):
+    steps 3 and 4.
+
+    What is allocated (2026-12-06, a temporary count by type tag in
+    `rtl/llvm`'s `AllocateFrom`, reported through `MemoryCensus`, since
+    removed; Stage 2 on atla, the 400-function program cross to VAX with
+    `-import-path rtl/vax`, 64-bit sizes; tags `MemoryCensus` does not
+    name found with `nm`). 58.5 MB in 592,000 blocks (the guest's count
+    was 581,000 blocks, 41 MB at its narrower pointers): 11.7 MB until
+    every module is checked, 46.7 MB generating and writing BenchO:
+
+    | What                                                        | bytes   | blocks  | each  |
+    |-------------------------------------------------------------|---------|---------|-------|
+    | `VaxInstructions.Line` (generating)                         | 10.6 MB | 73,676  | 144   |
+    | `VaxInstructions.Specifier` (generating)                    |  9.7 MB | 100,823 | 96    |
+    | `VaxCodeGenerator.Operand` (generating)                     |  8.4 MB | 40,417  | 208   |
+    | `Types.Value` (6.0 MB generating, 2.8 MB checking)          |  8.8 MB | 24,082  | 368   |
+    | the syntax tree and its scopes, BenchO's parsed three times |  ~11 MB |         |       |
+    | `VaxEncoder.Fixup` and `Label`                              |  2.5 MB | 28,832  | 80, 96 |
+    | blocks without a tag up to 64 bytes (names, texts)          |  4.1 MB | 122,000 |       |
+    | `VaxImage.Relocation`, `LineMark`, the rest                 |  ~3 MB  |         |       |
+
+    So, per procedure of the program: 184 lines, 252 specifiers, 101
+    operands and 41 constant values. Where bytes can go:
+    - `Types.Value` holds `realText` inline, `ARRAY stringValueLength +
+      1 OF CHAR`, 256 bytes, for a real numeral's own text, empty in
+      every other value. As a `Lexer.Text` (NIL when empty) a Value is
+      112 bytes, not 368: about 6 MB less here, and on the VAX, whose
+      pointers are narrower but whose 256 bytes are not, about 7 of the
+      41 MB (17%). A change to the front end and both back ends
+      (`realText` in `ConstantEvaluator`, `Types`, `VaxCodeGenerator`,
+      `VaxInstructions`, `VaxEncoder`, `LLVMCodeGenerator`). Most of the
+      generator's 16,405 Values come from `ConstantEvaluator.Evaluate`
+      and `IsConstantExpr`, 33 calls in `VaxCodeGenerator`, which make a
+      new Value each time an expression is asked about.
+    - BenchO is parsed and checked three times: twice before every
+      module is checked (13,601 `Designator`s for each, beside the
+      imports'), and once again by `CheckVaxModule` before generating it
+      (which vms-memory.md step 5 chose, to drop each module's tree
+      between checking and generating). Why twice before is not yet
+      known; one parse is about 3.5 MB.
+    - `VaxCodeGenerator.Operand` holds `realText` inline too, 33 bytes,
+      used by an immediate real only: about 1.3 MB.
+    - The lines and specifiers, 20 MB, are the code itself: fewer only
+      with fewer instructions (step 4), or smaller records.
+
 ## Open design questions
 
 None at present.
