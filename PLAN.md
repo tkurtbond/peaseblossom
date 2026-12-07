@@ -1695,9 +1695,13 @@ Those done while Phase 18 was current, 5-7, are in
     not traced.
 
     Next candidate, before the collector: the same hashes on wider
-    limbs (four 16-bit ones, whose products and carries fit 32 bits;
-    which type holds them is open, since `INTEGER` is 16 bits under
-    `-O2` and `LONGINT` a quadword under `-OC`), the XOR by a
+    limbs (four 16-bit ones in `INTEGER`s, whose products and carries
+    fit its 32 bits under `-OC`, so longword `MULL`s and `ADDL`s, not
+    `POC_HMUL` calls; poc is only ever built under `-OC`, which its
+    64-bit `LONGINT` arithmetic already needs, and under `-O2` the code
+    need only type-check, `make check-o2`, so a comment at the
+    procedure says it is right only where `INTEGER` has 32 bits), the
+    XOR by a
     table or `SET`s rather than bit by bit, one shared procedure for
     both modules, and fewer calls if the trace shows repeats; every
     key and mangled name unchanged, which the fixtures' expected `.mar`
