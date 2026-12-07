@@ -20,6 +20,8 @@ llvm-declarations-after-procedures client.mod -OC
 llvm-guard-assignment-target target.mod -O2
 llvm-hex-pattern-literals hexpatterns.mod -O2
 llvm-hex-pattern-literals hexpatterns.mod -OC
+llvm-jump-conditions conditions.mod -O2
+llvm-jump-conditions conditions.mod -OC
 llvm-large-records largerecords.mod -O2
 llvm-large-records largerecords.mod -OC
 llvm-long-short-width longshort.mod -O2

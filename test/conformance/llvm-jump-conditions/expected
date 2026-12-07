@@ -1,0 +1,736 @@
+== -O2
+IN -2 F
+ F
+ F
+IN -1 F
+ F
+ F
+IN 0 T
+ T
+ T
+IN 1 F
+ F
+ F
+IN 5 T
+ T
+ T
+IN 6 F
+ F
+ F
+IN 30 F
+ F
+ F
+IN 31 T
+ T
+ T
+IN 32 F
+ F
+ F
+IN 33 F
+ F
+ F
+IN const 0 T
+IN const 0 T
+IN const 0 T
+IN const 5 T
+IN const 5 T
+IN const 5 T
+IN const 6 F
+IN const 6 F
+IN const 6 F
+IN const 31 T
+IN const 31 T
+IN const 31 T
+IN const 32 F
+IN const 32 F
+IN const 32 F
+IN const -1 F
+IN const -1 F
+IN const -1 F
+IN literal 5 T
+IN literal 6 F
+IN literal ~31 F
+IN constant set T
+IN {i} F
+SHORTINT IN T
+ORD IN T
+IN64 -1 F
+ F
+IN64 0 T
+ T
+IN64 1 F
+ F
+IN64 5 T
+ T
+IN64 30 F
+ F
+IN64 31 T
+ T
+IN64 32 T
+ T
+IN64 33 F
+ F
+IN64 39 F
+ F
+IN64 40 T
+ T
+IN64 41 F
+ F
+IN64 62 F
+ F
+IN64 63 T
+ T
+IN64 64 F
+ F
+IN64 65 F
+ F
+IN64 const 32 T
+IN64 const 32 T
+IN64 const 64 F
+IN64 const 64 F
+IN64 literal 40 T
+IN64 literal 41 F
+IN64 literal 3 F
+IN huge 63 T
+IN huge 63 T
+IN huge 40 T
+IN huge 40 T
+IN huge -1 F
+IN huge -1 F
+IN huge 1E11 F
+IN huge 1E11 F
+IN huge 2^32+5 F
+IN huge 2^32+5 F
+IN64 constant set T
+ODD 0 F
+ODD 0 F
+ODD 0 F
+ODD 1 T
+ODD 1 T
+ODD 1 T
+ODD -1 T
+ODD -1 T
+ODD -1 T
+ODD -2 F
+ODD -2 F
+ODD -2 F
+ODD 2^32+1 T
+ODD 2^32+1 T
+ODD 2^32+1 T
+ODD 2^32 F
+ODD 2^32 F
+ODD 2^32 F
+ODD si T
+ODD i F
+~ODD li F
+ODD h F
+ODD g T
+ODD ORD T
+ODD ints[3] T
+ODD values[2] T
+relations 1 2
+  = F
+  = F
+  = F
+  # T
+  # T
+  < T
+  < T
+  <= T
+  <= T
+  > F
+  > F
+  >= F
+  >= F
+relations 2 1
+  = F
+  = F
+  = F
+  # T
+  # T
+  < F
+  < F
+  <= F
+  <= F
+  > T
+  > T
+  >= T
+  >= T
+relations 3 3
+  = T
+  = T
+  = T
+  # F
+  # F
+  < F
+  < F
+  <= T
+  <= T
+  > F
+  > F
+  >= T
+  >= T
+relations -1 1
+  = F
+  = F
+  = F
+  # T
+  # T
+  < T
+  < T
+  <= T
+  <= T
+  > F
+  > F
+  >= F
+  >= F
+relations 1 -1
+  = F
+  = F
+  = F
+  # T
+  # T
+  < F
+  < F
+  <= F
+  <= F
+  > T
+  > T
+  >= T
+  >= T
+relations 4294967296 4294967295
+  = F
+  = F
+  = F
+  # T
+  # T
+  < F
+  < F
+  <= F
+  <= F
+  > T
+  > T
+  >= T
+  >= T
+relations 4294967295 4294967296
+  = F
+  = F
+  = F
+  # T
+  # T
+  < T
+  < T
+  <= T
+  <= T
+  > F
+  > F
+  >= F
+  >= F
+relations -4294967296 -4294967295
+  = F
+  = F
+  = F
+  # T
+  # T
+  < T
+  < T
+  <= T
+  <= T
+  > F
+  > F
+  >= F
+  >= F
+relations 10000000000 10000000000
+  = T
+  = T
+  = T
+  # F
+  # F
+  < F
+  < F
+  <= T
+  <= T
+  > F
+  > F
+  >= T
+  >= T
+relations 10000000001 10000000000
+  = F
+  = F
+  = F
+  # T
+  # T
+  < F
+  < F
+  <= F
+  <= F
+  > T
+  > T
+  >= T
+  >= T
+relations -9223372036854775808 9223372036854775807
+  = F
+  = F
+  = F
+  # T
+  # T
+  < T
+  < T
+  <= T
+  <= T
+  > F
+  > F
+  >= F
+  >= F
+card relations FFFFFFFFFFFFFFFF 1
+  = F
+  # T
+  < F
+  < F
+  <= F
+  > T
+  > T
+  >= T
+card relations 1 FFFFFFFFFFFFFFFF
+  = F
+  # T
+  < T
+  < T
+  <= T
+  > F
+  > F
+  >= F
+card relations FFFFFFFFFFFFFFFF FFFFFFFFFFFFFFFF
+  = T
+  # F
+  < F
+  < F
+  <= T
+  > F
+  > F
+  >= T
+card relations 174876E800 174876E800
+  = T
+  # F
+  < F
+  < F
+  <= T
+  > F
+  > F
+  >= T
+card relations 174876E800 FFFFFFFF
+  = F
+  # T
+  < F
+  < F
+  <= F
+  > T
+  > T
+  >= T
+card relations FFFFFFFF 174876E800
+  = F
+  # T
+  < T
+  < T
+  <= T
+  > F
+  > F
+  >= F
+h = 5 T
+h # 5 F
+4 < h < 6 T
+h outside F
+IS base F
+IS base F
+IS base F
+IS derived T
+IS derived T
+IS derived T
+IS other F
+IS other F
+IS other F
+IS derived k=8 T
+IS derived k=8 T
+IS derived k=8 F
+IS record base F
+IS record base F
+IS record derived T
+IS record derived T
+IS record other F
+IS record other F
+IS b T
+while IN 3
+repeat IN 1 1
+while ODD 5
+while HUGEINT < 4
+repeat HUGEINT >= 5
+for mixed 6
+done
+== -OC
+IN -2 F
+ F
+ F
+IN -1 F
+ F
+ F
+IN 0 T
+ T
+ T
+IN 1 F
+ F
+ F
+IN 5 T
+ T
+ T
+IN 6 F
+ F
+ F
+IN 30 F
+ F
+ F
+IN 31 T
+ T
+ T
+IN 32 F
+ F
+ F
+IN 33 F
+ F
+ F
+IN const 0 T
+IN const 0 T
+IN const 0 T
+IN const 5 T
+IN const 5 T
+IN const 5 T
+IN const 6 F
+IN const 6 F
+IN const 6 F
+IN const 31 T
+IN const 31 T
+IN const 31 T
+IN const 32 F
+IN const 32 F
+IN const 32 F
+IN const -1 F
+IN const -1 F
+IN const -1 F
+IN literal 5 T
+IN literal 6 F
+IN literal ~31 F
+IN constant set T
+IN {i} F
+SHORTINT IN T
+ORD IN T
+IN64 -1 F
+ F
+IN64 0 T
+ T
+IN64 1 F
+ F
+IN64 5 T
+ T
+IN64 30 F
+ F
+IN64 31 T
+ T
+IN64 32 T
+ T
+IN64 33 F
+ F
+IN64 39 F
+ F
+IN64 40 T
+ T
+IN64 41 F
+ F
+IN64 62 F
+ F
+IN64 63 T
+ T
+IN64 64 F
+ F
+IN64 65 F
+ F
+IN64 const 32 T
+IN64 const 32 T
+IN64 const 64 F
+IN64 const 64 F
+IN64 literal 40 T
+IN64 literal 41 F
+IN64 literal 3 F
+IN huge 63 T
+IN huge 63 T
+IN huge 40 T
+IN huge 40 T
+IN huge -1 F
+IN huge -1 F
+IN huge 1E11 F
+IN huge 1E11 F
+IN huge 2^32+5 F
+IN huge 2^32+5 F
+IN64 constant set T
+ODD 0 F
+ODD 0 F
+ODD 0 F
+ODD 1 T
+ODD 1 T
+ODD 1 T
+ODD -1 T
+ODD -1 T
+ODD -1 T
+ODD -2 F
+ODD -2 F
+ODD -2 F
+ODD 2^32+1 T
+ODD 2^32+1 T
+ODD 2^32+1 T
+ODD 2^32 F
+ODD 2^32 F
+ODD 2^32 F
+ODD si T
+ODD i F
+~ODD li F
+ODD h F
+ODD g T
+ODD ORD T
+ODD ints[3] T
+ODD values[2] T
+relations 1 2
+  = F
+  = F
+  = F
+  # T
+  # T
+  < T
+  < T
+  <= T
+  <= T
+  > F
+  > F
+  >= F
+  >= F
+relations 2 1
+  = F
+  = F
+  = F
+  # T
+  # T
+  < F
+  < F
+  <= F
+  <= F
+  > T
+  > T
+  >= T
+  >= T
+relations 3 3
+  = T
+  = T
+  = T
+  # F
+  # F
+  < F
+  < F
+  <= T
+  <= T
+  > F
+  > F
+  >= T
+  >= T
+relations -1 1
+  = F
+  = F
+  = F
+  # T
+  # T
+  < T
+  < T
+  <= T
+  <= T
+  > F
+  > F
+  >= F
+  >= F
+relations 1 -1
+  = F
+  = F
+  = F
+  # T
+  # T
+  < F
+  < F
+  <= F
+  <= F
+  > T
+  > T
+  >= T
+  >= T
+relations 4294967296 4294967295
+  = F
+  = F
+  = F
+  # T
+  # T
+  < F
+  < F
+  <= F
+  <= F
+  > T
+  > T
+  >= T
+  >= T
+relations 4294967295 4294967296
+  = F
+  = F
+  = F
+  # T
+  # T
+  < T
+  < T
+  <= T
+  <= T
+  > F
+  > F
+  >= F
+  >= F
+relations -4294967296 -4294967295
+  = F
+  = F
+  = F
+  # T
+  # T
+  < T
+  < T
+  <= T
+  <= T
+  > F
+  > F
+  >= F
+  >= F
+relations 10000000000 10000000000
+  = T
+  = T
+  = T
+  # F
+  # F
+  < F
+  < F
+  <= T
+  <= T
+  > F
+  > F
+  >= T
+  >= T
+relations 10000000001 10000000000
+  = F
+  = F
+  = F
+  # T
+  # T
+  < F
+  < F
+  <= F
+  <= F
+  > T
+  > T
+  >= T
+  >= T
+relations -9223372036854775808 9223372036854775807
+  = F
+  = F
+  = F
+  # T
+  # T
+  < T
+  < T
+  <= T
+  <= T
+  > F
+  > F
+  >= F
+  >= F
+card relations FFFFFFFFFFFFFFFF 1
+  = F
+  # T
+  < F
+  < F
+  <= F
+  > T
+  > T
+  >= T
+card relations 1 FFFFFFFFFFFFFFFF
+  = F
+  # T
+  < T
+  < T
+  <= T
+  > F
+  > F
+  >= F
+card relations FFFFFFFFFFFFFFFF FFFFFFFFFFFFFFFF
+  = T
+  # F
+  < F
+  < F
+  <= T
+  > F
+  > F
+  >= T
+card relations 174876E800 174876E800
+  = T
+  # F
+  < F
+  < F
+  <= T
+  > F
+  > F
+  >= T
+card relations 174876E800 FFFFFFFF
+  = F
+  # T
+  < F
+  < F
+  <= F
+  > T
+  > T
+  >= T
+card relations FFFFFFFF 174876E800
+  = F
+  # T
+  < T
+  < T
+  <= T
+  > F
+  > F
+  >= F
+h = 5 T
+h # 5 F
+4 < h < 6 T
+h outside F
+IS base F
+IS base F
+IS base F
+IS derived T
+IS derived T
+IS derived T
+IS other F
+IS other F
+IS other F
+IS derived k=8 T
+IS derived k=8 T
+IS derived k=8 F
+IS record base F
+IS record base F
+IS record derived T
+IS record derived T
+IS record other F
+IS record other F
+IS b T
+while IN 3
+repeat IN 1 1
+while ODD 5
+while HUGEINT < 4
+repeat HUGEINT >= 5
+for mixed 6
+done

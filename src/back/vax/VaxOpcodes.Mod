@@ -186,7 +186,7 @@ MODULE VaxOpcodes;
     Add("BGEQ", 18H, "bb"); Add("BLSS", 19H, "bb"); Add("BGTRU", 1AH, "bb"); Add("BLEQU", 1BH, "bb");
     Add("BVC", 1CH, "bb"); Add("BGEQU", 1EH, "bb"); Add("BLSSU", 1FH, "bb");
     Add("BLBS", 0E8H, "rl,bb"); Add("BLBC", 0E9H, "rl,bb");
-    Add("BBC", 0E1H, "rl,vb,bb")
+    Add("BBS", 0E0H, "rl,vb,bb"); Add("BBC", 0E1H, "rl,vb,bb")
   END Init;
 
 BEGIN
