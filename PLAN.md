@@ -1707,6 +1707,170 @@ Those done while Phase 18 was current, 5-7, are in
     key and mangled name unchanged, which the fixtures' expected `.mar`
     files and the symbol keys check.
 
+    Done on the branch `hash-limbs` (2026-12-06; merged into `main` as `7442a60f`, not pushed): both
+    hashes on four 16-bit limbs in `INTEGER`s, every key and mangled
+    name unchanged. The gate passed on atla, cymoril, artos and alerik
+    (566 fixtures each, Stage 1 = Stage 2). On the guest, V1 built from
+    the branch against V1 at `971281fc`, CPU in seconds, two runs each:
+    hello 1.02 and 0.62 to 0.29 and 0.27, the 400-function program 48.4
+    and 46.0 to 45.1 and 46.6 (no change: it imports little), the
+    1000-function one 139.2 and 138.1 to 138.0 and 139.3; page faults
+    and peak memory about the same. poc compiling itself: 222.9 and
+    225.2 s of CPU, against 333 s in the PCA run of `e959b7ea` (whose
+    sampling adds some overhead; the plain timing of the old V1 was
+    lost, its copy failing, and `vax-stages` has since replaced that
+    V1), so about a third less, more than the fifth the profile put in
+    hashing, part of it PCA's own cost.
+
+    How often they run (2026-12-06, temporary counters in a scratch copy
+    of `4bc5be63` built by voc, cross-compiling poc for the VAX as
+    `tools/bootstrap/vax-v1 -vax-objects` does, 44 modules): a `.sym`
+    key 935 times for 44 modules, 1,524,167 bytes hashed where 72,844
+    would do (21 times as many: `LineOutput`'s 67 times, `Err`'s 49,
+    `Types`' 33), and a name mangled 21,974 times for 2,270 names,
+    481,621 characters where 55,101 would do (8.7 times: `Err.String`
+    653 times, `GarbageCollectedHeap.Allocate` 318). The imported
+    modules' cache (`SemanticActions`' `LoadedModule` list) lasts one
+    module's compilation, so every `.sym` is read, hashed and parsed
+    again for each module of a `-build` that imports it, directly or
+    not. Candidates, in this order:
+    - The key of a `.sym` path kept for the run (`RecordKey`), which
+      `Write` replaces when poc rewrites it, and each full name's
+      symbol kept in a table (`VaxTypes.MakeSymbol`, about 100 KB):
+      about 90-95% of the hashing gone, perhaps 15-18% of poc's
+      compile of itself on the guest.
+    - Later, deeper: one parsed interface per imported module for the
+      whole `-build`, if the symbol table's objects can be shared
+      between compilations; much of `Files`' 7.6% and `Lexer`'s 6.1%.
+      Design (2026-12-06, from reading the code; nothing measured yet):
+      - Where the reading happens. `-build` checks each module of the
+        program twice from its source: `RegenerateInterfaces`, after its
+        imports, before writing its `.sym`, and again for its code
+        (`DiscoverModule` on LLVM, `CheckVaxModule` on the VAX, which
+        keeps only headers in between to save memory: `vms-memory.md`,
+        step 5). Each of those `CheckModule` calls starts an empty
+        `LoadedModule` list, so it parses and checks its module's whole
+        import closure from the `.sym` files again: about 2 × 44 closures
+        for poc compiling itself.
+      - Sharing is already done. Step 1's `libraryInterfaces` keeps a
+        library module's parsed, checked interface from one `CheckModule`
+        to the next, and every module of a program compiled since then
+        has shared those scopes, types and objects, both back ends
+        included. The back ends' per-type state holds across modules:
+        LLVM's `backendIndex` is numbered for the whole run, by the
+        record's module and name (`LLVMTypes.StructIndex`), and
+        `VaxObjectWriter`'s `index` is on its own `VaxImage` types, not
+        the front end's. Records whose sizes `MemoryLayout` caches depend
+        only on the size model, fixed for the run.
+      - The difference for a module that is not a library's: its `.sym`
+        can be rewritten during the run, and once it has been, every
+        interface read before that names a stale copy. In
+        `RegenerateInterfaces`' order (imports first) nothing reads a
+        module's `.sym` before it is written, and nothing writes one
+        afterwards, so in a `-build` no entry would ever go stale; but
+        the cache must not depend on that. So: one run-wide list of
+        interfaces (library ones as now; others under their `.sym`
+        path), an entry taken only when its path is the one the lookup
+        finds now (a name can be a library's, an import path's, or a
+        module on the command line, as `InLibrary` already guards for
+        libraries), and `ModuleInterface.Write` of `M` drops `M`'s entry
+        and every entry importing it, directly or through another
+        dropped one. As now, only an interface checked without an
+        error is kept, so a `.sym`'s errors are still reported, under
+        its name, each time it is read.
+      - What it costs. Every interface stays live for the whole run, not
+        one module's compile: for poc, 44 `.sym` files of 72,844 bytes,
+        a parsed tree and scope perhaps ten to twenty times that, a
+        megabyte or so; more for the collector to mark at each
+        collection, against far less allocated between collections.
+        `-verbose` lists each `.sym` once, not once per read (check its
+        fixtures). On the VAX, measure peak memory with the CPU.
+      - Measured (2026-12-06, a scratch copy of `4bc5be63` built by voc
+        with counters, cross-compiling poc for the VAX as `tools/
+        bootstrap/vax-v1 -vax-objects` does, on atla): 89 `CheckModule`
+        calls parse 888 `.sym` files, 1,449,056 bytes, where 43 files of
+        72,474 bytes would do (20 times as many: `LineOutput`'s 66 times,
+        `RealDigits`' 56, `FormattedText`'s 54). With one `LoadedModule`
+        list for the whole run in place of one per `CheckModule` (crude:
+        no path check, nothing dropped on `Write`), 43 parses, the 89
+        files written byte for byte the same, and three runs each 0.84,
+        0.82, 0.83 s to 0.64, 0.63, 0.61 s (-24%), peak resident
+        memory 14.2-14.7 MB to 13.0-14.1 MB (less garbage, and the kept
+        interfaces are small). Not yet timed on the guest.
+      - Steps: the cache; the
+        gate; guest timing of poc compiling itself, the two benchmark
+        programs and hello, with page faults and peaks. Not in this
+        candidate: keeping each module's own checked scope from
+        `RegenerateInterfaces` for its code (as `KeepChecked` does for
+        command-line modules), which halves the source checks but holds
+        every body at once, what `vms-memory.md` step 5 removed.
+
+    The collector on VAX/VMS, from its MACRO-32 (2026-12-06): the
+    algorithms are sound; the time goes in how the source meets a
+    compiler that does not inline. Every accessor is a `CALLG` with its
+    argument list, locals cleared and parameters copied into the frame
+    (`GetWord`, `PutWord`, `GetByte`, `IsInUse`, `IsMarked`,
+    `BlockBytesOf`, `SetStartBit`; `ChunkField` a call that calls
+    `GetWord`): one `MarkCandidate` of a live pointer makes about 18
+    calls, and `AllocateNow` clears an object with one `PutWord` call a
+    longword. A longword `DIV` or `MOD` by a power of two is a `DIVL3`,
+    `MULL3`, `SUBL3` and a floor fix-up (`IsInUse` does two to test a
+    bit; `(low + high) DIV 2`, `need DIV granule`); `word` is a
+    variable, so `i * word` is a `MULL3` from memory; and
+    `TakeFromFreeList` steps through up to 32 empty size classes.
+    Candidates, by estimate from the PCA shares, not measured:
+    - A: the hot paths (`ChunkOf`, `FindBlock`, `MarkCandidate`,
+      `TraceBlock`, `TakeFromFreeList`, `AllocateNow`, `SweepChunk`)
+      with `SYSTEM.GET`/`PUT` in-line, header bits by `IN
+      SYSTEM.VAL(SET, header)` (a `BBC`/`BBS`), `word` a constant:
+      perhaps half the collector, 25-35% of the 400-function program,
+      12-18% of poc's compile of itself.
+    - B: a new object cleared by `MOVC5` (a routine in `PocRtl.mar`).
+    - D: a `SET` of the non-empty size classes, so one test passes the
+      empty ones.
+    - E: `ChunkOf` tries the last chunk it found first.
+    - F: the block area 2 times the live data, as on LLVM, not 1.5:
+      4% of CPU for 22% more peak memory on 2026-10-23, more now that
+      the collector's share is bigger; a memory trade, so only to be
+      measured again.
+    - C, in the compiler: a longword `DIV` or `MOD` by a constant power
+      of two in-line (`ASHL #-k` is already the floor `DIV`, `BICL3`
+      the floor `MOD`), as `971281fc` did for quadwords; every program
+      gains, and in the collector it overlaps A.
+    Order chosen (the user, 2026-12-06): the hash caches, then A, B
+    and D, then C.
+
+    What A, B and D leave, from the `GarbageCollectedHeap.mar` of the
+    branch `vax-collector` (2026-12-06, written by `main`'s poc, so
+    without C): `MarkCandidate`, `PopClass` and `TakeFromBump` make no
+    call; `TraceBlock`, `MarkFromStack` and `MarkRange` call only
+    `MarkCandidate`, and only for a word in the heap's range;
+    `SweepChunk` only `EndRun`; `AllocateNow` none when the size
+    class's list has a block. Two candidates the code shows, in the
+    VAX back end, so every program gains (added with the user,
+    2026-12-06):
+    - G: `IN` as a condition branches from its `BBS`/`BBC`. Now an `IF
+      k IN s` makes the `BOOLEAN` in `R0` and tests it, `CLRB`, `BBC`,
+      `MOVB #1`, `BLBS`, `JMP`, where one `BBC` to the false label would
+      do (`MarkCandidate`'s header test is two of these). The same holds
+      for any condition the back end now evaluates into `R0` first:
+      check which of `IN`, `ODD`, comparisons of `SET`s and the like do,
+      and branch on the condition codes or the bit directly.
+    - H: a local that is surely assigned before it is read is not
+      cleared on entry. Every local starts at zero (Phase 11 D16), and
+      the prologue clears the whole frame: `MarkCandidate` begins with
+      seven `CLRQ`s, 56 bytes, on every call, though each of its locals
+      is assigned before use. A definite-assignment pass over the body
+      (straight-line assignment before any read, on every path) lets
+      the prologue skip those; a local read before it is surely
+      assigned, any whose address is taken (`SYSTEM.ADR`, a `VAR`
+      actual), a pointer or a record or array the collector or a
+      field's initializer expects zeroed, and every local of a
+      procedure with a nested one keep the clearing. The rule a
+      program sees is unchanged. Check whether LLVM already removes
+      such stores (it should, at `-opt 1` and up), so the pass may be
+      the VAX's alone.
+
 ## Open design questions
 
 None at present.
