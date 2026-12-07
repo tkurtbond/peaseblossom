@@ -239,8 +239,6 @@ MODULE ModuleInterface;
     explainMissingModule*: MissingModuleExplainer;
     (* the .sym file ReadSource* opened last *)
     interfacePath*: ARRAY pathBufferLength OF CHAR;
-    (* TRUE when ReadSource* took that file from a library (libraryLookup) *)
-    fromLibrary*: BOOLEAN;
     (* Phase 12 step 2b: the key of every module whose .sym this run has
        written or read, the latest first *)
     keys: ModuleKey;
@@ -535,25 +533,14 @@ MODULE ModuleInterface;
     COPY(interfaceDir, dir)
   END GetInterfaceDir;
 
-  (* TRUE when ReadSource* would look for moduleName's .sym in a library
-     first (libraryLookup) *)
-  PROCEDURE InLibrary*(moduleName: ARRAY OF CHAR): BOOLEAN;
-    VAR dir: ARRAY searchPathDirLength OF CHAR;
-  BEGIN
-    RETURN (libraryLookup # NIL) & libraryLookup(moduleName, dir)
-  END InLibrary;
-
-  PROCEDURE ReadSource*(moduleName: ARRAY OF CHAR; VAR buffer: Lexer.CharBuffer;
-                        VAR length: LONGINT; VAR found: BOOLEAN);
+  (* moduleName's .sym, opened where ReadSource* looks for it: in the
+     library that has it, else in interfaceDir, else as OpenFound finds it;
+     path is the file opened *)
+  PROCEDURE OpenInterface(moduleName: ARRAY OF CHAR; VAR path: ARRAY OF CHAR): Files.File;
     VAR
       name: ARRAY nameBufferLength OF CHAR;
       dir: ARRAY searchPathDirLength OF CHAR;
-      path: ARRAY pathBufferLength OF CHAR;
       f: Files.File;
-      r: Files.Rider;
-      line: ARRAY lineLength OF CHAR;
-      i: INTEGER;
-      used: LONGINT;
   BEGIN
     SymFileName(moduleName, name);
     f := NIL;
@@ -561,12 +548,52 @@ MODULE ModuleInterface;
       Directories.MakePath(dir, name, path);
       f := Files.Old(path)
     END;
-    fromLibrary := f # NIL;
     IF (f = NIL) & (interfaceDir[0] # 0X) THEN
       Directories.MakePath(interfaceDir, name, path);
       f := Files.Old(path)
     END;
     IF f = NIL THEN f := OpenFound(name, path) END;
+    RETURN f
+  END OpenInterface;
+
+  (* TRUE when the .sym ReadSource* would read for moduleName now is a file
+     this run has read or written already, path and key that file's and
+     the key it had then (the newest, if written since): what lets the
+     checker reuse the interface it made of that file (SemanticActions'
+     run-wide interfaces). Nothing is read; the file is only opened. *)
+  PROCEDURE Locate*(moduleName: ARRAY OF CHAR; VAR path, key: ARRAY OF CHAR): BOOLEAN;
+    VAR f: Files.File; known: ModuleKey;
+  BEGIN
+    f := OpenInterface(moduleName, path);
+    IF f = NIL THEN RETURN FALSE END;
+    Files.Close(f);
+    known := keys;
+    WHILE (known # NIL) & (known.path # path) DO known := known.next END;
+    IF known # NIL THEN COPY(known.key, key) END;
+    RETURN known # NIL
+  END Locate;
+
+  (* moduleName's interface taken again from the file at path, which
+     Locate* found: what ReadSource* would have recorded of reading it -
+     its key, as KeyOf* gives it, and interfacePath - without reading it,
+     and without reporting it to -verbose, which lists each file once *)
+  PROCEDURE Reuse*(moduleName, path: ARRAY OF CHAR);
+  BEGIN
+    RecordKey(moduleName, path, NIL, FALSE);
+    COPY(path, interfacePath)
+  END Reuse;
+
+  PROCEDURE ReadSource*(moduleName: ARRAY OF CHAR; VAR buffer: Lexer.CharBuffer;
+                        VAR length: LONGINT; VAR found: BOOLEAN);
+    VAR
+      path: ARRAY pathBufferLength OF CHAR;
+      f: Files.File;
+      r: Files.Rider;
+      line: ARRAY lineLength OF CHAR;
+      i: INTEGER;
+      used: LONGINT;
+  BEGIN
+    f := OpenInterface(moduleName, path);
     IF f = NIL THEN
       found := FALSE; length := 0
     ELSE

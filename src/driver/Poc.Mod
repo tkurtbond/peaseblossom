@@ -1307,14 +1307,13 @@ MODULE Poc;
       module: SyntaxTree.ModuleNode; scope: SymbolTable.Scope; imp: SyntaxTree.ImportNode;
       entry: ModuleLists.ModuleList; errorCountBefore: INTEGER;
       savedFileName: ARRAY Diagnostics.fileNameLength + 1 OF CHAR; savedStrict: BOOLEAN;
-      symPath: ModuleLists.SourcePath; member: Libraries.Member; fromLibrary: BOOLEAN;
+      symPath: ModuleLists.SourcePath; member: Libraries.Member;
   BEGIN
     Directories.MakePath(lib.dir, name, symPath); Strcat(symPath, ".sym");
     (* checked already when another module imported it (PLAN.md, "Ongoing
        implementation enhancements" 21, step 1) *)
-    IF ~SemanticActions.FindLibraryInterface(name, module, scope) THEN
+    IF ~SemanticActions.FindValidInterface(name, module, scope) THEN
       ModuleInterface.ReadSource(name, buffer, length, found);
-      fromLibrary := ModuleInterface.fromLibrary;
       IF ~found THEN
         failed := TRUE; Err.String("poc: cannot read "); Err.String(symPath); Err.Ln;
         ok := FALSE; RETURN
@@ -1334,7 +1333,7 @@ MODULE Poc;
         Err.String(" error(s) in "); Err.String(symPath); Err.Ln;
         ok := FALSE; RETURN
       END;
-      IF fromLibrary THEN SemanticActions.NoteLibraryInterface(module, scope) END
+      SemanticActions.NoteInterface(module, scope)
     END;
     imp := module.imports;
     WHILE (imp # NIL) & ok DO
