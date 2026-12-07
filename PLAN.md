@@ -1946,7 +1946,8 @@ Those done while Phase 18 was current, 5-7, are in
       branches aimed at the targets, no flag); a `BOOLEAN` variable is
       already one `BLBx`, and a call needs its value.
       Done on the branch `vax-jumpon` (2026-12-07; merged into `main`
-      as `a3041c7a` and pushed): `JumpOn` cases for `IN` (`SET` and
+      as `a3041c7a` and pushed; rackhir and sadric, arm64, passed
+      it, at `57f8c4d5`): `JumpOn` cases for `IN` (`SET` and
       `SET64`), `ODD`, `IS` and the `HUGEINT`/`CARD64` relations, each
       test split into a branch-only core and its unchanged value form;
       `BBS` added to `VaxOpcodes` (it was missing, and its entry
