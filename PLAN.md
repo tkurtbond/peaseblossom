@@ -1945,6 +1945,26 @@ Those done while Phase 18 was current, 5-7, are in
       to the false target) and HUGEINT relations (`QuadRelation`'s
       branches aimed at the targets, no flag); a `BOOLEAN` variable is
       already one `BLBx`, and a call needs its value.
+      Done on the branch `vax-jumpon` (2026-12-07; merged into `main`
+      as `a3041c7a` and pushed): `JumpOn` cases for `IN` (`SET` and
+      `SET64`), `ODD`, `IS` and the `HUGEINT`/`CARD64` relations, each
+      test split into a branch-only core and its unchanged value form;
+      `BBS` added to `VaxOpcodes` (it was missing, and its entry
+      reorders `vax-encoder-forms`). New fixture
+      `llvm-jump-conditions`, in the guest suite under `-O2` and `-OC`,
+      checks every condition form against the value form. In the 18
+      changed expected `.mar` files, reviewed by the user, 180 `BLBS`,
+      170 `MOVB`, 170 `CLRB` and 89 `BICB3` are gone; MACRO's images of
+      them are poc's. The gate passed on atla, cymoril, artos and
+      alerik (568 fixtures each, Stage 1 = Stage 2; `vax-tasks-terminal`'s
+      known flake on atla passed when rerun). On the guest
+      (2026-12-07), V1 with G against V1 from `9c255271`, CPU in
+      seconds, two runs each: poc compiling itself 117.6 and 118.2
+      against 128.9 and 128.8 (-8.5%), the 400-function program 21.2
+      and 20.9 against 22.1 and 22.3 (-4.5%), the 1000-function one
+      61.7 and 62.6 against 62.0 and 62.0 (no change); poc's peak
+      virtual memory compiling itself 26,254 pages against 27,265
+      (-3.7%).
     - H: a local that is surely assigned before it is read is not
       cleared on entry. Every local starts at zero (Phase 11 D16), and
       the prologue clears the whole frame: `MarkCandidate` begins with
@@ -1990,7 +2010,7 @@ Those done while Phase 18 was current, 5-7, are in
 
     Planned next (the user, 2026-12-06), after the hash caches (done),
     A, B and D (done), and C (done): the run-wide interface cache (the "later, deeper"
-    candidate above; done), then G, then H.
+    candidate above; done), then G (done), then H.
 
 ## Open design questions
 
