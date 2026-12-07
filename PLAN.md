@@ -1819,6 +1819,29 @@ Those done while Phase 18 was current, 5-7, are in
         `RegenerateInterfaces` for its code (as `KeepChecked` does for
         command-line modules), which halves the source checks but holds
         every body at once, what `vms-memory.md` step 5 removed.
+      - Done on the branch `interface-cache` (2026-12-07; merged into
+        `main` as `9c255271` and pushed). `SemanticActions` keeps, for
+        the run, each interface checked without an error, with its
+        scope and the kept interfaces it imports. In place of
+        `Write` dropping entries, an entry is reused only while the
+        `.sym` a lookup would open now (`ModuleInterface.Locate`) has
+        the same path and key (`RecordKey`'s), and each interface it
+        imports is still the kept, valid one for its name: a `.sym`
+        rewritten with new contents is read again, with its importers,
+        and one rewritten byte for byte keeps them. poc's Stage 0
+        build reads 46 `.sym` files where it read 1051, every object
+        and `.sym` the same; `-verbose`'s fixtures unchanged. The gate
+        passed on atla, cymoril, artos and alerik (567 fixtures each,
+        Stage 1 = Stage 2). On the guest, against `33eee56c`, CPU in
+        seconds, two runs each: hello 0.69 and 0.23 against 0.29 and
+        0.20 (noise), the 400-function program 22.1 and 22.3 against
+        24.4 and 23.4 (-7%), the 1000-function one 62.0 and 62.0
+        against 66.4 and 64.4 (-5%), poc compiling itself 128.9 and
+        128.8 against 155.2 and 154.2 (-17%; since 0.17.0, 222.7 to
+        128.9, -42%). Peak virtual memory compiling itself 27,265
+        pages against 26,722 (+2%), the two programs' 18,068 and
+        37,418 against 21,454 and 37,514; page faults about as at
+        `33eee56c`.
 
     The collector on VAX/VMS, from its MACRO-32 (2026-12-06): the
     algorithms are sound; the time goes in how the source meets a
@@ -1965,8 +1988,7 @@ Those done while Phase 18 was current, 5-7, are in
 
     Planned next (the user, 2026-12-06), after the hash caches (done),
     A, B and D (done), and C (done): the run-wide interface cache (the "later, deeper"
-    candidate above, measured first on the guest with the crude cache),
-    then G, then H.
+    candidate above; done), then G, then H.
 
 ## Open design questions
 
