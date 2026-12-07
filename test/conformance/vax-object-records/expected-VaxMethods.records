@@ -7,14 +7,14 @@ record 3 HDR, 34 bytes
   SRC "../vax-type-bound/VaxMethods.mod"
 record 4 GSD, 491 bytes
   PSC .  ABS  . align 0 flags 0000 size 000000
-  PSC POC_CODE align 2 flags 00E9 size 000E3C
+  PSC POC_CODE align 2 flags 00E9 size 000E36
   PSC POC_CONST align 3 flags 00A9 size 00000B
   PSC POC_DATA align 3 flags 0188 size 000078
   PSC POC_ADDR align 2 flags 0089 size 000094
   SYM POC_K1_515ECC777B945ED6 flags 0002 section 0 value 00000000
   SYM VAXMETHODS_BOX_EOC690I1 flags 000A section 4 value 00000060
-  EPM VAXMETHODS_INIT flags 000A section 1 value 00000430 mask 0004
-  EPM VAXMETHODS_MAIN flags 000A section 1 value 00000E1A mask 0000
+  EPM VAXMETHODS_INIT flags 000A section 1 value 0000042A mask 0004
+  EPM VAXMETHODS_MAIN flags 000A section 1 value 00000E14 mask 0000
   SYM VAXMETHODS_NODEDESC_3O51512L flags 000A section 4 value 0000004C
   EPM VAXMETHODS_NODEDESC_BU_GFERSNP1 flags 000A section 1 value 00000175 mask 0000
   EPM VAXMETHODS_NODEDESC_SU_J6D1417S flags 000A section 1 value 000000AC mask 0004
@@ -107,13 +107,13 @@ record 7 TIR, 498 bytes
   STA_GBL POC_TRAP
   STO_PICR
   store immediate 33
-record 8 TIR, 479 bytes
+record 8 TIR, 473 bytes
   STA_PB 2 0
   STO_LD
   store immediate 4
   STA_GBL POC_TRAP
   STO_PICR
-  store immediate 36
+  store immediate 33
   STA_PB 2 0
   STO_LD
   store immediate 4
@@ -125,7 +125,7 @@ record 8 TIR, 479 bytes
   store immediate 4
   STA_GBL POC_TRAP
   STO_PICR
-  store immediate 105
+  store immediate 102
   STA_PB 4 48
   STO_LD
   store immediate 19
@@ -922,18 +922,18 @@ record 20 TBT, 478 bytes
   DST routine begin at 1+000000AC name SUM
   DST routine end size 000000C9
   DST routine begin at 1+00000175 name BUMP
-  DST routine end size 0000005A
-  DST routine begin at 1+000001CF name USE
-  DST routine end size 00000046
-  DST routine begin at 1+00000215 name GUARDED
+  DST routine end size 00000057
+  DST routine begin at 1+000001CC name USE
+  DST routine end size 00000043
+  DST routine begin at 1+0000020F name GUARDED
   DST routine end size 000000A4
-  DST routine begin at 1+000002B9 name LOCAL
+  DST routine begin at 1+000002B3 name LOCAL
   DST routine end size 0000007B
-  DST routine begin at 1+00000334 name NARROW
+  DST routine begin at 1+0000032E name NARROW
   DST routine end size 000000FC
-  DST routine begin at 1+00000430 name VAXMETHODS_INIT
+  DST routine begin at 1+0000042A name VAXMETHODS_INIT
   DST routine end size 000009EA
-  DST routine begin at 1+00000E1A name VAXMETHODS_MAIN
+  DST routine begin at 1+00000E14 name VAXMETHODS_MAIN
   DST routine end size 00000022
   DST line numbers
     PC 1+00000000
@@ -956,58 +956,58 @@ record 20 TBT, 478 bytes
   DST line numbers
     PC 1+00000175
     line 41 at 1+00000175
-    line 43 at 1+00000182
-    line 44 at 1+000001CE
-    end at 1+000001CF
+    line 43 at 1+0000017F
+    line 44 at 1+000001CB
+    end at 1+000001CC
   DST line numbers
-    PC 1+000001CF
-    line 46 at 1+000001CF
-    line 47 at 1+000001DC
-    line 48 at 1+00000214
-    end at 1+00000215
+    PC 1+000001CC
+    line 46 at 1+000001CC
+    line 47 at 1+000001D6
+    line 48 at 1+0000020E
+    end at 1+0000020F
   DST line numbers
-    PC 1+00000215
-    line 50 at 1+00000215
-    line 51 at 1+0000021A
-    line 52 at 1+000002A6
-    end at 1+000002B9
+    PC 1+0000020F
+    line 50 at 1+0000020F
+    line 51 at 1+00000214
+    line 52 at 1+000002A0
+    end at 1+000002B3
   DST line numbers
-    PC 1+000002B9
-    line 54 at 1+000002B9
-    line 58 at 1+000002C1
-    line 59 at 1+00000321
-    end at 1+00000334
+    PC 1+000002B3
+    line 54 at 1+000002B3
+    line 58 at 1+000002BB
+    line 59 at 1+0000031B
+    end at 1+0000032E
   DST line numbers
-    PC 1+00000334
-    line 61 at 1+00000334
-    line 63 at 1+00000339
-    line 64 at 1+00000419
-    end at 1+00000430
+    PC 1+0000032E
+    line 61 at 1+0000032E
+    line 63 at 1+00000333
+    line 64 at 1+00000413
+    end at 1+0000042A
   DST line numbers
-    PC 1+00000430
-    line 1 at 1+00000430
-    line 67 at 1+00000458
-    line 68 at 1+00000592
-    line 69 at 1+00000646
-    line 70 at 1+0000068D
-    line 71 at 1+000006F4
-    line 72 at 1+00000767
-    line 73 at 1+0000076D
-    line 74 at 1+0000081B
-    line 75 at 1+00000922
-    line 76 at 1+00000A5B
-    line 77 at 1+00000A81
-    line 78 at 1+00000B34
-    line 79 at 1+00000BB5
-    line 80 at 1+00000BE0
-    line 81 at 1+00000BEC
-    line 82 at 1+00000C1B
-    line 83 at 1+00000C9A
-    line 84 at 1+00000D02
-    line 85 at 1+00000D3D
-    line 86 at 1+00000DA3
-    line 87 at 1+00000DD9
-    end at 1+00000E1A
+    PC 1+0000042A
+    line 1 at 1+0000042A
+    line 67 at 1+00000452
+    line 68 at 1+0000058C
+    line 69 at 1+00000640
+    line 70 at 1+00000687
+    line 71 at 1+000006EE
+    line 72 at 1+00000761
+    line 73 at 1+00000767
+    line 74 at 1+00000815
+    line 75 at 1+0000091C
+    line 76 at 1+00000A55
+    line 77 at 1+00000A7B
+    line 78 at 1+00000B2E
+    line 79 at 1+00000BAF
+    line 80 at 1+00000BDA
+    line 81 at 1+00000BE6
+    line 82 at 1+00000C15
+    line 83 at 1+00000C94
+    line 84 at 1+00000CFC
+    line 85 at 1+00000D37
+    line 86 at 1+00000D9D
+    line 87 at 1+00000DD3
+    end at 1+00000E14
   DST module end
 record 21 EOM, 7 bytes
-  severity 0 transfer section 1 offset 00000E1A
+  severity 0 transfer section 1 offset 00000E14

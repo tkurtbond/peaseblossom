@@ -1,0 +1,70 @@
+== -O2
+if no else 0
+if elsif 0
+if all 3
+case else 0
+case all 3
+repeat before 0
+repeat before 7
+while 0
+loop 0
+for body 0
+for variable 1
+repeat 7
+self 1
+index 8
+var actual 0
+var after 5
+adr 0
+get 6
+procedure NIL 1
+pointer NIL 1
+boolean FALSE 1
+char 0
+assigned char 100
+hugeint 0
+longreal 0
+action 3
+initializer 2
+nested 0
+outer 4
+return -1
+no return 10
+many d9 0
+many a0 0
+many sum 8
+== -OC
+if no else 0
+if elsif 0
+if all 3
+case else 0
+case all 3
+repeat before 0
+repeat before 7
+while 0
+loop 0
+for body 0
+for variable 1
+repeat 7
+self 1
+index 8
+var actual 0
+var after 5
+adr 0
+get 6
+procedure NIL 1
+pointer NIL 1
+boolean FALSE 1
+char 0
+assigned char 100
+hugeint 0
+longreal 0
+action 3
+initializer 2
+nested 0
+outer 4
+return -1
+no return 10
+many d9 0
+many a0 0
+many sum 8

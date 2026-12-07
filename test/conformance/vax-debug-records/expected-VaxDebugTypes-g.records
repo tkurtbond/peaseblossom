@@ -7,15 +7,15 @@ record 3 HDR, 19 bytes
   SRC "VaxDebugTypes.mod"
 record 4 GSD, 456 bytes
   PSC .  ABS  . align 0 flags 0000 size 000000
-  PSC POC_CODE align 2 flags 00E9 size 0005F3
+  PSC POC_CODE align 2 flags 00E9 size 0005EA
   PSC POC_CONST align 3 flags 00A9 size 00001E
   PSC POC_DATA align 3 flags 0188 size 0000C8
   PSC POC_ADDR align 2 flags 0089 size 000070
   SYM POC_K1_E30D3A820D09CEDC flags 0002 section 0 value 00000000
   SYM VAXDEBUGTYPES_A_V1ACQOID flags 000A section 4 value 00000048
   SYM VAXDEBUGTYPES_B_V1ACQN9K flags 000A section 4 value 0000005C
-  EPM VAXDEBUGTYPES_INIT flags 000A section 1 value 00000542 mask 000C
-  EPM VAXDEBUGTYPES_MAIN flags 000A section 1 value 000005E1 mask 0000
+  EPM VAXDEBUGTYPES_INIT flags 000A section 1 value 00000539 mask 000C
+  EPM VAXDEBUGTYPES_MAIN flags 000A section 1 value 000005D8 mask 0000
   SYM VAXDEBUGTYPES_NODEDESC_2UCIHSGB flags 000A section 4 value 00000024
   SYM VAXDEBUGTYPES_POINT3_IQ29820P flags 000A section 4 value 00000010
   SYM VAXDEBUGTYPES_POINT_OETDOS9G flags 000A section 4 value 00000000
@@ -23,7 +23,7 @@ record 4 GSD, 456 bytes
   SYM POC_LINES_HANDLER flags 0000 reference
   SYM POC_ROOTS flags 0000 reference
   SYM POC_TRAP flags 0000 reference
-record 5 TIR, 494 bytes
+record 5 TIR, 488 bytes
   STA_PB 1 0
   CTL_SETRB
   store immediate 17
@@ -33,7 +33,7 @@ record 5 TIR, 494 bytes
   STA_GBL POC_TRAP
   STO_PICR
   store immediate 128
-  store immediate 69
+  store immediate 63
   STA_PB 2 0
   STO_LD
   store immediate 4
@@ -64,7 +64,7 @@ record 6 TIR, 512 bytes
   store immediate 4
   STA_GBL POC_TRAP
   STO_PICR
-  store immediate 11
+  store immediate 8
   STA_PB 3 2
   STO_LD
   store immediate 3
@@ -151,9 +151,9 @@ record 6 TIR, 512 bytes
   store immediate 4
   STA_GBL POC_TRAP
   STO_PICR
-  store immediate 37
-record 7 TIR, 476 bytes
-  store immediate 31
+  store immediate 40
+record 7 TIR, 473 bytes
+  store immediate 28
   STA_PB 3 48
   STO_LD
   store immediate 7
@@ -476,7 +476,7 @@ record 16 TBT, 24 bytes
   DST routine end size 0000001E
   DST routine begin at 1+0000001E name TOTAL
 record 17 DBG, 276 bytes
-  DST prolog at 1+000000AD
+  DST prolog at 1+000000A7
   DST separate type flags CD value 00000004 name W
   DST type spec : (descriptor class 4 type 7 length 2 pointer 00000000 flags C0 size 10 a0 00000000 multipliers 5 bounds 0..4)
   DST separate type flags DD value FFFFFFFC name A
@@ -490,20 +490,20 @@ record 17 DBG, 276 bytes
   DST data type 7 flags D9 value FFFFFFF0 name I
   DST data type 8 flags D9 value FFFFFFEC name T
 record 18 TBT, 24 bytes
-  DST routine end size 000001AE
-  DST routine begin at 1+000001CC name FILL
+  DST routine end size 000001A8
+  DST routine begin at 1+000001C6 name FILL
 record 19 DBG, 29 bytes
-  DST prolog at 1+000001D4
+  DST prolog at 1+000001CB
   DST data type 7 flags D9 value FFFFFFFE name I
   DST data type 7 flags D9 value FFFFFFFC name J
 record 20 TBT, 38 bytes
-  DST routine end size 00000376
-  DST routine begin at 1+00000542 name VAXDEBUGTYPES_INIT
+  DST routine end size 00000373
+  DST routine begin at 1+00000539 name VAXDEBUGTYPES_INIT
 record 21 DBG, 9 bytes
-  DST prolog at 1+00000563
+  DST prolog at 1+0000055A
 record 22 TBT, 144 bytes
   DST routine end size 0000009F
-  DST routine begin at 1+000005E1 name VAXDEBUGTYPES_MAIN
+  DST routine begin at 1+000005D8 name VAXDEBUGTYPES_MAIN
   DST routine end size 00000012
   DST line numbers
     PC 1+00000000
@@ -514,39 +514,39 @@ record 22 TBT, 144 bytes
   DST line numbers
     PC 1+0000001E
     line 39 at 1+0000001E
-    line 42 at 1+000000AD
-    line 43 at 1+000000B6
-    line 44 at 1+00000113
-    line 45 at 1+00000160
-    line 46 at 1+000001B4
-    line 47 at 1+000001B9
-    end at 1+000001CC
+    line 42 at 1+000000A7
+    line 43 at 1+000000B0
+    line 44 at 1+0000010D
+    line 45 at 1+0000015A
+    line 46 at 1+000001AE
+    line 47 at 1+000001B3
+    end at 1+000001C6
   DST line numbers
-    PC 1+000001CC
-    line 49 at 1+000001CC
-    line 52 at 1+000001D4
-    line 53 at 1+000001EA
-    line 54 at 1+0000020A
-    line 55 at 1+00000237
-    line 56 at 1+00000296
-    line 57 at 1+000002E8
-    line 58 at 1+00000388
-    line 59 at 1+00000391
-    line 60 at 1+000003AE
-    line 61 at 1+000003C2
-    line 62 at 1+000003F2
-    line 63 at 1+00000414
-    line 64 at 1+00000448
-    line 65 at 1+000004EF
-    line 66 at 1+00000525
-    line 67 at 1+00000541
-    end at 1+00000542
+    PC 1+000001C6
+    line 49 at 1+000001C6
+    line 52 at 1+000001CB
+    line 53 at 1+000001E1
+    line 54 at 1+00000201
+    line 55 at 1+0000022E
+    line 56 at 1+0000028D
+    line 57 at 1+000002DF
+    line 58 at 1+0000037F
+    line 59 at 1+00000388
+    line 60 at 1+000003A5
+    line 61 at 1+000003B9
+    line 62 at 1+000003E9
+    line 63 at 1+0000040B
+    line 64 at 1+0000043F
+    line 65 at 1+000004E6
+    line 66 at 1+0000051C
+    line 67 at 1+00000538
+    end at 1+00000539
   DST line numbers
-    PC 1+00000542
-    line 1 at 1+00000542
-    line 70 at 1+00000563
-    line 71 at 1+00000568
-    end at 1+000005E1
+    PC 1+00000539
+    line 1 at 1+00000539
+    line 70 at 1+0000055A
+    line 71 at 1+0000055F
+    end at 1+000005D8
 record 23 DBG, 58 bytes
   DST source file
     form feeds counted
@@ -558,4 +558,4 @@ record 23 DBG, 58 bytes
 record 24 TBT, 4 bytes
   DST module end
 record 25 EOM, 7 bytes
-  severity 0 transfer section 1 offset 000005E1
+  severity 0 transfer section 1 offset 000005D8
