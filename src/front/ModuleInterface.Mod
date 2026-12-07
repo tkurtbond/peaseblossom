@@ -177,11 +177,13 @@ MODULE ModuleInterface;
       next: DoneRecord
     END;
 
-    (* Phase 12 step 2b: a module's key, the hash of its .sym text (KeyOf) *)
+    (* Phase 12 step 2b: a module's key, the hash of its .sym text (KeyOf),
+       and the file's path *)
     ModuleKey = POINTER TO ModuleKeyDesc;
     ModuleKeyDesc = RECORD
       name: SyntaxTree.Ident;
       key: ARRAY keyLength + 1 OF CHAR;
+      path: ARRAY pathBufferLength OF CHAR;
       next: ModuleKey
     END;
 
@@ -474,10 +476,29 @@ MODULE ModuleInterface;
     HashStart(hash); HashFileBytes(hash, f); HashKey(hash, key)
   END HashFile;
 
-  PROCEDURE RecordKey(moduleName: ARRAY OF CHAR; f: Files.File);
-    VAR entry: ModuleKey;
+  (* Records the key of moduleName's .sym, the file f at path, for KeyOf.
+     A file read (written FALSE) whose path has a key already this run
+     takes that key, not hashed again: poc compiling itself reads each
+     .sym once for every module that imports it, 935 reads of 44 files
+     (PLAN.md, "Ongoing implementation enhancements", 21). A file poc
+     has written is always hashed, and its key is the one found for its
+     path from then on. *)
+  PROCEDURE RecordKey(moduleName, path: ARRAY OF CHAR; f: Files.File; written: BOOLEAN);
+    VAR entry, known: ModuleKey;
   BEGIN
-    NEW(entry); COPY(moduleName, entry.name); HashFile(f, entry.key);
+    known := NIL;
+    IF ~written THEN
+      known := keys;
+      WHILE (known # NIL) & (known.path # path) DO known := known.next END
+    END;
+    IF known # NIL THEN
+      (* nothing to add if it is already moduleName's newest *)
+      entry := keys;
+      WHILE (entry # NIL) & (entry.name # moduleName) DO entry := entry.next END;
+      IF entry = known THEN RETURN END
+    END;
+    NEW(entry); COPY(moduleName, entry.name); COPY(path, entry.path);
+    IF known # NIL THEN COPY(known.key, entry.key) ELSE HashFile(f, entry.key) END;
     entry.next := keys; keys := entry
   END RecordKey;
 
@@ -551,7 +572,7 @@ MODULE ModuleInterface;
     ELSE
       found := TRUE; COPY(path, interfacePath);
       Diagnostics.ReportFile("reading", path);
-      RecordKey(moduleName, f);
+      RecordKey(moduleName, path, f, FALSE);
       NEW(buffer, Files.Length(f) + 1);
       Files.Set(r, f, 0);
       used := 0;
@@ -1722,7 +1743,7 @@ MODULE ModuleInterface;
       PrintDeclarations(w, module, scope);
       WriteStr(w, "END "); WriteStr(w, module.name^); WriteStr(w, "."); WriteLn(w);
       Files.Register(f);
-      RecordKey(module.name^, f)
+      RecordKey(module.name^, pathOut, f, TRUE)
     END;
     RETURN ok
   END Write;
