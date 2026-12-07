@@ -659,6 +659,24 @@ POC_JPI_PAGES_ITEMS:
 30$:	MOVL	-4(FP), R0
 	RET
 
+; POC_ZERO(address, bytes), each a longword by value: bytes bytes from
+; address cleared, nothing when bytes <= 0 (GarbageCollectedHeap's NEW of
+; a block of more than 64 bytes). MOVC5 in pieces of at most 65535; it
+; leaves R3 just past the bytes it cleared
+	.ENTRY	POC_ZERO, ^M<R2,R3,R4,R5,R6>
+	MOVL	8(AP), R6
+	BLEQ	30$
+	MOVL	4(AP), R3
+10$:	MOVZWL	#65535, R1
+	CMPL	R6, R1
+	BGEQU	20$
+	MOVL	R6, R1
+20$:	SUBL2	R1, R6
+	MOVC5	#0, (R3), #0, R1, (R3)
+	TSTL	R6
+	BNEQ	10$
+30$:	RET
+
 ; POC_FREE_MEMORY(address, bytes): the bytes bytes at address, which
 ; POC_GET_MEMORY gave, given back by LIB$FREE_VM; R0 its status
 	.ENTRY	POC_FREE_MEMORY, ^M<>
