@@ -48,6 +48,7 @@ MODULE VaxTypes;
     moduleNameLength* = symbolLength - 5; (* room for initSuffix *)
     keyPrefix = "POC_K1_"; (* 1, the name scheme's version (MakeKeySymbol) *)
     digitChars = "0123456789ABCDEFGHIJKLMNOPQRSTUV";
+    knownSymbolBuckets = 1024; (* MakeSymbol's table *)
 
   TYPE
     Symbol* = ARRAY symbolLength + 1 OF CHAR;
@@ -69,6 +70,9 @@ MODULE VaxTypes;
   VAR
     (* MemoryLayout.sizeModelO2 or sizeModelOC, the driver's choice *)
     sizeModel*: INTEGER;
+    (* every symbol MakeSymbol has made this run, chained by a hash of the
+       full name *)
+    knownSymbols: ARRAY knownSymbolBuckets OF Entry;
 
   PROCEDURE Size*(t: Types.Type): LONGINT;
   BEGIN
@@ -151,10 +155,8 @@ MODULE VaxTypes;
       OR ((ch >= "0") & (ch <= "9")) OR (ch = "_") OR (ch = "$")
   END IsSymbolChar;
 
-  (* The symbol for a name poc makes up, from its full name (the LLVM
-     backend's qualified name: "Module.name", "Module.Type.name",
-     "Module_init"). *)
-  PROCEDURE MakeSymbol*(full: ARRAY OF CHAR; VAR symbol: Symbol);
+  (* MakeSymbol's work, for a full name it has not seen *)
+  PROCEDURE ComputeSymbol(VAR full: ARRAY OF CHAR; VAR symbol: Symbol);
     VAR i: INTEGER; ch: CHAR;
   BEGIN
     i := 0;
@@ -168,7 +170,7 @@ MODULE VaxTypes;
     END;
     symbol[i] := "_";
     AppendHash(full, symbol, i + 1)
-  END MakeSymbol;
+  END ComputeSymbol;
 
   (* <MODULE> and suffix, five characters: FALSE, with symbol empty, if
      module is longer than moduleNameLength. A module name is an
@@ -236,7 +238,7 @@ MODULE VaxTypes;
     RETURN table
   END NewNameTable;
 
-  PROCEDURE SameName(a: FullName; b: ARRAY OF CHAR): BOOLEAN;
+  PROCEDURE SameName(a: FullName; VAR b: ARRAY OF CHAR): BOOLEAN;
     VAR i: INTEGER;
   BEGIN
     i := 0;
@@ -251,6 +253,34 @@ MODULE VaxTypes;
     WHILE (i < LEN(from)) & (from[i] # 0X) & (i < LEN(to) - 1) DO to[i] := from[i]; INC(i) END;
     to[i] := 0X
   END CopyName;
+
+  (* The symbol for a name poc makes up, from its full name (the LLVM
+     backend's qualified name: "Module.name", "Module.Type.name",
+     "Module_init"). Each full name's symbol is computed once a run and
+     kept in knownSymbols: poc compiling itself asks for 2,270 names
+     21,974 times (PLAN.md, "Ongoing implementation enhancements", 21). *)
+  PROCEDURE MakeSymbol*(full: ARRAY OF CHAR; VAR symbol: Symbol);
+    VAR bucket, i, length: INTEGER; e: Entry;
+  BEGIN
+    (* below knownSymbolBuckets * 31 + 255, inside a 16-bit INTEGER *)
+    bucket := 0; i := 0;
+    WHILE (i < LEN(full)) & (full[i] # 0X) DO
+      bucket := (bucket * 31 + ORD(full[i])) MOD knownSymbolBuckets;
+      INC(i)
+    END;
+    length := i;
+    e := knownSymbols[bucket];
+    WHILE (e # NIL) & ~SameName(e.full, full) DO e := e.next END;
+    IF e = NIL THEN
+      ComputeSymbol(full, symbol);
+      NEW(e); NEW(e.full, length + 1);
+      CopyName(full, e.full^);
+      e.symbol := symbol;
+      e.next := knownSymbols[bucket]; knownSymbols[bucket] := e
+    ELSE
+      symbol := e.symbol
+    END
+  END MakeSymbol;
 
   (* MakeSymbol(full, symbol), and record it in table. FALSE, with clash the
      other full name, if a different full name already has the symbol; the
