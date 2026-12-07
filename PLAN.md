@@ -1738,7 +1738,22 @@ Those done while Phase 18 was current, 5-7, are in
       `Write` replaces when poc rewrites it, and each full name's
       symbol kept in a table (`VaxTypes.MakeSymbol`, about 100 KB):
       about 90-95% of the hashing gone, perhaps 15-18% of poc's
-      compile of itself on the guest.
+      compile of itself on the guest. Done on the branch `hash-cache`
+      (2026-12-07; merged into `main` as `586ff564` and pushed):
+      `RecordKey` takes the key already found for a path read (one poc
+      has written is always hashed), and `MakeSymbol` keeps each symbol
+      in a table of 1024 buckets; every key and mangled name unchanged.
+      The gate passed on atla, cymoril, artos and alerik (567 fixtures
+      each, Stage 1 = Stage 2). On the guest, V1 from the branch
+      against V1 from `e66a3b1b` (C, below), CPU in seconds, two runs
+      each: hello 0.23 and 0.54 against 0.30 and 0.47 (noise), the
+      400-function program 36.6 and 36.3 against 41.1 and 40.5 (-11%,
+      its peak virtual memory 18,056 pages against 21,457), the
+      1000-function one 107.6 and 106.3 against 119.0 and 117.7
+      (-10%), poc compiling itself 191.6 and 192.6 against 222.7 and
+      223.1 (-14%). Since 0.17.0 the two programs have gone from 97.2
+      and 279.7 s to about 36 and 107 s, poc compiling itself from
+      about 333 s to about 192.
     - Later, deeper: one parsed interface per imported module for the
       whole `-build`, if the symbol table's objects can be shared
       between compilations; much of `Files`' 7.6% and `Lexer`'s 6.1%.
@@ -1902,8 +1917,8 @@ Those done while Phase 18 was current, 5-7, are in
       `-opt 0`, 32-bit x86's default, every store stays. Decided (the
       user, 2026-12-06): H is done in the VAX back end only.
 
-    Planned next (the user, 2026-12-06), after the hash caches, A, B
-    and D, and C (done): the run-wide interface cache (the "later, deeper"
+    Planned next (the user, 2026-12-06), after the hash caches (done),
+    A, B and D, and C (done): the run-wide interface cache (the "later, deeper"
     candidate above, measured first on the guest with the crude cache),
     then G, then H.
 
