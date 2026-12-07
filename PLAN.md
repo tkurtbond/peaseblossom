@@ -1820,7 +1820,8 @@ Those done while Phase 18 was current, 5-7, are in
         command-line modules), which halves the source checks but holds
         every body at once, what `vms-memory.md` step 5 removed.
       - Done on the branch `interface-cache` (2026-12-07; merged into
-        `main` as `9c255271` and pushed). `SemanticActions` keeps, for
+        `main` as `9c255271` and pushed; rackhir and sadric, arm64,
+        passed it). `SemanticActions` keeps, for
         the run, each interface checked without an error, with its
         scope and the kept interfaces it imports. In place of
         `Write` dropping entries, an entry is reused only while the
@@ -1898,7 +1899,8 @@ Those done while Phase 18 was current, 5-7, are in
     and 279.7 s to about 41 and 118 s.
 
     A, B and D done on the branch `vax-collector` (2026-12-07; merged
-    into `main` as `40f4ec36` and pushed): `GarbageCollectedHeap`'s hot
+    into `main` as `40f4ec36` and pushed; rackhir and sadric, arm64,
+    passed it, at `33eee56c`): `GarbageCollectedHeap`'s hot
     paths read and write with `SYSTEM.GET`/`PUT` in line and test a
     header's flags as bits of a `SET`, `word` is a constant (A); a block
     of more than 64 bytes is cleared by `POC_ZERO`, a `MOVC5` routine in
