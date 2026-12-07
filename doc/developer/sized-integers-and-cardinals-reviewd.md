@@ -375,8 +375,8 @@ slow there.
 
 poc's own hashes cannot use the CARD types, since poc's source must stay
 strict Oberon-2 that voc compiles: the module keys' FNV-1a-64
-(`ModuleInterface.HashChar`, and again in `VaxTypes.AppendHash`) is done
-a byte at a time in `INTEGER`s, and `Names.HashOf` is a small
+(`ModuleInterface.HashChar`, which `VaxTypes.AppendHash` uses too) is
+done on 16-bit limbs in `INTEGER`s, and `Names.HashOf` is a small
 polynomial hash. Ropes' `Hash` (sdbm, as GNAT's `Ada.Strings.Hash`)
 computes in `HUGEINT` `MOD 100000000H` because voc builds it too. All are
 correct as they are.

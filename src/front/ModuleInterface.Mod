@@ -148,9 +148,9 @@ MODULE ModuleInterface;
       verified either way. *)
 
   TYPE
-    (* a 64-bit FNV-1a hash being computed (HashStart), a byte to an
+    (* a 64-bit FNV-1a hash being computed (HashStart), 16 bits to an
        element, least significant first (Module keys, below) *)
-    Hash* = ARRAY 8 OF LONGINT;
+    Hash* = ARRAY 4 OF INTEGER;
 
     (* One IMPORT search-path directory. Declared "T = POINTER TO T1" per
        Oberon2.pdf §4 rule 3's exact sanctioned self-reference shape -
@@ -370,47 +370,72 @@ MODULE ModuleInterface;
      compiled again. The LLVM backend puts it in a symbol the module's
      object defines and its importers' objects refer to, so linking an
      importer with a module whose interface has changed since fails.
-     Computed a byte at a time, eight bytes standing for the 64-bit value,
-     so that no integer wider than 32 bits is needed. *)
+     Computed on four 16-bit limbs in INTEGERs (HashChar), so that no
+     integer wider than 32 bits is needed; VaxTypes' mangled names use the
+     same hash. *)
 
   PROCEDURE HexDigit(d: INTEGER): CHAR;
   BEGIN
     IF d < 10 THEN RETURN CHR(ORD("0") + d) ELSE RETURN CHR(ORD("a") + d - 10) END
   END HexDigit;
 
-  (* The hash so far, least significant byte first; HashStart, then
-     HashChar, HashText or HashFileBytes for each byte, then HashKey *)
+  (* hi * 256 + lo, a limb from its two bytes: written so, not as one
+     constant, because a constant above 7FFFH is no INTEGER under -O2,
+     where poc's source must still type-check (make check-o2) *)
+  PROCEDURE Limb(hi, lo: INTEGER): INTEGER;
+  BEGIN
+    RETURN hi * 256 + lo
+  END Limb;
+
+  (* The hash so far, 16 bits to a limb, least significant first;
+     HashStart, then HashChar, HashText or HashFileBytes for each byte,
+     then HashKey *)
   PROCEDURE HashStart*(VAR hash: Hash);
   BEGIN
     (* the offset basis, 0CBF29CE484222325H *)
-    hash[0] := 25H; hash[1] := 23H; hash[2] := 22H; hash[3] := 84H;
-    hash[4] := 0E4H; hash[5] := 9CH; hash[6] := 0F2H; hash[7] := 0CBH
+    hash[0] := Limb(23H, 25H); hash[1] := Limb(84H, 22H);
+    hash[2] := Limb(9CH, 0E4H); hash[3] := Limb(0CBH, 0F2H)
   END HashStart;
 
+  (* hash := (hash XOR ORD(ch)) * prime MOD 2^64, FNV-1a's step. The
+     limbs are INTEGERs, so on the VAX every product is a longword MULL,
+     not a quadword POC_HMUL call; no product, sum or carry reaches 2^26,
+     so nothing depends on how an integer overflows (voc's C does not
+     promise to wrap). Right only where INTEGER has 32 bits, -OC, the
+     only size model poc is built under (its 64-bit LONGINT arithmetic
+     needs it too); under -O2 the source need only type-check. *)
   PROCEDURE HashChar*(VAR hash: Hash; ch: CHAR);
-    CONST prime = 0B3H; (* the FNV prime 1099511628211 is 2^40 + 2^8 + 0B3H *)
-    VAR product: Hash; i, bit, value, a, b, x: INTEGER; carry: LONGINT;
+    CONST
+      (* the FNV prime 1099511628211 is 2^40 + 1B3H: 1B3H in limb 0 and
+         2^8 in limb 2 *)
+      primeLow = 1B3H; primeHigh = 100H;
+    VAR low, a, b, x, value, bit, radix, r0, r1, r2, r3: INTEGER;
   BEGIN
+    radix := 256; radix := radix * 256; (* 2^16, not a constant: see Limb *)
     (* hash := hash XOR byte, in the low byte *)
-    a := SHORT(hash[0]); b := ORD(ch); x := 0; value := 1;
+    low := hash[0] MOD 256; a := low; b := ORD(ch); x := 0; value := 1;
     FOR bit := 0 TO 7 DO
       IF ODD(a) # ODD(b) THEN INC(x, value) END;
       a := a DIV 2; b := b DIV 2; value := value * 2
     END;
-    hash[0] := x;
-    (* hash := hash * prime MOD 2^64: times 0B3H, plus hash shifted left
-       by one byte and by five *)
-    FOR i := 0 TO 7 DO
-      product[i] := hash[i] * prime;
-      IF i >= 1 THEN INC(product[i], hash[i - 1]) END;
-      IF i >= 5 THEN INC(product[i], hash[i - 5]) END
-    END;
-    carry := 0;
-    FOR i := 0 TO 7 DO
-      INC(product[i], carry);
-      hash[i] := product[i] MOD 256; carry := product[i] DIV 256
-    END
+    hash[0] := hash[0] - low + x;
+    (* hash := hash * prime MOD 2^64, limb by limb with its carry *)
+    r0 := hash[0] * primeLow;
+    r1 := hash[1] * primeLow + r0 DIV radix;
+    r2 := hash[2] * primeLow + hash[0] * primeHigh + r1 DIV radix;
+    r3 := hash[3] * primeLow + hash[1] * primeHigh + r2 DIV radix;
+    hash[0] := r0 MOD radix; hash[1] := r1 MOD radix;
+    hash[2] := r2 MOD radix; hash[3] := r3 MOD radix
   END HashChar;
+
+  (* bit n of the hash, 0 the least significant *)
+  PROCEDURE HashBit*(VAR hash: Hash; n: INTEGER): INTEGER;
+    VAR limb, i: INTEGER;
+  BEGIN
+    limb := hash[n DIV 16];
+    FOR i := 1 TO n MOD 16 DO limb := limb DIV 2 END;
+    RETURN limb MOD 2
+  END HashBit;
 
   (* the characters of s up to its 0X *)
   PROCEDURE HashText*(VAR hash: Hash; s: ARRAY OF CHAR);
@@ -433,9 +458,12 @@ MODULE ModuleInterface;
   PROCEDURE HashKey*(VAR hash: Hash; VAR key: ARRAY OF CHAR);
     VAR i, value: INTEGER;
   BEGIN
-    FOR i := 0 TO 7 DO
-      value := SHORT(hash[7 - i]);
-      key[2 * i] := HexDigit(value DIV 16); key[2 * i + 1] := HexDigit(value MOD 16)
+    FOR i := 0 TO 3 DO
+      value := hash[3 - i];
+      key[4 * i] := HexDigit(value DIV 1000H);
+      key[4 * i + 1] := HexDigit(value DIV 100H MOD 16);
+      key[4 * i + 2] := HexDigit(value DIV 16 MOD 16);
+      key[4 * i + 3] := HexDigit(value MOD 16)
     END;
     key[keyLength] := 0X
   END HashKey;

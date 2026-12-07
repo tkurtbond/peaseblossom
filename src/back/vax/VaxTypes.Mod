@@ -22,10 +22,10 @@ MODULE VaxTypes;
      name, case kept, so that names differing only in case, or only after
      the stem, still differ. The hash is the low 40 bits of 64-bit FNV-1a
      over the full name's characters, written most significant digit first
-     in base 32 ("0".."9", "A".."V"). It is computed here a byte at a time,
-     with no product above 2^17, so it never depends on how an integer
-     overflows (voc's C does not promise to wrap) and gives the same digits
-     wherever poc runs.
+     in base 32 ("0".."9", "A".."V"). It is ModuleInterface's, the hash of
+     a module's key, which never depends on how an integer overflows (voc's
+     C does not promise to wrap) and gives the same digits wherever poc
+     runs.
 
      A hash can collide; a NameTable is how a collision is caught rather
      than assembled: Enter fails when a different full name already has
@@ -38,7 +38,7 @@ MODULE VaxTypes;
      never made up (doc/developer/language-extensions.md, "External
      procedures"): IsValidExternalName says whether MACRO takes it. *)
 
-  IMPORT Types, MemoryLayout;
+  IMPORT Types, MemoryLayout, ModuleInterface;
 
   CONST
     symbolLength* = 31; (* MACRO-32's limit (VAX MACRO 5.4, 3.3.2) *)
@@ -65,7 +65,6 @@ MODULE VaxTypes;
       first: Entry
     END;
 
-    Bytes = ARRAY 8 OF LONGINT; (* a 64-bit value, least significant byte first *)
 
   VAR
     (* MemoryLayout.sizeModelO2 or sizeModelOC, the driver's choice *)
@@ -129,58 +128,17 @@ MODULE VaxTypes;
     END
   END OperandSuffix;
 
-  PROCEDURE Xor8(a, b: LONGINT): LONGINT;
-    VAR result, bit, i: LONGINT;
-  BEGIN
-    result := 0; bit := 1;
-    FOR i := 0 TO 7 DO
-      IF ODD(a DIV bit) # ODD(b DIV bit) THEN INC(result, bit) END;
-      bit := bit * 2
-    END;
-    RETURN result
-  END Xor8;
-
-  (* h := h * 1099511628211 (FNV's 64-bit prime, 2^40 + 435) MOD 2^64 *)
-  PROCEDURE MultiplyByPrime(VAR h: Bytes);
-    VAR prime, r: Bytes; i, j: INTEGER;
-  BEGIN
-    FOR i := 0 TO 7 DO prime[i] := 0; r[i] := 0 END;
-    prime[0] := 0B3H; prime[1] := 1; prime[5] := 1;
-    FOR i := 0 TO 7 DO
-      FOR j := 0 TO 7 - i DO r[i + j] := r[i + j] + h[i] * prime[j] END
-    END;
-    FOR i := 0 TO 6 DO r[i + 1] := r[i + 1] + r[i] DIV 256; r[i] := r[i] MOD 256 END;
-    r[7] := r[7] MOD 256;
-    h := r
-  END MultiplyByPrime;
-
-  PROCEDURE Bit(VAR h: Bytes; n: INTEGER): LONGINT;
-    VAR byte: LONGINT; i: INTEGER;
-  BEGIN
-    byte := h[n DIV 8];
-    FOR i := 1 TO n MOD 8 DO byte := byte DIV 2 END;
-    RETURN byte MOD 2
-  END Bit;
-
   (* hashDigits characters of the low 40 bits of FNV-1a-64(full), most
      significant first, appended to symbol at position at *)
   PROCEDURE AppendHash(full: ARRAY OF CHAR; VAR symbol: ARRAY OF CHAR; at: INTEGER);
-    VAR h: Bytes; i, d, b: INTEGER; digit: LONGINT; chars: ARRAY 33 OF CHAR;
+    VAR h: ModuleInterface.Hash; d, b, digit: INTEGER; chars: ARRAY 33 OF CHAR;
   BEGIN
-    (* FNV's 64-bit offset basis, 14695981039346656037 = CBF29CE484222325H *)
-    h[0] := 25H; h[1] := 23H; h[2] := 22H; h[3] := 84H;
-    h[4] := 0E4H; h[5] := 9CH; h[6] := 0F2H; h[7] := 0CBH;
-    i := 0;
-    WHILE (i < LEN(full)) & (full[i] # 0X) DO
-      h[0] := Xor8(h[0], ORD(full[i]));
-      MultiplyByPrime(h);
-      INC(i)
-    END;
+    ModuleInterface.HashStart(h); ModuleInterface.HashText(h, full);
     chars := digitChars;
     FOR d := 0 TO hashDigits - 1 DO
       digit := 0;
       FOR b := 4 TO 0 BY -1 DO
-        digit := digit * 2 + Bit(h, 5 * (hashDigits - 1 - d) + b)
+        digit := digit * 2 + ModuleInterface.HashBit(h, 5 * (hashDigits - 1 - d) + b)
       END;
       symbol[at + d] := chars[digit]
     END;
