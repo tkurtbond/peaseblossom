@@ -2006,7 +2006,11 @@ Those done while Phase 18 was current, 5-7, are in
       62.6 (-6.0%); poc's peak virtual memory compiling itself 27,494
       pages against 26,254 (+4.7%; a first version, which allocated
       each procedure's ranges and looked up every call, took 119.8 and
-      119.0 s and 26,989 pages).
+      119.0 s and 26,989 pages). Both V1s compiling the same source,
+      G's, alternately: H 114.1 and 116.0 against G's 118.3 and 117.0
+      (-2.2%), peak virtual memory 26,688 pages against 26,254 (+1.7%;
+      the peak working set and the page faults hardly moved), so most of
+      the +4.7% was H's larger source.
 
     One candidate in the LLVM back end (added with the user,
     2026-12-07):
