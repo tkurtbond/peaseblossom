@@ -1707,7 +1707,7 @@ Those done while Phase 18 was current, 5-7, are in
     key and mangled name unchanged, which the fixtures' expected `.mar`
     files and the symbol keys check.
 
-    Done on the branch `hash-limbs` (2026-12-06; merged into `main` as `7442a60f`, not pushed): both
+    Done on the branch `hash-limbs` (2026-12-06; merged into `main` as `7442a60f` and pushed; rackhir and sadric, arm64, passed it): both
     hashes on four 16-bit limbs in `INTEGER`s, every key and mangled
     name unchanged. The gate passed on atla, cymoril, artos and alerik
     (566 fixtures each, Stage 1 = Stage 2). On the guest, V1 built from
@@ -1855,7 +1855,16 @@ Those done while Phase 18 was current, 5-7, are in
       do (`MarkCandidate`'s header test is two of these). The same holds
       for any condition the back end now evaluates into `R0` first:
       check which of `IN`, `ODD`, comparisons of `SET`s and the like do,
-      and branch on the condition codes or the bit directly.
+      and branch on the condition codes or the bit directly. Survey
+      of `VaxCodeGenerator` (2026-12-06): `JumpOn` branches directly
+      only for relations and `&`, `OR`, `~`; everything else goes
+      through `JumpOnValue` (`BLBC`/`BLBS` over a `JMP`). New `JumpOn`
+      cases: `IN` (`In`, `In64`: the range check to the false target,
+      then `BBC`/`BBS` to the target), `ODD` (`BLBC`/`BLBS` on the
+      operand, not `BICB3` into a flag), `IS` (`TagTest`'s compares
+      to the false target) and HUGEINT relations (`QuadRelation`'s
+      branches aimed at the targets, no flag); a `BOOLEAN` variable is
+      already one `BLBx`, and a call needs its value.
     - H: a local that is surely assigned before it is read is not
       cleared on entry. Every local starts at zero (Phase 11 D16), and
       the prologue clears the whole frame: `MarkCandidate` begins with
@@ -1867,9 +1876,17 @@ Those done while Phase 18 was current, 5-7, are in
       actual), a pointer or a record or array the collector or a
       field's initializer expects zeroed, and every local of a
       procedure with a nested one keep the clearing. The rule a
-      program sees is unchanged. Check whether LLVM already removes
-      such stores (it should, at `-opt 1` and up), so the pass may be
-      the VAX's alone.
+      program sees is unchanged. LLVM already removes such stores
+      (probe, 2026-12-06): at `-opt 1` and up a scalar's and a record's
+      zeroing is gone, an array filled by a loop keeps its `memset` at
+      `-opt 1` (at `-opt 2` it went only with the loop unrolled), and at
+      `-opt 0`, 32-bit x86's default, every store stays. Decided (the
+      user, 2026-12-06): H is done in the VAX back end only.
+
+    Planned next (the user, 2026-12-06), after the hash caches, A, B
+    and D, and C: the run-wide interface cache (the "later, deeper"
+    candidate above, measured first on the guest with the crude cache),
+    then G, then H.
 
 ## Open design questions
 
