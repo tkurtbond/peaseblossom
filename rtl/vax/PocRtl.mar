@@ -400,7 +400,12 @@ POC_ASSERT_OUT:
 	MOVQ	R2, R0
 	RET
 
-; a, b as above: R0 and R1 the quotient, R2 and R3 the remainder. The
+; a, b as above: R0 and R1 the quotient, R2 and R3 the remainder. When a
+; and b are each a sign-extended longword (for CDIVMOD, below 2^31), b not
+; -1 (MIN(LONGINT) DIV -1 overflows a longword), DIVL3 divides them,
+; truncating, and the floor is taken as in-line DIV and MOD take it: when
+; the remainder is not 0 and its sign is not b's, the quotient less 1 and
+; the remainder plus b. Otherwise the
 ; magnitudes are divided bit by bit, the quotient's bits shifted in where
 ; the dividend's leave (R2 and R3), the remainder in R8 and R9; then the
 ; signs (R10: 1 a negative, 2 b negative) and the floor. CDIVMOD, for
@@ -419,7 +424,30 @@ DIVMOD:
 	BISL3	R4, R5, R0
 	BNEQ	5$
 	DIVL2	R0, R1
-5$:	MOVQ	R4, R6
+5$:	ASHL	#-31, R2, R0
+	CMPL	R0, R3
+	BNEQ	6$
+	ASHL	#-31, R4, R0
+	CMPL	R0, R5
+	BNEQ	6$
+	CMPL	R4, #-1
+	BEQL	6$
+	TSTL	R10
+	BGEQ	2$
+	BISL3	R3, R5, R0
+	BNEQ	6$
+2$:	DIVL3	R4, R2, R0
+	MULL3	R0, R4, R1
+	SUBL2	R1, R2
+	BEQL	4$
+	XORL3	R2, R4, R1
+	BGEQ	4$
+	DECL	R0
+	ADDL2	R4, R2
+4$:	ASHL	#-31, R0, R1
+	ASHL	#-31, R2, R3
+	RSB
+6$:	MOVQ	R4, R6
 	TSTL	R10
 	BGEQ	7$
 	CLRL	R10

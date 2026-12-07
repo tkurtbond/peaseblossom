@@ -3264,6 +3264,51 @@ MODULE VaxCodeGenerator;
     RETURN h
   END LowHalf;
 
+  (* k when x is an immediate 2^k of 1..2^62, else -1 *)
+  PROCEDURE PowerOfTwo(x: Operand): INTEGER;
+    VAR v: LONGINT; k: INTEGER;
+  BEGIN
+    IF (x.kind # immediate) OR (x.value <= 0) THEN RETURN -1 END;
+    v := x.value; k := 0;
+    WHILE ~ODD(v) DO v := v DIV 2; INC(k) END;
+    IF v = 1 THEN RETURN k ELSE RETURN -1 END
+  END PowerOfTwo;
+
+  (* a DIV 2^k or a MOD 2^k, a a quadword of type t, floored, with no call
+     of the runtime: DIV by ASHQ #-k, which rounds toward minus infinity as
+     DIV does, and for an unsigned t the k bits it filled with the sign
+     cleared; MOD, whose value is a's low k bits for a signed a too, by
+     BICL3 of the bits above them: the low longword's and a clear high one
+     for k < 32, else the high longword's *)
+  PROCEDURE QuadDivModByPowerOfTwo(isDiv, unsigned: BOOLEAN; t: Types.Type; a: Operand; k: INTEGER;
+                                   line, column: INTEGER): Operand;
+    VAR r: Operand;
+  BEGIN
+    IF a.kind = register THEN r := a ELSE r := NewRegisterBeside(t, a, NIL, line, column) END;
+    IF isDiv THEN
+      Instruction3("ASHQ", Literal(-k), Specifier(a), Specifier(r));
+      IF unsigned & (k > 0) THEN
+        IF k < 32 THEN
+          Instruction2("BICL2", VaxInstructions.Hexadecimal({32 - k .. 31}), HalfSpecifier(r, 1))
+        ELSE
+          Instruction1("CLRL", HalfSpecifier(r, 1));
+          IF k > 32 THEN Instruction2("BICL2", VaxInstructions.Hexadecimal({64 - k .. 31}), HalfSpecifier(r, 0)) END
+        END
+      END
+    ELSIF k < 32 THEN
+      Instruction3("BICL3", VaxInstructions.Hexadecimal({k .. 31}), HalfSpecifier(a, 0), HalfSpecifier(r, 0));
+      Instruction1("CLRL", HalfSpecifier(r, 1))
+    ELSE
+      IF r # a THEN Instruction2("MOVL", HalfSpecifier(a, 0), HalfSpecifier(r, 0)) END;
+      IF k = 32 THEN Instruction1("CLRL", HalfSpecifier(r, 1))
+      ELSE Instruction3("BICL3", VaxInstructions.Hexadecimal({k - 32 .. 31}), HalfSpecifier(a, 1), HalfSpecifier(r, 1))
+      END
+    END;
+    Done(a, r);
+    r.type := t;
+    RETURN r
+  END QuadDivModByPowerOfTwo;
+
   (* a DIV b or a MOD b of a CARD type t, a and b of it, unsigned, where
      truncation and flooring agree (section 20, proposal 3): a CARD8 or a
      CARD16 zero-extended to longwords, DIVL3, and the remainder by MULL3
@@ -3273,16 +3318,21 @@ MODULE VaxCodeGenerator;
      longword; a CARD64 by POC_CDIV or POC_CMOD. A zero divisor is the
      VAX's divide-by-zero trap, as for the signed types. *)
   PROCEDURE CardDivMod(isDiv: BOOLEAN; t: Types.Type; a, b: Operand; line, column: INTEGER): Operand;
-    VAR q, r, x: Operand;
+    VAR q, r, x: Operand; k: INTEGER;
   BEGIN
-    IF IsQuad(a) THEN
+    k := PowerOfTwo(b);
+    IF IsQuad(a) & (k >= 0) THEN
+      Release(b);
+      RETURN QuadDivModByPowerOfTwo(isDiv, TRUE, t, a, k, line, column)
+    ELSIF IsQuad(a) THEN
       IF isDiv THEN RETURN QuadRuntime("POC_CDIV", t, a, b, line, column)
       ELSE RETURN QuadRuntime("POC_CMOD", t, a, b, line, column)
       END
     ELSIF Suffix(t) = "L" THEN
       a := InRegister(Widen(a, Types.Card64, line, column), line, column);
       b := Widen(b, Types.Card64, line, column);
-      IF isDiv THEN x := QuadRuntime("POC_HDIV", Types.Card64, a, b, line, column)
+      IF k >= 0 THEN Release(b); x := QuadDivModByPowerOfTwo(isDiv, TRUE, Types.Card64, a, k, line, column)
+      ELSIF isDiv THEN x := QuadRuntime("POC_HDIV", Types.Card64, a, b, line, column)
       ELSE x := QuadRuntime("POC_HMOD", Types.Card64, a, b, line, column)
       END;
       r := NewRegisterBeside(t, x, NIL, line, column);
@@ -3645,7 +3695,7 @@ MODULE VaxCodeGenerator;
   END TypeTest;
 
   PROCEDURE Binary(e: SyntaxTree.BinaryExprNode; dest: Operand): Operand;
-    VAR a, b, x: Operand; t: Types.Type; op: INTEGER;
+    VAR a, b, x: Operand; t: Types.Type; op, k: INTEGER;
   BEGIN
     op := e.op;
     IF (op = Lexer.ampersand) OR (op = Lexer.orKeyword) THEN RETURN ShortCircuit(e) END;
@@ -3702,6 +3752,9 @@ MODULE VaxCodeGenerator;
         IF op = Lexer.plus THEN RETURN QuadAddSub(TRUE, t, a, b, dest, e.line, e.column)
         ELSIF op = Lexer.minus THEN RETURN QuadAddSub(FALSE, t, a, b, dest, e.line, e.column)
         ELSIF op = Lexer.times THEN RETURN QuadRuntime("POC_HMUL", t, a, b, e.line, e.column)
+        ELSIF ((op = Lexer.divKeyword) OR (op = Lexer.modKeyword)) & (PowerOfTwo(b) >= 0) THEN
+          k := PowerOfTwo(b); Release(b);
+          RETURN QuadDivModByPowerOfTwo(op = Lexer.divKeyword, FALSE, t, a, k, e.line, e.column)
         ELSIF op = Lexer.divKeyword THEN RETURN QuadRuntime("POC_HDIV", t, a, b, e.line, e.column)
         ELSE RETURN QuadRuntime("POC_HMOD", t, a, b, e.line, e.column)
         END

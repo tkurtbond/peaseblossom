@@ -1246,7 +1246,7 @@ Those done while Phase 18 was current, 5-7, are in
     programs. So step 1 works on VMS, and step 2 does nothing there:
     the big programs' time is elsewhere. The guest has no PCA (no
     `PCA*` file in `SYS$SYSTEM`, `SYS$LIBRARY` or `SYS$HELP`, no
-    logical name).
+    logical name; installed since 2026-12-06, and its profile is below).
 
     Profile on atla instead (2026-12-05): Stage 2's poc, `perf record
     --call-graph dwarf` on one performance core, the same VAX compile
@@ -1621,6 +1621,40 @@ Those done while Phase 18 was current, 5-7, are in
     different session, so the cut is less certain than that. The peaks
     rise a little (6% and 2%), likely the last collection falling later
     again, as with `Types.Value.realText`; not traced.
+
+    PCA on the guest (2026-12-06, PCA 3.0-8, V1 at `37a882f1` linked
+    with `SYS$LIBRARY:PCA$OBJ.OBJ`, PC sampling, `-compile`): of hello's
+    136 samples 72% and of the 400-function program's 9,087 samples 47%
+    fall in `POCRTL\POC_CMOD`, PCA's bucket for everything from that
+    symbol to the next, which holds `PocRtl.mar`'s `DIVMOD`: the 64-step
+    bit-by-bit quadword division behind `POC_HDIV`, `POC_HMOD`,
+    `POC_CDIV` and `POC_CMOD`, each a `CALLS` saving ten registers. poc
+    is built under `-OC`, so each of its `LONGINT` `DIV`s and `MOD`s is
+    one, the collector's (`(low + high) DIV 2`, `header DIV inUseFlag
+    MOD 2`, `GetWord(block) DIV sizeUnit`, `need DIV granule`) and
+    `VaxTypes.MultiplyByPrime`'s (`DIV 256`, `MOD 256`) among them.
+    `GarbageCollectedHeap`'s own procedures are another 36% of the
+    400-function program (`ChunkOf` 5.5%, `GetWord` 5.2%), nothing else
+    over 3%.
+
+    Done on branch `quad-divmod`: a quadword `DIV` or `MOD` by a constant
+    power of two is in-line (`VaxCodeGenerator.QuadDivModByPowerOfTwo`:
+    `ASHQ`, and a mask for an unsigned type's sign bits; `MOD` the low
+    bits by `BICL3`), for `LONGINT` under `-OC`, `HUGEINT`, `CARD64` and
+    `CARD32`; and `DIVMOD` divides two sign-extended longwords (for the
+    unsigned ones, both below 2^31; never by -1) with one `DIVL3` and
+    the floor, not the loop.
+
+    Later, smaller (found in that work):
+    - `CARD32` `DIV`/`MOD` by a power of two widens to a quadword for
+      `ASHQ` and `BICL2`; a longword sequence (`EXTZV`, or `BICL3` for
+      `MOD`) would be shorter.
+    - A divisor of 1 still writes `ASHQ #0` (and, for `MOD`, a `BICL3`
+      of every bit): `DIV 1` could be nothing, `MOD 1` a `CLRQ`.
+    - The result goes to the dividend's register or a new one, never
+      straight to the assignment's target, so a `MOVQ` may follow.
+    - Not yet measured: V1's PCA profile and guest timings after the
+      branch.
 
 ## Open design questions
 
