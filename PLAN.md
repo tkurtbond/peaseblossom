@@ -1874,6 +1874,27 @@ Those done while Phase 18 was current, 5-7, are in
     so A's gain is to be measured against this V1. Since 0.17.0 the two programs have gone from 97.2
     and 279.7 s to about 41 and 118 s.
 
+    A, B and D done on the branch `vax-collector` (2026-12-07; merged
+    into `main` as `40f4ec36` and pushed): `GarbageCollectedHeap`'s hot
+    paths read and write with `SYSTEM.GET`/`PUT` in line and test a
+    header's flags as bits of a `SET`, `word` is a constant (A); a block
+    of more than 64 bytes is cleared by `POC_ZERO`, a `MOVC5` routine in
+    `PocRtl.mar`, a smaller one in line (B); `nonEmptyClasses` passes the
+    empty size classes (D). The expected `GarbageCollectedHeap.mar` of
+    `vax-collector` and `vax-files` reviewed by the user. The gate passed
+    on atla, cymoril, artos and alerik. On the guest (2026-12-07), V1
+    from the branch (without the hash caches) against V1 from
+    `e66a3b1b`, CPU in seconds, two runs each: hello 0.29 and 0.20
+    (noise), the 400-function program 24.4 and 23.4 against 41.1 and
+    40.5 (-41%), the 1000-function one 66.4 and 64.4 against 119.0 and
+    117.7 (-45%), poc compiling itself 155.2 and 154.2 against 222.7 and
+    223.1 (-31%), above the estimate for A alone. Peak virtual memory
+    unchanged, but page faults up: about 33,000 to 54,000, 112,000 to
+    195,000 and 42,000 to 51,000 (not yet explained; perhaps `MOVC5`'s
+    clearing or the new order of allocation touching more pages).
+    Since 0.17.0 the two programs have gone from 97.2 and 279.7 s to
+    about 24 and 65 s (-75% and -77%), before the hash caches' gain.
+
     What A, B and D leave, from the `GarbageCollectedHeap.mar` of the
     branch `vax-collector` (2026-12-06, written by `main`'s poc, so
     without C): `MarkCandidate`, `PopClass` and `TakeFromBump` make no
@@ -1943,7 +1964,7 @@ Those done while Phase 18 was current, 5-7, are in
       itself and of the libraries, at `-opt 0` and 2.
 
     Planned next (the user, 2026-12-06), after the hash caches (done),
-    A, B and D, and C (done): the run-wide interface cache (the "later, deeper"
+    A, B and D (done), and C (done): the run-wide interface cache (the "later, deeper"
     candidate above, measured first on the guest with the crude cache),
     then G, then H.
 
