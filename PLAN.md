@@ -1672,6 +1672,37 @@ Those done while Phase 18 was current, 5-7, are in
     nothing else over 3%. Hello's 44 samples are too few to rank. The
     collector is next.
 
+    PCA, poc compiling itself as V2 does (2026-12-06, V1 at `971281fc`
+    linked with `PCA$OBJ.OBJ`, `-OC -target vax-dec-vms -build poc.Mod`
+    in a copy of `[.BOOTSTRAP.V1]`'s sources): 333 s of CPU, 5 min 40 s
+    elapsed, 41,522 page faults, peak 30,867 virtual pages; 33,680
+    samples. By module: `GarbageCollectedHeap` 35.8%, `PocRtl` 13.3%,
+    `ModuleInterface` 11.9%, `VaxTypes` 9.8%, `Files` 7.6%, `Lexer`
+    6.1%, `Names` 3.6%, the rest of the back end 1.2-2.2% each. By
+    routine: `ModuleInterface.HashChar` 10.8%, `VaxTypes.MultiplyByPrime`
+    7.0%, `ChunkOf` 5.3%, `TakeFromFreeList` 4.8%, `POC_HMUL` 4.0%,
+    `GetWord` 3.8%, `POC_CMOD` 3.5%, `AllocateNow` 3.4%, `POC_STRCMP`
+    3.2%. Unlike the generated programs, poc's own compile spends about
+    a fifth of its time hashing: both procedures compute FNV-1a-64 a
+    byte at a time over arrays of eight byte-sized `LONGINT`s, portable
+    to voc and both size models, `HashChar` with a bit-by-bit XOR loop
+    and eight multiplications and sixteen `DIV`/`MOD`s per input byte
+    (every byte of each `.sym` file, for its key: `HashFileBytes`),
+    `MultiplyByPrime` with 36 multiplications per byte of each name it
+    mangles (`AppendHash`), and under `-OC` each multiplication is a
+    `POC_HMUL` call. How often each runs per module (a key computed
+    more than once per `.sym` file, a name mangled more than once) is
+    not traced.
+
+    Next candidate, before the collector: the same hashes on wider
+    limbs (four 16-bit ones, whose products and carries fit 32 bits;
+    which type holds them is open, since `INTEGER` is 16 bits under
+    `-O2` and `LONGINT` a quadword under `-OC`), the XOR by a
+    table or `SET`s rather than bit by bit, one shared procedure for
+    both modules, and fewer calls if the trace shows repeats; every
+    key and mangled name unchanged, which the fixtures' expected `.mar`
+    files and the symbol keys check.
+
 ## Open design questions
 
 None at present.
