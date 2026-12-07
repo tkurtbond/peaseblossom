@@ -1840,6 +1840,25 @@ Those done while Phase 18 was current, 5-7, are in
     Order chosen (the user, 2026-12-06): the hash caches, then A, B
     and D, then C.
 
+    C done on the branch `longword-divmod` (2026-12-06; merged into
+    `main` as `e66a3b1b` and pushed; rackhir and sadric, arm64, passed
+    it): `LongDivModByPowerOfTwo` in `VaxCodeGenerator`, `DIV` an `ASHL
+    #-k` (with a `BICL2` of the k sign bits for a `CARD32`), `MOD` a
+    `BICL3`/`BICL2` of bits k up; fixture `vax-longword-divmod`. The
+    gate passed on atla, cymoril, artos and alerik (567 fixtures each,
+    Stage 1 = Stage 2). On the guest (2026-12-07), V1 from `e66a3b1b`
+    against V1 from `7442a60f` (hash-limbs, above), CPU in seconds, two
+    runs each: hello 0.30 and 0.47 against 0.29 and 0.27 (noise), the
+    400-function program 41.1 and 40.5 against 45.1 and 46.6 (-11%),
+    the 1000-function one 119.0 and 117.7 against 138.0 and 139.3
+    (-15%), its peak virtual memory 37,511 pages against 40,708; poc
+    compiling itself 222.7 and 223.1 against 222.9 and 225.2 (no
+    change: it collects far less). The gain grows with the heap, so it
+    is mostly the collector's `DIV`s and `MOD`s (21 of
+    `GarbageCollectedHeap`'s 28 `DIVL3`s gone), where it overlaps A,
+    so A's gain is to be measured against this V1. Since 0.17.0 the two programs have gone from 97.2
+    and 279.7 s to about 41 and 118 s.
+
     What A, B and D leave, from the `GarbageCollectedHeap.mar` of the
     branch `vax-collector` (2026-12-06, written by `main`'s poc, so
     without C): `MarkCandidate`, `PopClass` and `TakeFromBump` make no
@@ -1884,7 +1903,7 @@ Those done while Phase 18 was current, 5-7, are in
       user, 2026-12-06): H is done in the VAX back end only.
 
     Planned next (the user, 2026-12-06), after the hash caches, A, B
-    and D, and C: the run-wide interface cache (the "later, deeper"
+    and D, and C (done): the run-wide interface cache (the "later, deeper"
     candidate above, measured first on the guest with the crude cache),
     then G, then H.
 
