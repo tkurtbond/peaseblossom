@@ -1983,6 +1983,30 @@ Those done while Phase 18 was current, 5-7, are in
       `-opt 1` (at `-opt 2` it went only with the loop unrolled), and at
       `-opt 0`, 32-bit x86's default, every store stays. Decided (the
       user, 2026-12-06): H is done in the VAX back end only.
+      Done on the branch `vax-definite` (2026-12-07; merged into `main`
+      as `98278eea` and pushed): `DefiniteAssignment` runs over each
+      body, variable initializers first, for up to 32 scalar,
+      non-pointer locals of a procedure with no nested one; `SYSTEM.GET`
+      assigns, no path goes on after `HALT`, and a bare actual of a
+      `VAR` or read-only formal or of an unknown call takes the address.
+      The prologue clears the rest, the temporaries and the padding as
+      ranges (`MOVC5` over 64 bytes, else `CLRQ`/`CLRL`), found in place
+      with no allocation; a call's name is looked up only when an actual
+      is a candidate's bare name or the call may be `HALT`. New fixture
+      `llvm-locals-start-zero`, in the guest suite under `-O2` and
+      `-OC`. In the 72 changed expected `.mar` files, reviewed by the
+      user, 646 `CLRQ`, 303 `CLRL` and 39 `MOVC5` became 69, 61 and 24;
+      MACRO's images of them are poc's. The gate passed on atla,
+      cymoril, artos and alerik (569 fixtures each). On the guest
+      (2026-12-07), V1 with H against V1 with G, CPU in seconds, two
+      runs each: poc compiling itself 116.9 and 117.5 against 117.6 and
+      118.2 (-0.6%, though compiling H's larger source), the
+      400-function program 21.6 and 20.1 against 21.2 and 20.9 (no
+      change), the 1000-function one 58.7 and 58.4 against 61.7 and
+      62.6 (-6.0%); poc's peak virtual memory compiling itself 27,494
+      pages against 26,254 (+4.7%; a first version, which allocated
+      each procedure's ranges and looked up every call, took 119.8 and
+      119.0 s and 26,989 pages).
 
     One candidate in the LLVM back end (added with the user,
     2026-12-07):
@@ -2011,7 +2035,7 @@ Those done while Phase 18 was current, 5-7, are in
 
     Planned next (the user, 2026-12-06), after the hash caches (done),
     A, B and D (done), and C (done): the run-wide interface cache (the "later, deeper"
-    candidate above; done), then G (done), then H.
+    candidate above; done), then G (done), then H (done).
 
 ## Open design questions
 
