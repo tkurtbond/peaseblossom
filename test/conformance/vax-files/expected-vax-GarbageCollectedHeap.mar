@@ -1,221 +1,3 @@
-;; Changed by Claude, 2026-12-02, for PLAN.md bug 41, for the user's
-;; review; the earlier review follows, still true but where this says.
-;; What changed, in EnterHeap, MayFinalize:
-;; - An & or OR used as a value whose right side is not a leaf (a
-;;   constant, or a name with no selector) now jumps as a condition does
-;;   (JumpOn), with no register held across its right side, and takes the
-;;   result's register only at the end: MOVB #1 where it is TRUE, then
-;;   BRB past a CLRB where it is FALSE. Before, the left side's 0 or 1
-;;   was kept in a register, set by CLRB/MOVB #1 around a branch, tested
-;;   by BLBS or BLBC, and the right side's moved into it.
-;; - So a comparison branches straight to the next test or to the false
-;;   label (BLSS, BEQL...) instead of making a 0 or 1 first, a BOOLEAN
-;;   variable is tested where it is (BLBS/BLBC on its operand) instead of
-;;   being loaded, and a call on the right side no longer has a left
-;;   side's register to move out of R0 (MOVB R0, R2 before CALLG gone);
-;;   an entry mask loses a register where that was its only use.
-;; - Each such expression takes one label more, so the labels after it
-;;   are numbered one more; some places now have two labels together.
-;; - An & or OR whose right side is a leaf is unchanged.
-;;
-;; Changed by Claude, 2026-12-01, for PLAN.md "Ongoing implementation
-;; enhancements" 16 (growing to the ceiling; futile collections), for the
-;; user's review. What changed, from rtl/vax/GarbageCollectedHeap.Mod:
-;; - Three variables after collections: futileCount, futileFreePercent
-;;   and futileInARow (LONGINTs, longwords under -O2). The body sets the
-;;   last two to 2 and 5 (MOVL #2, MOVL #5).
-;; - AddChunk clears futileCount (CLRL) when it adds a chunk.
-;; - New local procedure GrowBy(target) (.WORD ^M<R2>, five longwords of
-;;   frame): AddChunk(target); when that fails, piece := 134217728
-;;   (maxChunkBytes DIV 2, folded), then a loop: room is (heapLimit -
-;;   totalChunkBytes - 64 - 96) DIV 17 * 16 (the floor DIV sequence),
-;;   ask the least of target, piece and room; EXIT when ask <= 0;
-;;   AddChunk(ask) and SUBL2 ask from target when it succeeds; else piece
-;;   := ask DIV 2 when that is at least chunkBytes, else EXIT.
-;; - GrowAfterCollection calls GrowBy(target) (CALLG, one argument) where
-;;   it called AddChunk.
-;; - New local procedure CollectAndTake(need) (.WORD ^M<R2>): when
-;;   chunkHead # 0, saves collections, CALLS #0 to CollectNow, saves
-;;   blockAreaBytes, calls GrowAfterCollection; then, when collections
-;;   moved and futileFreePercent > 0: if blockAreaBytes did not change
-;;   and blockAreaBytes - liveBytesAtLastCollection < blockAreaBytes DIV
-;;   100 * futileFreePercent, INCL futileCount and, when it reaches
-;;   futileInARow, CLRL it and return 0 (CLRL R0; RET); otherwise CLRL
-;;   futileCount. Last, TakeBlock(need), and AddChunk(need) and TakeBlock
-;;   again when that gave 0. Its trap 12 after the last RET is the usual
-;;   one of a function.
-;; - AllocateNow, after TakeBlock gives 0, calls CollectAndTake(need),
-;;   where it collected, grew and retried inline; so its frame and labels
-;;   change.
-;; - New exported procedure SetFutileCollectionLimit (.ENTRY, ^M<>):
-;;   when 0 <= freePercent <= 99 and inARow >= 1, stores both and clears
-;;   futileCount; else nothing.
-;; - So the module's key (.IDENT and POC_K1_...), the line numbers after
-;;   the new comments and variables (the ; line comments and the trap
-;;   calls' PUSHL) and the labels after GrowBy are new.
-;; The file as the user reviewed it before:
-;; Changed by Claude, 2026-11-30, for PLAN.md "Ongoing implementation
-;; enhancements" 15 (a NEW the heap cannot satisfy always ends the
-;; program; out-of-memory hooks); reviewed by the user, 2026-11-30. What changed,
-;; from rtl/vax/GarbageCollectedHeap.Mod:
-;; - Three variables after the earlier ones: hooks (ARRAY 16 OF
-;;   OutOfMemoryHook, 64 bytes), hookCount (a longword under -O2) and
-;;   inHook (a byte); and .EXTERNAL LIB$STOP and POC_WRITE_LINES.
-;; - OutOfMemory, a local procedure (.WORD, called by CALLS #0), calls
-;;   LIB$STOP by CALLG with one argument, LIB$_INSVIRMEM (1409556,
-;;   %X00158214), so that VMS prints its message and the traceback,
-;;   after CALLS #0, G^POC_WRITE_LINES, which writes the line Out or
-;;   Err is keeping (the traceback would otherwise open SYS$OUTPUT
-;;   itself and the exit handler's line be lost; PLAN.md bug 35).
-;; - Allocate first traps 11 with message 1 (POC_TRAP's 65547, 11 and the
-;;   message in the high word: a NEW in a hook) when inHook is set; then,
-;;   when AllocateNow gives 0 for a size in 0..maxObjectSize (134217728),
-;;   calls the hooks from hookCount - 1 down (each through the
-;;   NIL-checked procedure value in R2, so its entry mask saves R2), with
-;;   inHeap clear and inHook set around the call, and AllocateNow again
-;;   after one that answers TRUE; i is checked against hookCount before
-;;   each call (a hook may remove hooks). After LeaveHeap, OutOfMemory
-;;   when the block is still 0.
-;; - New procedures: AddOutOfMemoryHook (nothing for NIL or a hook
-;;   already there; trap 21, POC_TRAP's 21, when hookCount is 16; else
-;;   append) and RemoveOutOfMemoryHook (find it, move the rest down,
-;;   DECL hookCount, clear the freed entry).
-;; - So the module's key (.IDENT and POC_K1_...), the line numbers after
-;;   the new variables (the ; line comments and the trap calls' PUSHL)
-;;   and the labels after Allocate's first change are new.
-;; The file as the user reviewed it before:
-;; Changed by Claude, 2026-11-13, for doc/developer/coroutines.md Phase 4,
-;; for the user's review. What changed, from rtl/vax/GarbageCollectedHeap.Mod:
-;; - Two variables, stackScanner (a procedure value, a longword) and
-;;   finalizersRunning (a LONGINT, a longword under -O2), after stackBase.
-;; - FinalizeLast brackets the finalizer's call with INCL and DECL of
-;;   finalizersRunning.
-;; - Collect, after SaveRegisters(MarkFromStack), calls stackScanner when
-;;   it is not NIL (TSTL, then the NIL check and CALLS #0, (R2)), so its
-;;   entry mask saves R2.
-;; - New procedures: StackBase (stackBase in R0); MarkRange(low, high)
-;;   (low rounded down to a word by the floor MOD sequence, then
-;;   MarkCandidate(GetWord(low)) for each word while high - low >= word);
-;;   SetStackScanner (stores its argument); RunningFinalizer
-;;   (finalizersRunning > 0); and AstsExpected (astsPossible, MOVZBL).
-;; - So the module's key (.IDENT and POC_K1_...), the line numbers after
-;;   the new variables and the labels after the first change are new.
-;; The file as the user reviewed it before:
-;; Changed by Claude, 2026-10-23, for doc/developer/vms-memory.md step 7,
-;; item 1 (the growth factor 1.5, chosen by the user); reviewed by the
-;; user, 2026-10-23. What changed, from rtl/vax/GarbageCollectedHeap.Mod:
-;; - GrowAfterCollection computes target as live + live DIV growthDivisor
-;;   - blockAreaBytes (DIVL3 #2 and the floor DIV sequence, then ADDL2 of
-;;   the live bytes and SUBL3 of the block area into -4(FP)) and grows
-;;   only when it is positive (TSTL, BGTR), where it compared the free
-;;   bytes with half the block area and then doubled the live bytes. It
-;;   no longer needs R2, so its entry mask is empty, and its labels are
-;;   L_243 to L_248 in a different order.
-;; - The line numbers after the new comments (THE POLICY, growthDivisor)
-;;   are 13 more. The module's key (.IDENT and POC_K1_...) is unchanged.
-;; The file as the user reviewed it before:
-;; Changed by Claude, 2026-10-22, for doc/developer/vms-memory.md step 1;
-;; reviewed by the user, 2026-10-22, with step 3 and again after step 3
-;; was dropped (its ChunkAllocate and ChunkFree gone). What changed, from
-;; rtl/vax/GarbageCollectedHeap.Mod:
-;; - TagOf (an object's tag, the word before it, by GetWord) and
-;;   Census (EnterHeap, CollectNow, then each chunk's blocks from its
-;;   first block to its bump pointer, read by ChunkField, each by its
-;;   header: for a block in use, IsInUse, the visitor, CALLG (R2) after
-;;   the NIL check, with the block's tag word, header DIV sizeUnit (the
-;;   floor DIV sequence) and BlockBytesOf(header); then LeaveHeap and
-;;   RunPending). Census's labels push every later label up by 10.
-;; - The line numbers after them, and the module's key (.IDENT and
-;;   POC_K1_...), are new.
-;; The file as the user reviewed it before:
-;; Written by Claude, 2026-10-14, for Phase 17 (design section 20,
-;; proposal 8, approved by the user); reviewed by the user, 2026-10-14. It
-;; replaces the file the user reviewed on 2026-10-10. Why this is right:
-;; - Each of the 3 FOR loops ends before a step that would pass its
-;;   final value (proposal 8), as on LLVM: after the body, SUBx3 at the
-;;   variable's width computes the distance left (the final value less
-;;   the variable counting up, the variable less the final value
-;;   counting down), CMPx compares it with the step's size, and BGEQU
-;;   goes on to the step, else JMP L^ leaves the loop. Each adds one
-;;   label, so the labels after each are numbered one more.
-;; The rest is as the user reviewed it on 2026-10-10:
-;; - rtl/llvm's collector, its procedures and their order unchanged,
-;;   compiled with SYSTEM.ADDRESS a longword: word, which the body sets
-;;   to 4, and every address and size a longword.
-;; - What it takes from the system comes from rtl/vax/PocRtl.mar, by
-;;   ["VMS"] externals called with CALLG, each argument a longword:
-;;   POC_GET_MEMORY(bytes) for calloc, CAllocate multiplying count by
-;;   size (MULL3); POC_FREE_MEMORY(address, bytes) for free, CFree given
-;;   a table's old size, its capacity read before it is replaced, or a
-;;   chunk's bytes + 16; POC_ROOT_TABLES for ModuleTable,
-;;   MarkFromModuleTables reading each table's link at 0, its count at 4
-;;   and the address of each pointer at 8 + 4i, then the pointer there
-;;   (GetWord twice); POC_PAGE_FILE_LEFT for the ceiling.
-;; - SYSTEM.GET and SYSTEM.PUT move the address to R0, then MOVL or, for
-;;   a CHAR, MOVB between (R0) and the variable; GetByte's result is
-;;   zero-extended (MOVZBL). SYSTEM.ADR(marker) is MOVAB -4(FP),
-;;   MarkFromStack's and FinalizeAtExit's local. SYSTEM.VAL between
-;;   SYSTEM.PTR and SYSTEM.ADDRESS is a longword moved as it is.
-;; - Collect passes MarkFromStack, its local label's address (MOVAB), to
-;;   POC_SAVE_REGISTERS, whose entry mask saves R2-R11 in a frame
-;;   between the scan's start and the base before it calls
-;;   MarkFromStack. RegisterFinalizer passes FinalizeAtExit to
-;;   POC_AT_EXIT once, as $DCLEXH's handler. A finalizer is called
-;;   through its procedure value (FinalizeLast: CALLG list, (R2)),
-;;   checked for NIL first (trap 4).
-;; - DIV and MOD floor, as everywhere: DIVL3, then the correction when
-;;   the remainder's sign differs from the divisor's.
-;; - The body sets word to 4, orderBias to ^X80000000 by doubling 1
-;;   until it is not positive (MULL2 wraps, the IV bit clear in the
-;;   mask), heapLimit to three quarters of POC_PAGE_FILE_LEFT's bytes
-;;   (DIVL3 #4, then MULL3 #3), or 1 GB when that is 0, chunkBytes to
-;;   256 KB and the mark stack to 16384 entries.
-;; - Under -O2 an INTEGER is a word (ChunkField's field, CVTWL 8(AP))
-;;   and collections a longword; under -OC, not written here, they are a
-;;   longword and a quadword.
-;; - On the guest (test.sh), CollectOut, built with -O2 and -OC, prints
-;;   output.expected, as the LLVM backend's does: 40 MB allocated with a
-;;   heap under 2 MB; lists held by a module variable, a local and an
-;;   array of pointers whole, after a mark stack of four entries
-;;   overflows; ten finalizers run; NEW giving NIL under a ceiling, and
-;;   allocating again once the list is dropped. HeapCeiling's heap stops
-;;   between half and three quarters of the paging file quota left.
-;; Updated by Claude, 2026-10-15, for Phase 17 step 6 (design section
-;; 22.3, proposal 2, approved by the user), for the user's review: the
-;; heap disables ASTs while it works, once AsynchronousTraps is
-;; initialized. New: the variable astsPossible (a byte); the externals
-;; SYS$SETAST and LIB$AST_IN_PROG, called by CALLG; EnterHeap ($SETAST 0
-;; when astsPossible, returning whether delivery was enabled, SS$_WASSET)
-;; and LeaveHeap ($SETAST 1 only then); MayFinalize (not at AST level,
-;; LIB$AST_IN_PROG); Allocate and Collect wrapping AllocateNow and
-;; CollectNow between them, then RunPending if MayFinalize; FinalizeLast,
-;; taking a table's last entry inside the bracket and calling its
-;; finalizer outside it; RegisterFinalizer bracketed; and ExpectAsts,
-;; which sets astsPossible. Then (section 22.7, approved by the user):
-;; the variable inHeap (a byte); EnterHeap tests it after $SETAST and
-;; traps if it is set (POC_TRAP, CALLG with four longwords, 15 and three
-;; zeros), then sets it, and LeaveHeap clears it before $SETAST 1;
-;; FinalizeAtExit clears it first. So the module's key (.IDENT), its line
-;; numbers and its labels after the first new procedure change; the rest
-;; is as reviewed before:
-;;
-;; Updated by Claude, 2026-12-06, for the user's review (PLAN.md,
-;; "Ongoing implementation enhancements", 21, candidate C; design
-;; section 8, "DIV and MOD"): a longword DIV or MOD by a constant power
-;; of two, 2^k, is in line, no longer DIVL3 and the floor correction.
-;; DIV is ASHL #-k, which rounds toward minus infinity as DIV does, and
-;; for a CARD32 also BICL2 of the k top bits the shift filled with the
-;; sign; MOD is BICL2 or BICL3 of the bits from k up, which leaves the
-;; low k bits, the floored remainder for a negative dividend too.
-;; Here 21 of the 28 DIVL3s go: IsInUse's (header DIV inUseFlag) MOD 2
-;; (ASHL #-1, BICL2 #^XFFFFFFFE) and IsMarked's header MOD 2 (BICL3
-;; #^XFFFFFFFE), each DIV granule (#-4)
-;; and DIV sizeUnit (#-2), ChunkOf's (low + high) DIV 2, GrowBy's ask
-;; DIV 2, GrowAfterCollection's DIV growthDivisor and the body's
-;; PageFileLeft() DIV 4. The seven left divide by 17, by 100 or by the
-;; variable word. So the code is shorter and its labels after the first
-;; change are numbered lower; the module's key (.IDENT), its line
-;; numbers and the rest are as reviewed before:
 ; GarbageCollectedHeap, written by poc (doc/developer/vax-macro32-backend.md)
 	.TITLE	GARBAGECOLLECTEDHEAP
 	.IDENT	/49620534fcfd1532/
@@ -230,10 +12,6 @@ L_INITIALISED:
 
 ; the module's variables
 	.PSECT	POC_DATA
-; word: SYSTEM.ADDRESS
-	.ALIGN	LONG
-GARBAGECOLLECTEDHEAP_W_21FMETTD:
-	.BLKL	1
 ; orderBias: SYSTEM.ADDRESS
 	.ALIGN	LONG
 GARBAGECOLLECTEDHEAP_O_CJBOKGGU:
@@ -270,6 +48,10 @@ GARBAGECOLLECTEDHEAP_H_D681P6AC:
 	.ALIGN	LONG
 GARBAGECOLLECTEDHEAP_F_8CM1OAK0:
 	.BLKB	132
+; nonEmptyClasses: SET
+	.ALIGN	LONG
+GARBAGECOLLECTEDHEAP_N_JE1L0FJV:
+	.BLKL	1
 ; bigFreeHead: SYSTEM.ADDRESS
 	.ALIGN	LONG
 GARBAGECOLLECTEDHEAP_B_FAUKKAID:
@@ -397,6 +179,7 @@ GARBAGECOLLECTEDHEAP_I_D9P0LV79:
 	.EXTERNAL	POC_TRAP
 	.EXTERNAL	LIB$AST_IN_PROG
 	.EXTERNAL	POC_SAVE_REGISTERS
+	.EXTERNAL	POC_ZERO
 	.EXTERNAL	POC_WRITE_LINES
 	.EXTERNAL	LIB$STOP
 	.EXTERNAL	POC_AT_EXIT
@@ -414,14 +197,14 @@ L_MODULE_NAME:
 GARBAGECOLLECTEDHEAP_C_ONHM7T0P:
 	.WORD	^M<>
 	SUBL2	#8, SP
-; line 305
+; line 320
 	MOVL	#1, -8(FP)
 	MULL3	8(AP), 4(AP), R0
 	MOVL	R0, -4(FP)
 	CALLG	-8(FP), G^POC_GET_MEMORY
 	RET
 	PUSHL	#3
-	PUSHL	#306
+	PUSHL	#321
 	PUSHAB	L_MODULE_NAME
 	PUSHL	#12
 	CALLS	#4, G^POC_TRAP
@@ -430,7 +213,7 @@ GARBAGECOLLECTEDHEAP_C_O4PSQ6QO:
 	.WORD	^M<>
 	SUBL2	#16, SP
 	CLRL	-4(FP)
-; line 312
+; line 327
 	MOVL	#2, -16(FP)
 	MOVL	4(AP), -12(FP)
 	MOVL	8(AP), -8(FP)
@@ -443,14 +226,14 @@ GARBAGECOLLECTEDHEAP_G_482OE02B:
 	SUBL2	#8, SP
 	CLRQ	-8(FP)
 	MOVL	4(AP), -4(FP)
-; line 320
+; line 335
 	MOVL	-4(FP), R0
 	MOVL	(R0), -8(FP)
-; line 321
+; line 336
 	MOVL	-8(FP), R0
 	RET
 	PUSHL	#3
-	PUSHL	#322
+	PUSHL	#337
 	PUSHAB	L_MODULE_NAME
 	PUSHL	#12
 	CALLS	#4, G^POC_TRAP
@@ -461,27 +244,10 @@ GARBAGECOLLECTEDHEAP_P_KI1TJVIQ:
 	CLRQ	-8(FP)
 	MOVL	8(AP), -8(FP)
 	MOVL	4(AP), -4(FP)
-; line 326
+; line 341
 	MOVL	-4(FP), R0
 	MOVL	-8(FP), (R0)
 	RET
-; PROCEDURE GetByte
-GARBAGECOLLECTEDHEAP_G_OVVJ09IL:
-	.WORD	^M<>
-	SUBL2	#8, SP
-	CLRQ	-8(FP)
-	MOVL	4(AP), -4(FP)
-; line 332
-	MOVL	-4(FP), R0
-	MOVB	(R0), -5(FP)
-; line 333
-	MOVZBL	-5(FP), R0
-	RET
-	PUSHL	#3
-	PUSHL	#334
-	PUSHAB	L_MODULE_NAME
-	PUSHL	#12
-	CALLS	#4, G^POC_TRAP
 ; PROCEDURE PutByte
 GARBAGECOLLECTEDHEAP_P_8LEMGB0K:
 	.WORD	^M<>
@@ -489,7 +255,7 @@ GARBAGECOLLECTEDHEAP_P_8LEMGB0K:
 	CLRQ	-8(FP)
 	MOVB	8(AP), -5(FP)
 	MOVL	4(AP), -4(FP)
-; line 338
+; line 346
 	MOVL	-4(FP), R0
 	MOVB	-5(FP), (R0)
 	RET
@@ -497,16 +263,16 @@ GARBAGECOLLECTEDHEAP_P_8LEMGB0K:
 GARBAGECOLLECTEDHEAP_C_RPOQNVEM:
 	.WORD	^M<>
 	SUBL2	#8, SP
-; line 343
+; line 351
 	MOVL	#1, -8(FP)
-	CVTWL	8(AP), R0
-	MULL2	GARBAGECOLLECTEDHEAP_W_21FMETTD, R0
+	MULW3	#4, 8(AP), R0
+	CVTWL	R0, R0
 	ADDL2	4(AP), R0
 	MOVL	R0, -4(FP)
 	CALLG	-8(FP), GARBAGECOLLECTEDHEAP_G_482OE02B
 	RET
 	PUSHL	#3
-	PUSHL	#344
+	PUSHL	#352
 	PUSHAB	L_MODULE_NAME
 	PUSHL	#12
 	CALLS	#4, G^POC_TRAP
@@ -514,10 +280,10 @@ GARBAGECOLLECTEDHEAP_C_RPOQNVEM:
 GARBAGECOLLECTEDHEAP_S_F8FBA37C:
 	.WORD	^M<>
 	SUBL2	#12, SP
-; line 348
+; line 356
 	MOVL	#2, -12(FP)
-	CVTWL	8(AP), R0
-	MULL2	GARBAGECOLLECTEDHEAP_W_21FMETTD, R0
+	MULW3	#4, 8(AP), R0
+	CVTWL	R0, R0
 	ADDL2	4(AP), R0
 	MOVL	R0, -8(FP)
 	MOVL	12(AP), -4(FP)
@@ -526,35 +292,36 @@ GARBAGECOLLECTEDHEAP_S_F8FBA37C:
 ; PROCEDURE IsInUse
 GARBAGECOLLECTEDHEAP_I_4MHTTRLP:
 	.WORD	^M<>
-; line 355
-	ASHL	#-1, 4(AP), R0
-	BICL2	#^XFFFFFFFE, R0
-	CLRB	R1
-	CMPL	R0, #1
-	BNEQ	L_1
-	MOVB	#1, R1
+	SUBL2	#4, SP
+	CLRL	-4(FP)
+	MOVL	4(AP), -4(FP)
+; line 364
+	CLRB	R0
+	BBC	#1, -4(FP), L_1
+	MOVB	#1, R0
 L_1:
-	MOVZBL	R1, R0
+	MOVZBL	R0, R0
 	RET
 	PUSHL	#3
-	PUSHL	#356
+	PUSHL	#365
 	PUSHAB	L_MODULE_NAME
 	PUSHL	#12
 	CALLS	#4, G^POC_TRAP
 ; PROCEDURE IsMarked
 GARBAGECOLLECTEDHEAP_I_DNH8V281:
 	.WORD	^M<>
-; line 360
-	BICL3	#^XFFFFFFFE, 4(AP), R0
-	CLRB	R1
-	CMPL	R0, #1
-	BNEQ	L_2
-	MOVB	#1, R1
+	SUBL2	#4, SP
+	CLRL	-4(FP)
+	MOVL	4(AP), -4(FP)
+; line 369
+	CLRB	R0
+	BBC	#0, -4(FP), L_2
+	MOVB	#1, R0
 L_2:
-	MOVZBL	R1, R0
+	MOVZBL	R0, R0
 	RET
 	PUSHL	#3
-	PUSHL	#361
+	PUSHL	#370
 	PUSHAB	L_MODULE_NAME
 	PUSHL	#12
 	CALLS	#4, G^POC_TRAP
@@ -563,17 +330,16 @@ GARBAGECOLLECTEDHEAP_B_08VPNVOK:
 	.WORD	^M<>
 	SUBL2	#4, SP
 	CLRL	-4(FP)
-; line 368
-	MULL3	GARBAGECOLLECTEDHEAP_W_21FMETTD, #2, R0
-	ADDL3	R0, 4(AP), -4(FP)
-; line 369
+; line 377
+	ADDL3	#8, 4(AP), -4(FP)
+; line 378
 	ADDL3	#16, -4(FP), R0
 	DECL	R0
 	ASHL	#-4, R0, R0
 	MULL2	#16, R0
 	RET
 	PUSHL	#3
-	PUSHL	#370
+	PUSHL	#379
 	PUSHAB	L_MODULE_NAME
 	PUSHL	#12
 	CALLS	#4, G^POC_TRAP
@@ -581,14 +347,14 @@ GARBAGECOLLECTEDHEAP_B_08VPNVOK:
 GARBAGECOLLECTEDHEAP_B_5GIBDK5K:
 	.WORD	^M<>
 	SUBL2	#8, SP
-; line 375
+; line 384
 	MOVL	#1, -8(FP)
 	MOVL	4(AP), -4(FP)
 	CALLG	-8(FP), GARBAGECOLLECTEDHEAP_I_4MHTTRLP
 	BLBS	R0, L_5
 	JMP	L^L_4
 L_5:
-; line 375
+; line 384
 	MOVL	#1, -8(FP)
 	ASHL	#-2, 4(AP), R0
 	MOVL	R0, -4(FP)
@@ -596,12 +362,12 @@ L_5:
 	RET
 	JMP	L^L_3
 L_4:
-; line 376
+; line 385
 	ASHL	#-2, 4(AP), R0
 	RET
 L_3:
 	PUSHL	#3
-	PUSHL	#378
+	PUSHL	#387
 	PUSHAB	L_MODULE_NAME
 	PUSHL	#12
 	CALLS	#4, G^POC_TRAP
@@ -610,25 +376,25 @@ GARBAGECOLLECTEDHEAP_S_PK8B0RUC:
 	.WORD	^M<>
 	SUBL2	#32, SP
 	CLRQ	-8(FP)
-; line 385
+; line 394
 	MOVL	#2, -20(FP)
 	MOVL	4(AP), -16(FP)
 	MOVL	#3, -12(FP)
 	CALLG	-20(FP), GARBAGECOLLECTEDHEAP_C_RPOQNVEM
 	SUBL3	R0, 8(AP), R0
 	ASHL	#-4, R0, -4(FP)
-; line 386
+; line 395
 	BLBS	12(AP), L_8
 	JMP	L^L_7
 L_8:
-; line 386
+; line 395
 	MOVB	#1, -5(FP)
 	JMP	L^L_6
 L_7:
-; line 386
+; line 395
 	CLRB	-5(FP)
 L_6:
-; line 387
+; line 396
 	MOVL	#2, -20(FP)
 	MOVL	#2, -32(FP)
 	MOVL	4(AP), -28(FP)
@@ -642,14 +408,15 @@ L_6:
 ; PROCEDURE ChunkOf
 GARBAGECOLLECTEDHEAP_C_MEVUVO7J:
 	.WORD	^M<>
-	SUBL2	#44, SP
-	CLRQ	-32(FP)
-	CLRQ	-24(FP)
-	CLRQ	-16(FP)
-	CLRQ	-8(FP)
-; line 403
+	SUBL2	#36, SP
+	CLRQ	-36(FP)
+	CLRQ	-28(FP)
+	CLRQ	-20(FP)
+	CLRQ	-12(FP)
+	CLRL	-4(FP)
+; line 424
 	ADDL3	GARBAGECOLLECTEDHEAP_O_CJBOKGGU, 4(AP), -4(FP)
-; line 404
+; line 425
 	CMPL	-4(FP), GARBAGECOLLECTEDHEAP_H_ID9RSMEG
 	BGEQ	L_11
 	JMP	L^L_10
@@ -659,88 +426,84 @@ L_11:
 	JMP	L^L_9
 L_12:
 L_10:
-; line 404
+; line 425
 	CLRL	R0
 	RET
 L_9:
-; line 405
+; line 426
 	CLRL	-8(FP)
-; line 405
+; line 426
 	MOVL	GARBAGECOLLECTEDHEAP_C_J517M6VL, -12(FP)
-; line 406
+; line 427
 L_13:
 	SUBL3	-8(FP), -12(FP), R0
 	CMPL	R0, #1
 	BGTR	L_15
 	JMP	L^L_14
 L_15:
-; line 407
+; line 428
 	ADDL3	-12(FP), -8(FP), R0
 	ASHL	#-1, R0, -16(FP)
-; line 408
-	MULL3	GARBAGECOLLECTEDHEAP_W_21FMETTD, -16(FP), R0
+; line 429
+	MULL3	#4, -16(FP), R0
 	ADDL2	GARBAGECOLLECTEDHEAP_C_9GQPEV56, R0
 	MOVL	(R0), -20(FP)
-; line 409
+; line 430
 	CMPL	-20(FP), -4(FP)
 	BLEQ	L_18
 	JMP	L^L_17
 L_18:
-; line 409
+; line 430
 	MOVL	-16(FP), -8(FP)
 	JMP	L^L_16
 L_17:
-; line 409
+; line 430
 	MOVL	-16(FP), -12(FP)
 L_16:
 	JMP	L^L_13
 L_14:
-; line 411
-	MULL3	GARBAGECOLLECTEDHEAP_W_21FMETTD, -8(FP), R0
+; line 432
+	MULL3	#4, -8(FP), R0
 	ADDL2	GARBAGECOLLECTEDHEAP_C_9GQPEV56, R0
 	MOVL	(R0), -20(FP)
-; line 412
+; line 433
 	CMPL	-20(FP), -4(FP)
 	BGTR	L_20
 	JMP	L^L_19
 L_20:
-; line 412
+; line 433
 	CLRL	R0
 	RET
 L_19:
-; line 413
+; line 434
 	SUBL3	GARBAGECOLLECTEDHEAP_O_CJBOKGGU, -20(FP), -24(FP)
-; line 414
-	MOVL	#2, -44(FP)
-	MOVL	-24(FP), -40(FP)
-	MOVL	#3, -36(FP)
-	CALLG	-44(FP), GARBAGECOLLECTEDHEAP_C_RPOQNVEM
-	MOVL	R0, -28(FP)
-; line 415
-	SUBL3	-28(FP), 4(AP), -32(FP)
-; line 416
-	TSTL	-32(FP)
+; line 435
+	ADDL3	#12, -24(FP), R0
+	MOVL	(R0), -28(FP)
+; line 436
+	ADDL3	#16, -24(FP), R0
+	MOVL	(R0), -32(FP)
+; line 437
+	SUBL3	-28(FP), 4(AP), -36(FP)
+; line 438
+	TSTL	-36(FP)
 	BGEQ	L_22
 	JMP	L^L_21
 L_22:
-	MOVL	#2, -44(FP)
-	MOVL	-24(FP), -40(FP)
-	MOVL	#4, -36(FP)
-	CALLG	-44(FP), GARBAGECOLLECTEDHEAP_C_RPOQNVEM
-	SUBL2	-28(FP), R0
-	CMPL	-32(FP), R0
+	SUBL3	-28(FP), -32(FP), R0
+	CMPL	-36(FP), R0
 	BLSS	L_23
 	JMP	L^L_21
 L_23:
-; line 416
+; line 438
 	MOVL	-24(FP), R0
 	RET
 L_21:
-; line 417
+; line 439
 	CLRL	R0
 	RET
 	PUSHL	#3
-	PUSHL	#418
+	PUSHL	#440
 	PUSHAB	L_MODULE_NAME
 	PUSHL	#12
 	CALLS	#4, G^POC_TRAP
@@ -751,37 +514,37 @@ GARBAGECOLLECTEDHEAP_E_758GNEMQ:
 	CLRQ	-20(FP)
 	CLRQ	-12(FP)
 	CLRL	-4(FP)
-; line 426
+; line 448
 	CMPL	GARBAGECOLLECTEDHEAP_C_J517M6VL, GARBAGECOLLECTEDHEAP_C_09U565UA
 	BEQL	L_25
 	JMP	L^L_24
 L_25:
-; line 427
+; line 449
 	MULL3	GARBAGECOLLECTEDHEAP_C_09U565UA, #2, -8(FP)
-; line 428
+; line 450
 	CMPL	-8(FP), #64
 	BLSS	L_27
 	JMP	L^L_26
 L_27:
-; line 428
+; line 450
 	MOVL	#64, -8(FP)
 L_26:
-; line 429
+; line 451
 	MOVL	#2, -32(FP)
 	MOVL	-8(FP), -28(FP)
-	MOVL	GARBAGECOLLECTEDHEAP_W_21FMETTD, -24(FP)
+	MOVL	#4, -24(FP)
 	CALLG	-32(FP), GARBAGECOLLECTEDHEAP_C_ONHM7T0P
 	MOVL	R0, -4(FP)
-; line 430
+; line 452
 	TSTL	-4(FP)
 	BEQL	L_29
 	JMP	L^L_28
 L_29:
-; line 430
+; line 452
 	CLRL	R0
 	RET
 L_28:
-; line 431
+; line 453
 	CLRL	-16(FP)
 	SUBL3	#1, GARBAGECOLLECTEDHEAP_C_J517M6VL, R0
 	MOVL	R0, -24(FP)
@@ -790,13 +553,13 @@ L_30:
 	BLEQ	L_32
 	JMP	L^L_31
 L_32:
-; line 432
+; line 454
 	MOVL	#2, -36(FP)
-	MULL3	GARBAGECOLLECTEDHEAP_W_21FMETTD, -16(FP), R0
+	MULL3	#4, -16(FP), R0
 	ADDL2	-4(FP), R0
 	MOVL	R0, -32(FP)
 	MOVL	#1, -44(FP)
-	MULL3	GARBAGECOLLECTEDHEAP_W_21FMETTD, -16(FP), R0
+	MULL3	#4, -16(FP), R0
 	ADDL2	GARBAGECOLLECTEDHEAP_C_9GQPEV56, R0
 	MOVL	R0, -40(FP)
 	CALLG	-44(FP), GARBAGECOLLECTEDHEAP_G_482OE02B
@@ -810,28 +573,28 @@ L_33:
 	INCL	-16(FP)
 	JMP	L^L_30
 L_31:
-; line 434
+; line 456
 	TSTL	GARBAGECOLLECTEDHEAP_C_9GQPEV56
 	BNEQ	L_35
 	JMP	L^L_34
 L_35:
-; line 434
+; line 456
 	MOVL	#2, -32(FP)
 	MOVL	GARBAGECOLLECTEDHEAP_C_9GQPEV56, -28(FP)
-	MULL3	GARBAGECOLLECTEDHEAP_W_21FMETTD, GARBAGECOLLECTEDHEAP_C_09U565UA, R0
+	MULL3	#4, GARBAGECOLLECTEDHEAP_C_09U565UA, R0
 	MOVL	R0, -24(FP)
 	CALLG	-32(FP), GARBAGECOLLECTEDHEAP_C_O4PSQ6QO
 L_34:
-; line 435
+; line 457
 	MOVL	-4(FP), GARBAGECOLLECTEDHEAP_C_9GQPEV56
-; line 435
+; line 457
 	MOVL	-8(FP), GARBAGECOLLECTEDHEAP_C_09U565UA
 L_24:
-; line 437
+; line 459
 	ADDL3	GARBAGECOLLECTEDHEAP_O_CJBOKGGU, 4(AP), -20(FP)
-; line 438
+; line 460
 	MOVL	GARBAGECOLLECTEDHEAP_C_J517M6VL, -12(FP)
-; line 439
+; line 461
 L_36:
 	TSTL	-12(FP)
 	BGTR	L_38
@@ -839,7 +602,7 @@ L_36:
 L_38:
 	MOVL	#1, -28(FP)
 	SUBL3	#1, -12(FP), R0
-	MULL2	GARBAGECOLLECTEDHEAP_W_21FMETTD, R0
+	MULL2	#4, R0
 	ADDL2	GARBAGECOLLECTEDHEAP_C_9GQPEV56, R0
 	MOVL	R0, -24(FP)
 	CALLG	-28(FP), GARBAGECOLLECTEDHEAP_G_482OE02B
@@ -847,90 +610,83 @@ L_38:
 	BGTR	L_39
 	JMP	L^L_37
 L_39:
-; line 440
+; line 462
 	MOVL	#2, -32(FP)
-	MULL3	GARBAGECOLLECTEDHEAP_W_21FMETTD, -12(FP), R0
+	MULL3	#4, -12(FP), R0
 	ADDL2	GARBAGECOLLECTEDHEAP_C_9GQPEV56, R0
 	MOVL	R0, -28(FP)
 	MOVL	#1, -40(FP)
 	SUBL3	#1, -12(FP), R0
-	MULL2	GARBAGECOLLECTEDHEAP_W_21FMETTD, R0
+	MULL2	#4, R0
 	ADDL2	GARBAGECOLLECTEDHEAP_C_9GQPEV56, R0
 	MOVL	R0, -36(FP)
 	CALLG	-40(FP), GARBAGECOLLECTEDHEAP_G_482OE02B
 	MOVL	R0, -24(FP)
 	CALLG	-32(FP), GARBAGECOLLECTEDHEAP_P_KI1TJVIQ
-; line 441
+; line 463
 	DECL	-12(FP)
 	JMP	L^L_36
 L_37:
-; line 443
+; line 465
 	MOVL	#2, -32(FP)
-	MULL3	GARBAGECOLLECTEDHEAP_W_21FMETTD, -12(FP), R0
+	MULL3	#4, -12(FP), R0
 	ADDL2	GARBAGECOLLECTEDHEAP_C_9GQPEV56, R0
 	MOVL	R0, -28(FP)
 	MOVL	-20(FP), -24(FP)
 	CALLG	-32(FP), GARBAGECOLLECTEDHEAP_P_KI1TJVIQ
-; line 444
+; line 466
 	INCL	GARBAGECOLLECTEDHEAP_C_J517M6VL
-; line 445
+; line 467
 	MOVL	#1, R0
 	RET
 	PUSHL	#3
-	PUSHL	#446
+	PUSHL	#468
 	PUSHAB	L_MODULE_NAME
 	PUSHL	#12
 	CALLS	#4, G^POC_TRAP
 ; PROCEDURE FindBlock
 GARBAGECOLLECTEDHEAP_F_Q15URISF:
 	.WORD	^M<>
-	SUBL2	#24, SP
-	CLRQ	-12(FP)
-	CLRL	-4(FP)
-; line 455
-	MOVL	#2, -24(FP)
-	MOVL	4(AP), -20(FP)
-	MOVL	#3, -16(FP)
-	CALLG	-24(FP), GARBAGECOLLECTEDHEAP_C_RPOQNVEM
-	MOVL	R0, -4(FP)
-; line 456
-	MOVL	#2, -24(FP)
-	MOVL	4(AP), -20(FP)
-	MOVL	#2, -16(FP)
-	CALLG	-24(FP), GARBAGECOLLECTEDHEAP_C_RPOQNVEM
-	MOVL	R0, -8(FP)
-; line 457
+	SUBL2	#16, SP
+	CLRQ	-16(FP)
+	CLRQ	-8(FP)
+; line 477
+	ADDL3	#12, 4(AP), R0
+	MOVL	(R0), -4(FP)
+; line 478
+	ADDL3	#8, 4(AP), R0
+	MOVL	(R0), -8(FP)
+; line 479
 	SUBL3	-4(FP), 8(AP), R0
 	ASHL	#-4, R0, -12(FP)
-; line 458
+; line 480
 L_40:
 	TSTL	-12(FP)
 	BGEQ	L_42
 	JMP	L^L_41
 L_42:
-; line 459
-	MOVL	#1, -20(FP)
+; line 481
 	ADDL3	-12(FP), -8(FP), R0
-	MOVL	R0, -16(FP)
-	CALLG	-20(FP), GARBAGECOLLECTEDHEAP_G_OVVJ09IL
-	TSTB	R0
+	MOVB	(R0), -13(FP)
+; line 482
+	TSTB	-13(FP)
 	BNEQ	L_44
 	JMP	L^L_43
 L_44:
-; line 459
+; line 482
 	MULL3	#16, -12(FP), R0
 	ADDL2	-4(FP), R0
 	RET
 L_43:
-; line 460
+; line 483
 	DECL	-12(FP)
 	JMP	L^L_40
 L_41:
-; line 462
+; line 485
 	CLRL	R0
 	RET
 	PUSHL	#3
-	PUSHL	#463
+	PUSHL	#486
 	PUSHAB	L_MODULE_NAME
 	PUSHL	#12
 	CALLS	#4, G^POC_TRAP
@@ -941,68 +697,68 @@ GARBAGECOLLECTEDHEAP_A_D08RBFQ9:
 	CLRQ	-24(FP)
 	CLRQ	-16(FP)
 	CLRQ	-8(FP)
-; line 473
+; line 496
 	ASHL	#-4, 4(AP), R0
 	MULL2	#17, R0
 	ADDL2	#64, R0
 	ADDL3	#96, R0, -4(FP)
-; line 474
+; line 497
 	CMPL	-4(FP), GARBAGECOLLECTEDHEAP_C_MB0I3APH
 	BLSS	L_46
 	JMP	L^L_45
 L_46:
-; line 474
+; line 497
 	MOVL	GARBAGECOLLECTEDHEAP_C_MB0I3APH, -4(FP)
 L_45:
-; line 475
+; line 498
 	ADDL3	-4(FP), GARBAGECOLLECTEDHEAP_T_SNHAICI9, R0
 	CMPL	R0, GARBAGECOLLECTEDHEAP_H_3VG67BLQ
 	BGTR	L_48
 	JMP	L^L_47
 L_48:
-; line 475
+; line 498
 	CLRL	R0
 	RET
 L_47:
-; line 476
+; line 499
 	MOVL	#2, -36(FP)
 	MOVL	#1, -32(FP)
 	ADDL3	#16, -4(FP), R0
 	MOVL	R0, -28(FP)
 	CALLG	-36(FP), GARBAGECOLLECTEDHEAP_C_ONHM7T0P
 	MOVL	R0, -8(FP)
-; line 477
+; line 500
 	TSTL	-8(FP)
 	BEQL	L_50
 	JMP	L^L_49
 L_50:
-; line 477
+; line 500
 	CLRL	R0
 	RET
 L_49:
-; line 478
+; line 501
 	ADDL3	#16, -8(FP), R0
 	DECL	R0
 	ASHL	#-4, R0, R0
 	MULL3	#16, R0, -12(FP)
-; line 479
+; line 502
 	MOVL	#1, -32(FP)
 	MOVL	-12(FP), -28(FP)
 	CALLG	-32(FP), GARBAGECOLLECTEDHEAP_E_758GNEMQ
 	BLBC	R0, L_52
 	JMP	L^L_51
 L_52:
-; line 479
+; line 502
 	MOVL	#2, -36(FP)
 	MOVL	-8(FP), -32(FP)
 	ADDL3	#16, -4(FP), R0
 	MOVL	R0, -28(FP)
 	CALLG	-36(FP), GARBAGECOLLECTEDHEAP_C_O4PSQ6QO
-; line 479
+; line 502
 	CLRL	R0
 	RET
 L_51:
-; line 480
+; line 503
 	SUBL3	#64, -4(FP), R0
 	SUBL2	#32, R0
 	DIVL3	#17, R0, R1
@@ -1014,46 +770,46 @@ L_51:
 	DECL	R1
 L_53:
 	MOVL	R1, -16(FP)
-; line 481
+; line 504
 	ADDL3	#16, -16(FP), R0
 	DECL	R0
 	ASHL	#-4, R0, R0
 	MULL3	#16, R0, -20(FP)
-; line 482
+; line 505
 	ADDL3	#64, -12(FP), R0
 	ADDL3	-20(FP), R0, -24(FP)
-; line 483
+; line 506
 	MOVL	#3, -40(FP)
 	MOVL	-12(FP), -36(FP)
 	CLRL	-32(FP)
 	CLRL	-28(FP)
 	CALLG	-40(FP), GARBAGECOLLECTEDHEAP_S_F8FBA37C
-; line 484
+; line 507
 	MOVL	#3, -40(FP)
 	MOVL	-12(FP), -36(FP)
 	MOVL	#1, -32(FP)
 	MOVL	-4(FP), -28(FP)
 	CALLG	-40(FP), GARBAGECOLLECTEDHEAP_S_F8FBA37C
-; line 485
+; line 508
 	MOVL	#3, -40(FP)
 	MOVL	-12(FP), -36(FP)
 	MOVL	#2, -32(FP)
 	ADDL3	#64, -12(FP), R0
 	MOVL	R0, -28(FP)
 	CALLG	-40(FP), GARBAGECOLLECTEDHEAP_S_F8FBA37C
-; line 486
+; line 509
 	MOVL	#3, -40(FP)
 	MOVL	-12(FP), -36(FP)
 	MOVL	#3, -32(FP)
 	MOVL	-24(FP), -28(FP)
 	CALLG	-40(FP), GARBAGECOLLECTEDHEAP_S_F8FBA37C
-; line 487
+; line 510
 	MOVL	#3, -40(FP)
 	MOVL	-12(FP), -36(FP)
 	MOVL	#4, -32(FP)
 	MOVL	-24(FP), -28(FP)
 	CALLG	-40(FP), GARBAGECOLLECTEDHEAP_S_F8FBA37C
-; line 488
+; line 511
 	MOVL	#3, -40(FP)
 	MOVL	-12(FP), -36(FP)
 	MOVL	#5, -32(FP)
@@ -1061,7 +817,7 @@ L_53:
 	ADDL2	-24(FP), R0
 	MOVL	R0, -28(FP)
 	CALLG	-40(FP), GARBAGECOLLECTEDHEAP_S_F8FBA37C
-; line 489
+; line 512
 	CMPL	GARBAGECOLLECTEDHEAP_C_J517M6VL, #1
 	BNEQ	L_56
 	JMP	L^L_55
@@ -1072,10 +828,10 @@ L_56:
 	JMP	L^L_54
 L_57:
 L_55:
-; line 490
+; line 513
 	ADDL3	GARBAGECOLLECTEDHEAP_O_CJBOKGGU, -24(FP), GARBAGECOLLECTEDHEAP_H_ID9RSMEG
 L_54:
-; line 492
+; line 515
 	CMPL	GARBAGECOLLECTEDHEAP_C_J517M6VL, #1
 	BNEQ	L_60
 	JMP	L^L_59
@@ -1088,98 +844,95 @@ L_60:
 	JMP	L^L_58
 L_61:
 L_59:
-; line 493
+; line 516
 	MULL3	#16, -16(FP), R0
 	ADDL2	-24(FP), R0
 	ADDL3	GARBAGECOLLECTEDHEAP_O_CJBOKGGU, R0, GARBAGECOLLECTEDHEAP_H_D681P6AC
 L_58:
-; line 495
+; line 518
 	TSTL	GARBAGECOLLECTEDHEAP_C_00MBKAT4
 	BEQL	L_64
 	JMP	L^L_63
 L_64:
-; line 495
+; line 518
 	MOVL	-12(FP), GARBAGECOLLECTEDHEAP_C_KR9JJ69S
 	JMP	L^L_62
 L_63:
-; line 495
+; line 518
 	MOVL	#3, -40(FP)
 	MOVL	GARBAGECOLLECTEDHEAP_C_00MBKAT4, -36(FP)
 	CLRL	-32(FP)
 	MOVL	-12(FP), -28(FP)
 	CALLG	-40(FP), GARBAGECOLLECTEDHEAP_S_F8FBA37C
 L_62:
-; line 496
+; line 519
 	MOVL	-12(FP), GARBAGECOLLECTEDHEAP_C_00MBKAT4
-; line 497
+; line 520
 	ADDL2	-4(FP), GARBAGECOLLECTEDHEAP_T_SNHAICI9
-; line 498
+; line 521
 	MULL3	#16, -16(FP), R0
 	ADDL2	R0, GARBAGECOLLECTEDHEAP_B_J3H1M0K2
-; line 499
+; line 522
 	CLRL	GARBAGECOLLECTEDHEAP_F_270PV0KF
-; line 500
+; line 523
 	MOVL	#1, R0
 	RET
 	PUSHL	#3
-	PUSHL	#501
+	PUSHL	#524
 	PUSHAB	L_MODULE_NAME
 	PUSHL	#12
 	CALLS	#4, G^POC_TRAP
 ; PROCEDURE PushFree
 GARBAGECOLLECTEDHEAP_P_CF28J6D3:
 	.WORD	^M<>
-	SUBL2	#16, SP
-	CLRL	-4(FP)
-; line 510
-	MOVL	#2, -16(FP)
-	MOVL	4(AP), -12(FP)
-	MULL3	#4, 8(AP), R0
-	MOVL	R0, -8(FP)
-	CALLG	-16(FP), GARBAGECOLLECTEDHEAP_P_KI1TJVIQ
-; line 511
+	SUBL2	#8, SP
+	CLRQ	-8(FP)
+	MOVL	4(AP), -4(FP)
+; line 533
+	MOVL	-4(FP), R0
+	MULL3	#4, 8(AP), R1
+	MOVL	R1, (R0)
+; line 534
 	CMPL	8(AP), #512
 	BLEQ	L_67
 	JMP	L^L_66
 L_67:
-; line 512
-	ASHL	#-4, 8(AP), -4(FP)
-; line 513
-	MOVL	#2, -16(FP)
-	ADDL3	GARBAGECOLLECTEDHEAP_W_21FMETTD, 4(AP), R0
-	MOVL	R0, -12(FP)
-	MOVL	-4(FP), R0
-	CMPL	R0, #32
+; line 535
+	ASHL	#-4, 8(AP), -8(FP)
+; line 536
+	ADDL3	#4, -4(FP), R0
+	MOVL	-8(FP), R1
+	CMPL	R1, #32
 	BLEQU	L_68
-	PUSHL	#39
-	PUSHL	#513
+	PUSHL	#42
+	PUSHL	#536
 	PUSHAB	L_MODULE_NAME
 	PUSHL	#2
 	CALLS	#4, G^POC_TRAP
 L_68:
-	MOVL	GARBAGECOLLECTEDHEAP_F_8CM1OAK0[R0], -8(FP)
-	CALLG	-16(FP), GARBAGECOLLECTEDHEAP_P_KI1TJVIQ
-; line 513
-	MOVL	-4(FP), R0
+	MOVL	GARBAGECOLLECTEDHEAP_F_8CM1OAK0[R1], (R0)
+; line 536
+	MOVL	-8(FP), R0
 	CMPL	R0, #32
 	BLEQU	L_69
-	PUSHL	#58
-	PUSHL	#513
+	PUSHL	#61
+	PUSHL	#536
 	PUSHAB	L_MODULE_NAME
 	PUSHL	#2
 	CALLS	#4, G^POC_TRAP
 L_69:
-	MOVL	4(AP), GARBAGECOLLECTEDHEAP_F_8CM1OAK0[R0]
+	MOVL	-4(FP), GARBAGECOLLECTEDHEAP_F_8CM1OAK0[R0]
+; line 537
+	SUBL3	#1, -8(FP), R0
+	ASHL	R0, #1, R1
+	BISL2	R1, GARBAGECOLLECTEDHEAP_N_JE1L0FJV
 	JMP	L^L_65
 L_66:
-; line 515
-	MOVL	#2, -16(FP)
-	ADDL3	GARBAGECOLLECTEDHEAP_W_21FMETTD, 4(AP), R0
-	MOVL	R0, -12(FP)
-	MOVL	GARBAGECOLLECTEDHEAP_B_FAUKKAID, -8(FP)
-	CALLG	-16(FP), GARBAGECOLLECTEDHEAP_P_KI1TJVIQ
-; line 515
-	MOVL	4(AP), GARBAGECOLLECTEDHEAP_B_FAUKKAID
+; line 539
+	ADDL3	#4, -4(FP), R0
+	MOVL	GARBAGECOLLECTEDHEAP_B_FAUKKAID, (R0)
+; line 539
+	MOVL	-4(FP), GARBAGECOLLECTEDHEAP_B_FAUKKAID
 L_65:
 	RET
 ; PROCEDURE SplitOff
@@ -1187,14 +940,14 @@ GARBAGECOLLECTEDHEAP_S_0SHTOTVG:
 	.WORD	^M<>
 	SUBL2	#28, SP
 	CLRL	-4(FP)
-; line 524
+; line 548
 	CMPL	8(AP), 12(AP)
 	BGTR	L_71
 	JMP	L^L_70
 L_71:
-; line 525
+; line 549
 	ADDL3	12(AP), 4(AP), -4(FP)
-; line 526
+; line 550
 	MOVL	#3, -20(FP)
 	MOVL	#1, -28(FP)
 	MOVL	-4(FP), -24(FP)
@@ -1203,7 +956,7 @@ L_71:
 	MOVL	-4(FP), -12(FP)
 	MOVL	#1, -8(FP)
 	CALLG	-20(FP), GARBAGECOLLECTEDHEAP_S_PK8B0RUC
-; line 527
+; line 551
 	MOVL	#2, -16(FP)
 	MOVL	-4(FP), -12(FP)
 	SUBL3	12(AP), 8(AP), R0
@@ -1211,252 +964,249 @@ L_71:
 	CALLG	-16(FP), GARBAGECOLLECTEDHEAP_P_CF28J6D3
 L_70:
 	RET
+; PROCEDURE PopClass
+GARBAGECOLLECTEDHEAP_P_9CDFC5SO:
+	.WORD	^M<>
+	SUBL2	#8, SP
+	CLRQ	-8(FP)
+; line 559
+	MOVL	4(AP), R0
+	CMPL	R0, #32
+	BLEQU	L_72
+	PUSHL	#24
+	PUSHL	#559
+	PUSHAB	L_MODULE_NAME
+	PUSHL	#2
+	CALLS	#4, G^POC_TRAP
+L_72:
+	MOVL	GARBAGECOLLECTEDHEAP_F_8CM1OAK0[R0], -4(FP)
+; line 560
+	ADDL3	#4, -4(FP), R0
+	MOVL	(R0), -8(FP)
+; line 561
+	MOVL	4(AP), R0
+	CMPL	R0, #32
+	BLEQU	L_73
+	PUSHL	#15
+	PUSHL	#561
+	PUSHAB	L_MODULE_NAME
+	PUSHL	#2
+	CALLS	#4, G^POC_TRAP
+L_73:
+	MOVL	-8(FP), GARBAGECOLLECTEDHEAP_F_8CM1OAK0[R0]
+; line 562
+	TSTL	-8(FP)
+	BEQL	L_75
+	JMP	L^L_74
+L_75:
+; line 562
+	SUBL3	#1, 4(AP), R0
+	ASHL	R0, #1, R1
+	BICL2	R1, GARBAGECOLLECTEDHEAP_N_JE1L0FJV
+L_74:
+; line 563
+	MOVL	-4(FP), R0
+	RET
+	PUSHL	#3
+	PUSHL	#564
+	PUSHAB	L_MODULE_NAME
+	PUSHL	#12
+	CALLS	#4, G^POC_TRAP
 ; PROCEDURE TakeFromFreeList
 GARBAGECOLLECTEDHEAP_T_VUMTT2A0:
-	.WORD	^M<R2>
+	.WORD	^M<>
 	SUBL2	#36, SP
-	CLRQ	-16(FP)
-	CLRQ	-8(FP)
-; line 536
+	CLRQ	-20(FP)
+	CLRQ	-12(FP)
+	CLRL	-4(FP)
+; line 573
 	CMPL	4(AP), #512
-	BLEQ	L_73
-	JMP	L^L_72
-L_73:
-; line 537
-	ASHL	#-4, 4(AP), -16(FP)
-; line 538
-	MOVL	-16(FP), R0
-	CMPL	R0, #32
-	BLEQU	L_74
-	PUSHL	#26
-	PUSHL	#538
-	PUSHAB	L_MODULE_NAME
-	PUSHL	#2
-	CALLS	#4, G^POC_TRAP
-L_74:
-	MOVL	GARBAGECOLLECTEDHEAP_F_8CM1OAK0[R0], -4(FP)
-; line 539
-	TSTL	-4(FP)
-	BNEQ	L_76
-	JMP	L^L_75
-L_76:
-; line 539
-	MOVL	-16(FP), R0
-	CMPL	R0, #32
-	BLEQU	L_77
-	PUSHL	#35
-	PUSHL	#539
-	PUSHAB	L_MODULE_NAME
-	PUSHL	#2
-	CALLS	#4, G^POC_TRAP
+	BLEQ	L_77
+	JMP	L^L_76
 L_77:
-	MOVL	#1, -24(FP)
-	ADDL3	GARBAGECOLLECTEDHEAP_W_21FMETTD, -4(FP), R1
-	MOVL	R1, -20(FP)
-	MOVL	R0, R2
-	CALLG	-24(FP), GARBAGECOLLECTEDHEAP_G_482OE02B
-	MOVL	R0, GARBAGECOLLECTEDHEAP_F_8CM1OAK0[R2]
-; line 539
-	MOVL	-4(FP), R0
-	RET
-L_75:
-; line 540
-L_78:
-; line 540
-	INCL	-16(FP)
-	CMPL	-16(FP), #32
-	BLEQ	L_80
-	JMP	L^L_79
-L_80:
+; line 574
+	ASHL	#-4, 4(AP), -16(FP)
+; line 575
 	MOVL	-16(FP), R0
 	CMPL	R0, #32
-	BLEQU	L_81
-	PUSHL	#68
-	PUSHL	#540
+	BLEQU	L_79
+	PUSHL	#20
+	PUSHL	#575
 	PUSHAB	L_MODULE_NAME
 	PUSHL	#2
 	CALLS	#4, G^POC_TRAP
-L_81:
-	TSTL	GARBAGECOLLECTEDHEAP_F_8CM1OAK0[R0]
-	BNEQ	L_82
-	JMP	L^L_78
-L_82:
 L_79:
-; line 541
+	TSTL	GARBAGECOLLECTEDHEAP_F_8CM1OAK0[R0]
+	BNEQ	L_80
+	JMP	L^L_78
+L_80:
+; line 575
+	MOVL	#1, -28(FP)
+	MOVL	-16(FP), -24(FP)
+	CALLG	-28(FP), GARBAGECOLLECTEDHEAP_P_9CDFC5SO
+	RET
+L_78:
+; line 577
 	CMPL	-16(FP), #32
-	BLEQ	L_84
-	JMP	L^L_83
+	BLSS	L_82
+	JMP	L^L_81
+L_82:
+	ASHL	#31, #-2, R0
+	ASHL	-16(FP), #-1, R1
+	BICL2	R0, R1
+	MCOML	R1, R1
+	BICL3	R1, GARBAGECOLLECTEDHEAP_N_JE1L0FJV, R1
+	TSTL	R1
+	BNEQ	L_83
+	JMP	L^L_81
+L_83:
+; line 578
 L_84:
-; line 542
-	MOVL	-16(FP), R0
-	CMPL	R0, #32
-	BLEQU	L_85
-	PUSHL	#28
-	PUSHL	#542
-	PUSHAB	L_MODULE_NAME
-	PUSHL	#2
-	CALLS	#4, G^POC_TRAP
+; line 578
+	INCL	-16(FP)
+	SUBL3	#1, -16(FP), R0
+	CLRB	R1
+	CMPL	R0, #31
+	BGTRU	L_85
+	BBC	R0, GARBAGECOLLECTEDHEAP_N_JE1L0FJV, L_85
+	MOVB	#1, R1
 L_85:
-	MOVL	GARBAGECOLLECTEDHEAP_F_8CM1OAK0[R0], -4(FP)
-; line 543
-	MOVL	-16(FP), R0
-	CMPL	R0, #32
-	BLEQU	L_86
-	PUSHL	#19
-	PUSHL	#543
-	PUSHAB	L_MODULE_NAME
-	PUSHL	#2
-	CALLS	#4, G^POC_TRAP
+	BLBS	R1, L_86
+	JMP	L^L_84
 L_86:
-	MOVL	#1, -24(FP)
-	ADDL3	GARBAGECOLLECTEDHEAP_W_21FMETTD, -4(FP), R1
-	MOVL	R1, -20(FP)
-	MOVL	R0, R2
-	CALLG	-24(FP), GARBAGECOLLECTEDHEAP_G_482OE02B
-	MOVL	R0, GARBAGECOLLECTEDHEAP_F_8CM1OAK0[R2]
-; line 544
-	MOVL	#3, -32(FP)
-	MOVL	-4(FP), -28(FP)
+; line 579
+	MOVL	#1, -28(FP)
+	MOVL	-16(FP), -24(FP)
+	CALLG	-28(FP), GARBAGECOLLECTEDHEAP_P_9CDFC5SO
+	MOVL	R0, -4(FP)
+; line 580
+	MOVL	#3, -36(FP)
+	MOVL	-4(FP), -32(FP)
 	MULL3	#16, -16(FP), R0
-	MOVL	R0, -24(FP)
-	MOVL	4(AP), -20(FP)
-	CALLG	-32(FP), GARBAGECOLLECTEDHEAP_S_0SHTOTVG
-; line 545
+	MOVL	R0, -28(FP)
+	MOVL	4(AP), -24(FP)
+	CALLG	-36(FP), GARBAGECOLLECTEDHEAP_S_0SHTOTVG
+; line 581
 	MOVL	-4(FP), R0
 	RET
-L_83:
-L_72:
-; line 548
+L_81:
+L_76:
+; line 584
 	CLRL	-8(FP)
-; line 548
+; line 584
 	MOVL	GARBAGECOLLECTEDHEAP_B_FAUKKAID, -4(FP)
-; line 549
+; line 585
 L_87:
 	TSTL	-4(FP)
 	BNEQ	L_89
 	JMP	L^L_88
 L_89:
-; line 550
-	MOVL	#1, -24(FP)
-	MOVL	-4(FP), -20(FP)
-	CALLG	-24(FP), GARBAGECOLLECTEDHEAP_G_482OE02B
-	ASHL	#-2, R0, -12(FP)
-; line 551
+; line 586
+	MOVL	-4(FP), R0
+	MOVL	(R0), -12(FP)
+; line 587
+	ASHL	#-2, -12(FP), -12(FP)
+; line 588
+	ADDL3	#4, -4(FP), R0
+	MOVL	(R0), -20(FP)
+; line 589
 	CMPL	-12(FP), 4(AP)
 	BGEQ	L_91
 	JMP	L^L_90
 L_91:
-; line 552
+; line 590
 	TSTL	-8(FP)
 	BEQL	L_94
 	JMP	L^L_93
 L_94:
-; line 552
-	MOVL	#1, -24(FP)
-	ADDL3	GARBAGECOLLECTEDHEAP_W_21FMETTD, -4(FP), R0
-	MOVL	R0, -20(FP)
-	CALLG	-24(FP), GARBAGECOLLECTEDHEAP_G_482OE02B
-	MOVL	R0, GARBAGECOLLECTEDHEAP_B_FAUKKAID
+; line 590
+	MOVL	-20(FP), GARBAGECOLLECTEDHEAP_B_FAUKKAID
 	JMP	L^L_92
 L_93:
-; line 553
-	MOVL	#2, -28(FP)
-	ADDL3	GARBAGECOLLECTEDHEAP_W_21FMETTD, -8(FP), R0
-	MOVL	R0, -24(FP)
-	MOVL	#1, -36(FP)
-	ADDL3	GARBAGECOLLECTEDHEAP_W_21FMETTD, -4(FP), R0
-	MOVL	R0, -32(FP)
-	CALLG	-36(FP), GARBAGECOLLECTEDHEAP_G_482OE02B
-	MOVL	R0, -20(FP)
-	CALLG	-28(FP), GARBAGECOLLECTEDHEAP_P_KI1TJVIQ
+; line 591
+	ADDL3	#4, -8(FP), R0
+	MOVL	-20(FP), (R0)
 L_92:
-; line 555
-	MOVL	#3, -32(FP)
-	MOVL	-4(FP), -28(FP)
-	MOVL	-12(FP), -24(FP)
-	MOVL	4(AP), -20(FP)
-	CALLG	-32(FP), GARBAGECOLLECTEDHEAP_S_0SHTOTVG
-; line 556
+; line 593
+	MOVL	#3, -36(FP)
+	MOVL	-4(FP), -32(FP)
+	MOVL	-12(FP), -28(FP)
+	MOVL	4(AP), -24(FP)
+	CALLG	-36(FP), GARBAGECOLLECTEDHEAP_S_0SHTOTVG
+; line 594
 	MOVL	-4(FP), R0
 	RET
 L_90:
-; line 558
+; line 596
 	MOVL	-4(FP), -8(FP)
-; line 558
-	MOVL	#1, -24(FP)
-	ADDL3	GARBAGECOLLECTEDHEAP_W_21FMETTD, -4(FP), R0
-	MOVL	R0, -20(FP)
-	CALLG	-24(FP), GARBAGECOLLECTEDHEAP_G_482OE02B
-	MOVL	R0, -4(FP)
+; line 596
+	MOVL	-20(FP), -4(FP)
 	JMP	L^L_87
 L_88:
-; line 560
+; line 598
 	CLRL	R0
 	RET
 	PUSHL	#3
-	PUSHL	#561
+	PUSHL	#599
 	PUSHAB	L_MODULE_NAME
 	PUSHL	#12
 	CALLS	#4, G^POC_TRAP
 ; PROCEDURE TakeFromBump
 GARBAGECOLLECTEDHEAP_T_R29RBH02:
 	.WORD	^M<>
-	SUBL2	#24, SP
-	CLRQ	-8(FP)
-; line 567
+	SUBL2	#20, SP
+	CLRQ	-20(FP)
+	CLRQ	-12(FP)
+	CLRL	-4(FP)
+; line 605
 	MOVL	GARBAGECOLLECTEDHEAP_C_KR9JJ69S, -4(FP)
-; line 568
+; line 606
 L_95:
 	TSTL	-4(FP)
 	BNEQ	L_97
 	JMP	L^L_96
 L_97:
-; line 569
-	MOVL	#2, -20(FP)
-	MOVL	-4(FP), -16(FP)
-	MOVL	#4, -12(FP)
-	CALLG	-20(FP), GARBAGECOLLECTEDHEAP_C_RPOQNVEM
-	MOVL	R0, -8(FP)
-; line 570
-	MOVL	#2, -20(FP)
-	MOVL	-4(FP), -16(FP)
-	MOVL	#5, -12(FP)
-	CALLG	-20(FP), GARBAGECOLLECTEDHEAP_C_RPOQNVEM
-	SUBL2	-8(FP), R0
+; line 607
+	ADDL3	#16, -4(FP), R0
+	MOVL	(R0), -8(FP)
+; line 608
+	ADDL3	#20, -4(FP), R0
+	MOVL	(R0), -12(FP)
+; line 609
+	SUBL3	-8(FP), -12(FP), R0
 	CMPL	R0, 4(AP)
 	BGEQ	L_99
 	JMP	L^L_98
 L_99:
-; line 571
-	MOVL	#3, -24(FP)
-	MOVL	-4(FP), -20(FP)
-	MOVL	#4, -16(FP)
-	ADDL3	4(AP), -8(FP), R0
-	MOVL	R0, -12(FP)
-	CALLG	-24(FP), GARBAGECOLLECTEDHEAP_S_F8FBA37C
-; line 572
-	MOVL	#3, -24(FP)
-	MOVL	-4(FP), -20(FP)
-	MOVL	-8(FP), -16(FP)
-	MOVL	#1, -12(FP)
-	CALLG	-24(FP), GARBAGECOLLECTEDHEAP_S_PK8B0RUC
-; line 573
+; line 610
+	ADDL3	#16, -4(FP), R0
+	ADDL3	4(AP), -8(FP), R1
+	MOVL	R1, (R0)
+; line 611
+	ADDL3	#12, -4(FP), R0
+	MOVL	(R0), -16(FP)
+; line 612
+	ADDL3	#8, -4(FP), R0
+	MOVL	(R0), -20(FP)
+; line 613
+	SUBL3	-16(FP), -8(FP), R0
+	ASHL	#-4, R0, R0
+	ADDL2	-20(FP), R0
+	MOVB	#1, (R0)
+; line 614
 	MOVL	-8(FP), R0
 	RET
 L_98:
-; line 575
-	MOVL	#2, -20(FP)
-	MOVL	-4(FP), -16(FP)
-	CLRL	-12(FP)
-	CALLG	-20(FP), GARBAGECOLLECTEDHEAP_C_RPOQNVEM
-	MOVL	R0, -4(FP)
+; line 616
+	ADDL3	#0, -4(FP), R0
+	MOVL	(R0), -4(FP)
 	JMP	L^L_95
 L_96:
-; line 577
+; line 618
 	CLRL	R0
 	RET
 	PUSHL	#3
-	PUSHL	#578
+	PUSHL	#619
 	PUSHAB	L_MODULE_NAME
 	PUSHL	#12
 	CALLS	#4, G^POC_TRAP
@@ -1465,259 +1215,346 @@ GARBAGECOLLECTEDHEAP_T_ELTL0TA3:
 	.WORD	^M<>
 	SUBL2	#12, SP
 	CLRL	-4(FP)
-; line 583
+; line 624
 	MOVL	#1, -12(FP)
 	MOVL	4(AP), -8(FP)
 	CALLG	-12(FP), GARBAGECOLLECTEDHEAP_T_VUMTT2A0
 	MOVL	R0, -4(FP)
-; line 584
+; line 625
 	TSTL	-4(FP)
 	BEQL	L_101
 	JMP	L^L_100
 L_101:
-; line 584
+; line 625
 	MOVL	#1, -12(FP)
 	MOVL	4(AP), -8(FP)
 	CALLG	-12(FP), GARBAGECOLLECTEDHEAP_T_R29RBH02
 	MOVL	R0, -4(FP)
 L_100:
-; line 585
+; line 626
 	MOVL	-4(FP), R0
 	RET
 	PUSHL	#3
-	PUSHL	#586
+	PUSHL	#627
 	PUSHAB	L_MODULE_NAME
 	PUSHL	#12
 	CALLS	#4, G^POC_TRAP
-; PROCEDURE PushBlock
-GARBAGECOLLECTEDHEAP_P_DEATIO8A:
-	.WORD	^M<>
-	SUBL2	#12, SP
-; line 592
-	CMPL	GARBAGECOLLECTEDHEAP_M_854GD957, GARBAGECOLLECTEDHEAP_M_CS40L61C
-	BLSS	L_104
-	JMP	L^L_103
-L_104:
-; line 593
-	MOVL	#2, -12(FP)
-	MULL3	GARBAGECOLLECTEDHEAP_W_21FMETTD, GARBAGECOLLECTEDHEAP_M_854GD957, R0
-	ADDL2	GARBAGECOLLECTEDHEAP_M_3VKC2048, R0
-	MOVL	R0, -8(FP)
-	MOVL	4(AP), -4(FP)
-	CALLG	-12(FP), GARBAGECOLLECTEDHEAP_P_KI1TJVIQ
-; line 594
-	INCL	GARBAGECOLLECTEDHEAP_M_854GD957
-	JMP	L^L_102
-L_103:
-; line 596
-	MOVB	#1, GARBAGECOLLECTEDHEAP_M_4U43FUKV
-L_102:
-	RET
 ; PROCEDURE MarkCandidate
 GARBAGECOLLECTEDHEAP_M_UE5VPE5T:
 	.WORD	^M<>
-	SUBL2	#24, SP
-	CLRQ	-12(FP)
-	CLRL	-4(FP)
-; line 605
-	MOVL	#1, -20(FP)
-	MOVL	4(AP), -16(FP)
-	CALLG	-20(FP), GARBAGECOLLECTEDHEAP_C_MEVUVO7J
-	MOVL	R0, -4(FP)
-; line 606
-	TSTL	-4(FP)
-	BNEQ	L_106
-	JMP	L^L_105
-L_106:
-; line 607
-	MOVL	#2, -24(FP)
-	MOVL	-4(FP), -20(FP)
-	MOVL	4(AP), -16(FP)
-	CALLG	-24(FP), GARBAGECOLLECTEDHEAP_F_Q15URISF
-	MOVL	R0, -8(FP)
-; line 608
-	TSTL	-8(FP)
-	BNEQ	L_108
-	JMP	L^L_107
-L_108:
-; line 609
-	MOVL	#1, -20(FP)
-	MOVL	-8(FP), -16(FP)
-	CALLG	-20(FP), GARBAGECOLLECTEDHEAP_G_482OE02B
-	MOVL	R0, -12(FP)
-; line 610
-	MOVL	#1, -20(FP)
-	MOVL	-12(FP), -16(FP)
-	CALLG	-20(FP), GARBAGECOLLECTEDHEAP_I_4MHTTRLP
-	BLBS	R0, L_110
-	JMP	L^L_109
-L_110:
-	MOVL	#1, -20(FP)
-	MOVL	-12(FP), -16(FP)
-	CALLG	-20(FP), GARBAGECOLLECTEDHEAP_I_DNH8V281
-	BLBC	R0, L_111
-	JMP	L^L_109
-L_111:
-; line 611
-	MOVL	#2, -24(FP)
-	MOVL	-8(FP), -20(FP)
-	ADDL3	#1, -12(FP), R0
-	MOVL	R0, -16(FP)
-	CALLG	-24(FP), GARBAGECOLLECTEDHEAP_P_KI1TJVIQ
-; line 612
-	MOVL	#1, -20(FP)
-	MOVL	-8(FP), -16(FP)
-	CALLG	-20(FP), GARBAGECOLLECTEDHEAP_P_DEATIO8A
-L_109:
-L_107:
-L_105:
-	RET
-; PROCEDURE TraceBlock
-GARBAGECOLLECTEDHEAP_T_EP6MFFBR:
-	.WORD	^M<>
-	SUBL2	#64, SP
+	SUBL2	#56, SP
+	CLRQ	-56(FP)
+	CLRQ	-48(FP)
 	CLRQ	-40(FP)
 	CLRQ	-32(FP)
 	CLRQ	-24(FP)
 	CLRQ	-16(FP)
 	CLRQ	-8(FP)
-; line 624
-	MOVL	#1, -48(FP)
-	ADDL3	GARBAGECOLLECTEDHEAP_W_21FMETTD, 4(AP), R0
-	MOVL	R0, -44(FP)
-	CALLG	-48(FP), GARBAGECOLLECTEDHEAP_G_482OE02B
-	MOVL	R0, -4(FP)
-; line 625
-	TSTL	-4(FP)
-	BEQL	L_113
+; line 642
+	ADDL3	GARBAGECOLLECTEDHEAP_O_CJBOKGGU, 4(AP), -4(FP)
+; line 643
+	CMPL	-4(FP), GARBAGECOLLECTEDHEAP_H_ID9RSMEG
+	BGEQ	L_104
+	JMP	L^L_103
+L_104:
+	CMPL	-4(FP), GARBAGECOLLECTEDHEAP_H_D681P6AC
+	BGEQ	L_105
+	JMP	L^L_102
+L_105:
+L_103:
+; line 643
+	RET
+L_102:
+; line 645
+	CLRL	-8(FP)
+; line 645
+	MOVL	GARBAGECOLLECTEDHEAP_C_J517M6VL, -12(FP)
+; line 646
+L_106:
+	SUBL3	-8(FP), -12(FP), R0
+	CMPL	R0, #1
+	BGTR	L_108
+	JMP	L^L_107
+L_108:
+; line 647
+	ADDL3	-12(FP), -8(FP), R0
+	ASHL	#-1, R0, -16(FP)
+; line 648
+	MULL3	#4, -16(FP), R0
+	ADDL2	GARBAGECOLLECTEDHEAP_C_9GQPEV56, R0
+	MOVL	(R0), -20(FP)
+; line 649
+	CMPL	-20(FP), -4(FP)
+	BLEQ	L_111
+	JMP	L^L_110
+L_111:
+; line 649
+	MOVL	-16(FP), -8(FP)
+	JMP	L^L_109
+L_110:
+; line 649
+	MOVL	-16(FP), -12(FP)
+L_109:
+	JMP	L^L_106
+L_107:
+; line 651
+	MULL3	#4, -8(FP), R0
+	ADDL2	GARBAGECOLLECTEDHEAP_C_9GQPEV56, R0
+	MOVL	(R0), -20(FP)
+; line 652
+	CMPL	-20(FP), -4(FP)
+	BGTR	L_113
 	JMP	L^L_112
 L_113:
-; line 625
+; line 652
 	RET
 L_112:
-; line 626
-	MOVL	#1, -48(FP)
-	MULL3	GARBAGECOLLECTEDHEAP_W_21FMETTD, #2, R0
-	ADDL2	-4(FP), R0
-	MOVL	R0, -44(FP)
-	CALLG	-48(FP), GARBAGECOLLECTEDHEAP_G_482OE02B
-	MOVL	R0, -20(FP)
-; line 627
-	TSTL	-20(FP)
-	BLEQ	L_115
+; line 653
+	SUBL3	GARBAGECOLLECTEDHEAP_O_CJBOKGGU, -20(FP), -24(FP)
+; line 654
+	ADDL3	#12, -24(FP), R0
+	MOVL	(R0), -28(FP)
+; line 655
+	ADDL3	#16, -24(FP), R0
+	MOVL	(R0), -32(FP)
+; line 656
+	SUBL3	-28(FP), 4(AP), -36(FP)
+; line 657
+	TSTL	-36(FP)
+	BGEQ	L_116
+	JMP	L^L_115
+L_116:
+	SUBL3	-28(FP), -32(FP), R0
+	CMPL	-36(FP), R0
+	BGEQ	L_117
 	JMP	L^L_114
+L_117:
 L_115:
-; line 627
+; line 657
 	RET
 L_114:
-; line 628
-	MOVL	#1, -48(FP)
-	MOVL	4(AP), -44(FP)
-	CALLG	-48(FP), GARBAGECOLLECTEDHEAP_G_482OE02B
-	ASHL	#-2, R0, -12(FP)
-; line 629
-	MULL3	GARBAGECOLLECTEDHEAP_W_21FMETTD, #2, R0
-	ADDL3	R0, 4(AP), -8(FP)
-; line 630
-	MOVL	#1, -48(FP)
-	MOVL	-4(FP), -44(FP)
-	CALLG	-48(FP), GARBAGECOLLECTEDHEAP_G_482OE02B
-	MOVL	R0, -16(FP)
-; line 633
-	MOVL	#1, -48(FP)
-	ADDL3	GARBAGECOLLECTEDHEAP_W_21FMETTD, -4(FP), R0
-	MOVL	R0, -44(FP)
-	CALLG	-48(FP), GARBAGECOLLECTEDHEAP_G_482OE02B
-	ADDL2	#4, R0
-	MULL2	GARBAGECOLLECTEDHEAP_W_21FMETTD, R0
-	ADDL3	R0, -4(FP), -24(FP)
-; line 634
-	TSTL	-16(FP)
-	BLEQ	L_118
-	JMP	L^L_117
+; line 659
+	ADDL3	#8, -24(FP), R0
+	MOVL	(R0), -40(FP)
+; line 660
+	ASHL	#-4, -36(FP), -44(FP)
+; line 661
 L_118:
-; line 634
-	MOVL	#1, -28(FP)
-	JMP	L^L_116
-L_117:
-; line 634
-	DIVL3	-16(FP), -12(FP), R0
-	MULL3	R0, -16(FP), R1
-	SUBL3	R1, -12(FP), R1
-	BEQL	L_119
-	XORL2	-16(FP), R1
-	BGEQ	L_119
-	DECL	R0
-L_119:
-	MOVL	R0, -28(FP)
-L_116:
-; line 635
-	CLRL	-32(FP)
-; line 636
-L_120:
-	CMPL	-32(FP), -28(FP)
-	BLSS	L_122
-	JMP	L^L_121
-L_122:
-; line 637
-	MULL3	-16(FP), -32(FP), R0
-	ADDL3	R0, -8(FP), -40(FP)
-; line 638
-	CLRL	-36(FP)
-; line 639
-L_123:
-	CMPL	-36(FP), -20(FP)
-	BLSS	L_125
-	JMP	L^L_124
-L_125:
-; line 640
-	MOVL	#1, -48(FP)
-	MOVL	#1, -56(FP)
-	MOVL	#1, -64(FP)
-	MULL3	GARBAGECOLLECTEDHEAP_W_21FMETTD, -36(FP), R0
-	ADDL2	-24(FP), R0
-	MOVL	R0, -60(FP)
-	CALLG	-64(FP), GARBAGECOLLECTEDHEAP_G_482OE02B
-	ADDL2	-40(FP), R0
-	MOVL	R0, -52(FP)
-	CALLG	-56(FP), GARBAGECOLLECTEDHEAP_G_482OE02B
-	MOVL	R0, -44(FP)
-	CALLG	-48(FP), GARBAGECOLLECTEDHEAP_M_UE5VPE5T
-; line 641
-	INCL	-36(FP)
-	JMP	L^L_123
-L_124:
-; line 643
-	INCL	-32(FP)
+; line 662
+	TSTL	-44(FP)
+	BLSS	L_121
 	JMP	L^L_120
 L_121:
+; line 662
+	RET
+L_120:
+; line 663
+	ADDL3	-44(FP), -40(FP), R0
+	MOVB	(R0), -53(FP)
+; line 664
+	TSTB	-53(FP)
+	BNEQ	L_123
+	JMP	L^L_122
+L_123:
+; line 664
+	JMP	L^L_119
+L_122:
+; line 665
+	DECL	-44(FP)
+	JMP	L^L_118
+L_119:
+; line 667
+	MULL3	#16, -44(FP), R0
+	ADDL3	R0, -28(FP), -48(FP)
+; line 668
+	MOVL	-48(FP), R0
+	MOVL	(R0), -52(FP)
+; line 669
+	CLRB	R0
+	BBC	#1, -52(FP), L_125
+	MOVB	#1, R0
+L_125:
+	BLBS	R0, L_126
+	JMP	L^L_124
+L_126:
+	CLRB	R0
+	BBC	#0, -52(FP), L_127
+	MOVB	#1, R0
+L_127:
+	BLBC	R0, L_128
+	JMP	L^L_124
+L_128:
+; line 670
+	MOVL	-48(FP), R0
+	ADDL3	#1, -52(FP), R1
+	MOVL	R1, (R0)
+; line 672
+	CMPL	GARBAGECOLLECTEDHEAP_M_854GD957, GARBAGECOLLECTEDHEAP_M_CS40L61C
+	BLSS	L_131
+	JMP	L^L_130
+L_131:
+; line 673
+	MULL3	#4, GARBAGECOLLECTEDHEAP_M_854GD957, R0
+	ADDL2	GARBAGECOLLECTEDHEAP_M_3VKC2048, R0
+	MOVL	-48(FP), (R0)
+; line 674
+	INCL	GARBAGECOLLECTEDHEAP_M_854GD957
+	JMP	L^L_129
+L_130:
+; line 676
+	MOVB	#1, GARBAGECOLLECTEDHEAP_M_4U43FUKV
+L_129:
+L_124:
+	RET
+; PROCEDURE TraceBlock
+GARBAGECOLLECTEDHEAP_T_EP6MFFBR:
+	.WORD	^M<>
+	SUBL2	#68, SP
+	CLRQ	-60(FP)
+	CLRQ	-52(FP)
+	CLRQ	-44(FP)
+	CLRQ	-36(FP)
+	CLRQ	-28(FP)
+	CLRQ	-20(FP)
+	CLRQ	-12(FP)
+	CLRL	-4(FP)
+	MOVL	4(AP), -4(FP)
+; line 687
+	ADDL3	#4, -4(FP), R0
+	MOVL	(R0), -8(FP)
+; line 688
+	TSTL	-8(FP)
+	BEQL	L_133
+	JMP	L^L_132
+L_133:
+; line 688
+	RET
+L_132:
+; line 689
+	ADDL3	#8, -8(FP), R0
+	MOVL	(R0), -24(FP)
+; line 690
+	TSTL	-24(FP)
+	BLEQ	L_135
+	JMP	L^L_134
+L_135:
+; line 690
+	RET
+L_134:
+; line 691
+	MOVL	-4(FP), R0
+	MOVL	(R0), -16(FP)
+; line 692
+	ASHL	#-2, -16(FP), -16(FP)
+; line 693
+	ADDL3	#8, -4(FP), -12(FP)
+; line 694
+	MOVL	-8(FP), R0
+	MOVL	(R0), -20(FP)
+; line 697
+	ADDL3	#4, -8(FP), R0
+	MOVL	(R0), -28(FP)
+; line 698
+	ADDL3	-28(FP), #4, R0
+	MULL2	#4, R0
+	ADDL3	R0, -8(FP), -28(FP)
+; line 699
+	SUBL3	#1, -24(FP), R0
+	MULL2	#4, R0
+	ADDL3	R0, -28(FP), -48(FP)
+; line 700
+	TSTL	-20(FP)
+	BLEQ	L_138
+	JMP	L^L_137
+L_138:
+; line 700
+	MOVL	#1, -32(FP)
+	JMP	L^L_136
+L_137:
+; line 700
+	DIVL3	-20(FP), -16(FP), R0
+	MULL3	R0, -20(FP), R1
+	SUBL3	R1, -16(FP), R1
+	BEQL	L_139
+	XORL2	-20(FP), R1
+	BGEQ	L_139
+	DECL	R0
+L_139:
+	MOVL	R0, -32(FP)
+L_136:
+; line 701
+	CLRL	-36(FP)
+; line 701
+	MOVL	-12(FP), -40(FP)
+; line 702
+L_140:
+	CMPL	-36(FP), -32(FP)
+	BLSS	L_142
+	JMP	L^L_141
+L_142:
+; line 703
+	MOVL	-28(FP), -44(FP)
+; line 704
+L_143:
+; line 705
+	MOVL	-44(FP), R0
+	MOVL	(R0), -52(FP)
+; line 706
+	ADDL3	-52(FP), -40(FP), R0
+	MOVL	(R0), -56(FP)
+; line 707
+	ADDL3	GARBAGECOLLECTEDHEAP_O_CJBOKGGU, -56(FP), -60(FP)
+; line 708
+	CMPL	-60(FP), GARBAGECOLLECTEDHEAP_H_ID9RSMEG
+	BGEQ	L_145
+	JMP	L^L_144
+L_145:
+	CMPL	-60(FP), GARBAGECOLLECTEDHEAP_H_D681P6AC
+	BLSS	L_146
+	JMP	L^L_144
+L_146:
+; line 708
+	MOVL	#1, -68(FP)
+	MOVL	-56(FP), -64(FP)
+	CALLG	-68(FP), GARBAGECOLLECTEDHEAP_M_UE5VPE5T
+L_144:
+; line 709
+	ADDL2	#4, -44(FP)
+	SUBL3	-48(FP), -44(FP), R0
+	TSTL	R0
+	BGTR	L_147
+	JMP	L^L_143
+L_147:
+; line 711
+	INCL	-36(FP)
+; line 711
+	ADDL2	-20(FP), -40(FP)
+	JMP	L^L_140
+L_141:
 	RET
 ; PROCEDURE DrainMarkStack
 GARBAGECOLLECTEDHEAP_D_FDBLANI4:
 	.WORD	^M<>
 	SUBL2	#12, SP
 	CLRL	-4(FP)
-; line 650
-L_126:
+; line 718
+L_148:
 	TSTL	GARBAGECOLLECTEDHEAP_M_854GD957
-	BGTR	L_128
-	JMP	L^L_127
-L_128:
-; line 651
+	BGTR	L_150
+	JMP	L^L_149
+L_150:
+; line 719
 	DECL	GARBAGECOLLECTEDHEAP_M_854GD957
-; line 652
-	MOVL	#1, -12(FP)
-	MULL3	GARBAGECOLLECTEDHEAP_W_21FMETTD, GARBAGECOLLECTEDHEAP_M_854GD957, R0
+; line 720
+	MULL3	#4, GARBAGECOLLECTEDHEAP_M_854GD957, R0
 	ADDL2	GARBAGECOLLECTEDHEAP_M_3VKC2048, R0
-	MOVL	R0, -8(FP)
-	CALLG	-12(FP), GARBAGECOLLECTEDHEAP_G_482OE02B
-	MOVL	R0, -4(FP)
-; line 653
+	MOVL	(R0), -4(FP)
+; line 721
 	MOVL	#1, -12(FP)
 	MOVL	-4(FP), -8(FP)
 	CALLG	-12(FP), GARBAGECOLLECTEDHEAP_T_EP6MFFBR
-	JMP	L^L_126
-L_127:
+	JMP	L^L_148
+L_149:
 	RET
 ; PROCEDURE RetraceMarkedBlocks
 GARBAGECOLLECTEDHEAP_R_MBQTG1SR:
@@ -1725,73 +1562,73 @@ GARBAGECOLLECTEDHEAP_R_MBQTG1SR:
 	SUBL2	#28, SP
 	CLRQ	-16(FP)
 	CLRQ	-8(FP)
-; line 661
+; line 729
 	MOVL	GARBAGECOLLECTEDHEAP_C_KR9JJ69S, -4(FP)
-; line 662
-L_129:
+; line 730
+L_151:
 	TSTL	-4(FP)
-	BNEQ	L_131
-	JMP	L^L_130
-L_131:
-; line 663
+	BNEQ	L_153
+	JMP	L^L_152
+L_153:
+; line 731
 	MOVL	#2, -28(FP)
 	MOVL	-4(FP), -24(FP)
 	MOVL	#3, -20(FP)
 	CALLG	-28(FP), GARBAGECOLLECTEDHEAP_C_RPOQNVEM
 	MOVL	R0, -8(FP)
-; line 664
+; line 732
 	MOVL	#2, -28(FP)
 	MOVL	-4(FP), -24(FP)
 	MOVL	#4, -20(FP)
 	CALLG	-28(FP), GARBAGECOLLECTEDHEAP_C_RPOQNVEM
 	MOVL	R0, -12(FP)
-; line 665
-L_132:
+; line 733
+L_154:
 	SUBL3	-8(FP), -12(FP), R0
 	TSTL	R0
-	BGTR	L_134
-	JMP	L^L_133
-L_134:
-; line 666
+	BGTR	L_156
+	JMP	L^L_155
+L_156:
+; line 734
 	MOVL	#1, -24(FP)
 	MOVL	-8(FP), -20(FP)
 	CALLG	-24(FP), GARBAGECOLLECTEDHEAP_G_482OE02B
 	MOVL	R0, -16(FP)
-; line 667
+; line 735
 	MOVL	#1, -24(FP)
 	MOVL	-16(FP), -20(FP)
 	CALLG	-24(FP), GARBAGECOLLECTEDHEAP_I_4MHTTRLP
-	BLBS	R0, L_136
-	JMP	L^L_135
-L_136:
+	BLBS	R0, L_158
+	JMP	L^L_157
+L_158:
 	MOVL	#1, -24(FP)
 	MOVL	-16(FP), -20(FP)
 	CALLG	-24(FP), GARBAGECOLLECTEDHEAP_I_DNH8V281
-	BLBS	R0, L_137
-	JMP	L^L_135
-L_137:
-; line 668
+	BLBS	R0, L_159
+	JMP	L^L_157
+L_159:
+; line 736
 	MOVL	#1, -24(FP)
 	MOVL	-8(FP), -20(FP)
 	CALLG	-24(FP), GARBAGECOLLECTEDHEAP_T_EP6MFFBR
-; line 669
+; line 737
 	CALLS	#0, GARBAGECOLLECTEDHEAP_D_FDBLANI4
-L_135:
-; line 671
+L_157:
+; line 739
 	MOVL	#1, -24(FP)
 	MOVL	-16(FP), -20(FP)
 	CALLG	-24(FP), GARBAGECOLLECTEDHEAP_B_5GIBDK5K
 	ADDL2	R0, -8(FP)
-	JMP	L^L_132
-L_133:
-; line 673
+	JMP	L^L_154
+L_155:
+; line 741
 	MOVL	#2, -28(FP)
 	MOVL	-4(FP), -24(FP)
 	CLRL	-20(FP)
 	CALLG	-28(FP), GARBAGECOLLECTEDHEAP_C_RPOQNVEM
 	MOVL	R0, -4(FP)
-	JMP	L^L_129
-L_130:
+	JMP	L^L_151
+L_152:
 	RET
 ; PROCEDURE MarkFromModuleTables
 GARBAGECOLLECTEDHEAP_M_36DEF4JD:
@@ -1799,35 +1636,35 @@ GARBAGECOLLECTEDHEAP_M_36DEF4JD:
 	SUBL2	#36, SP
 	CLRQ	-12(FP)
 	CLRL	-4(FP)
-; line 682
+; line 750
 	CALLS	#0, G^POC_ROOT_TABLES
 	MOVL	R0, -4(FP)
-; line 683
-L_138:
+; line 751
+L_160:
 	TSTL	-4(FP)
-	BNEQ	L_140
-	JMP	L^L_139
-L_140:
-; line 684
+	BNEQ	L_162
+	JMP	L^L_161
+L_162:
+; line 752
 	MOVL	#1, -20(FP)
-	ADDL3	GARBAGECOLLECTEDHEAP_W_21FMETTD, -4(FP), R0
+	ADDL3	#4, -4(FP), R0
 	MOVL	R0, -16(FP)
 	CALLG	-20(FP), GARBAGECOLLECTEDHEAP_G_482OE02B
 	MOVL	R0, -8(FP)
-; line 685
+; line 753
 	CLRL	-12(FP)
-; line 686
-L_141:
+; line 754
+L_163:
 	CMPL	-12(FP), -8(FP)
-	BLSS	L_143
-	JMP	L^L_142
-L_143:
-; line 687
+	BLSS	L_165
+	JMP	L^L_164
+L_165:
+; line 755
 	MOVL	#1, -20(FP)
 	MOVL	#1, -28(FP)
 	MOVL	#1, -36(FP)
 	ADDL3	#2, -12(FP), R0
-	MULL2	GARBAGECOLLECTEDHEAP_W_21FMETTD, R0
+	MULL2	#4, R0
 	ADDL2	-4(FP), R0
 	MOVL	R0, -32(FP)
 	CALLG	-36(FP), GARBAGECOLLECTEDHEAP_G_482OE02B
@@ -1835,94 +1672,91 @@ L_143:
 	CALLG	-28(FP), GARBAGECOLLECTEDHEAP_G_482OE02B
 	MOVL	R0, -16(FP)
 	CALLG	-20(FP), GARBAGECOLLECTEDHEAP_M_UE5VPE5T
-; line 688
+; line 756
 	INCL	-12(FP)
-	JMP	L^L_141
-L_142:
-; line 690
+	JMP	L^L_163
+L_164:
+; line 758
 	MOVL	#1, -20(FP)
 	MOVL	-4(FP), -16(FP)
 	CALLG	-20(FP), GARBAGECOLLECTEDHEAP_G_482OE02B
 	MOVL	R0, -4(FP)
-	JMP	L^L_138
-L_139:
+	JMP	L^L_160
+L_161:
 	RET
 ; PROCEDURE MarkFromStack
 GARBAGECOLLECTEDHEAP_M_129S8QLO:
-	.WORD	^M<R2>
+	.WORD	^M<>
 	SUBL2	#32, SP
+	CLRQ	-24(FP)
 	CLRQ	-16(FP)
 	CLRQ	-8(FP)
-; line 701
+; line 769
 	TSTL	GARBAGECOLLECTEDHEAP_S_MJE0QHBI
-	BEQL	L_145
-	JMP	L^L_144
-L_145:
-; line 701
+	BEQL	L_167
+	JMP	L^L_166
+L_167:
+; line 769
 	RET
-L_144:
-; line 702
+L_166:
+; line 770
 	MOVAB	-4(FP), R0
 	MOVL	R0, -8(FP)
-; line 703
-	DIVL3	GARBAGECOLLECTEDHEAP_W_21FMETTD, -8(FP), R0
-	MULL3	R0, GARBAGECOLLECTEDHEAP_W_21FMETTD, R1
-	SUBL3	R1, -8(FP), R1
-	BEQL	L_146
-	XORL3	GARBAGECOLLECTEDHEAP_W_21FMETTD, R1, R0
-	BGEQ	L_146
-	ADDL2	GARBAGECOLLECTEDHEAP_W_21FMETTD, R1
-L_146:
-	SUBL2	R1, -8(FP)
-; line 704
+; line 771
+	BICL3	#^XFFFFFFFC, -8(FP), R0
+	SUBL2	R0, -8(FP)
+; line 772
 	SUBL3	-8(FP), GARBAGECOLLECTEDHEAP_S_MJE0QHBI, R0
-	DIVL3	GARBAGECOLLECTEDHEAP_W_21FMETTD, R0, R1
-	MULL3	R1, GARBAGECOLLECTEDHEAP_W_21FMETTD, R2
-	SUBL3	R2, R0, R2
-	BEQL	L_147
-	XORL2	GARBAGECOLLECTEDHEAP_W_21FMETTD, R2
-	BGEQ	L_147
-	DECL	R1
-L_147:
-	MOVL	R1, -12(FP)
-; line 705
+	ASHL	#-2, R0, -12(FP)
+; line 773
 	CLRL	-16(FP)
-; line 706
-L_148:
+; line 774
+L_168:
 	CMPL	-16(FP), -12(FP)
-	BLSS	L_150
-	JMP	L^L_149
-L_150:
-; line 707
-	MOVL	#1, -24(FP)
-	MOVL	#1, -32(FP)
-	MULL3	GARBAGECOLLECTEDHEAP_W_21FMETTD, -16(FP), R0
+	BLSS	L_170
+	JMP	L^L_169
+L_170:
+; line 775
+	MULL3	#4, -16(FP), R0
 	ADDL2	-8(FP), R0
-	MOVL	R0, -28(FP)
-	CALLG	-32(FP), GARBAGECOLLECTEDHEAP_G_482OE02B
-	MOVL	R0, -20(FP)
-	CALLG	-24(FP), GARBAGECOLLECTEDHEAP_M_UE5VPE5T
-; line 708
+	MOVL	(R0), -20(FP)
+; line 776
+	ADDL3	GARBAGECOLLECTEDHEAP_O_CJBOKGGU, -20(FP), -24(FP)
+; line 777
+	CMPL	-24(FP), GARBAGECOLLECTEDHEAP_H_ID9RSMEG
+	BGEQ	L_172
+	JMP	L^L_171
+L_172:
+	CMPL	-24(FP), GARBAGECOLLECTEDHEAP_H_D681P6AC
+	BLSS	L_173
+	JMP	L^L_171
+L_173:
+; line 777
+	MOVL	#1, -32(FP)
+	MOVL	-20(FP), -28(FP)
+	CALLG	-32(FP), GARBAGECOLLECTEDHEAP_M_UE5VPE5T
+L_171:
+; line 778
 	INCL	-16(FP)
-	JMP	L^L_148
-L_149:
+	JMP	L^L_168
+L_169:
 	RET
 ; PROCEDURE FinishMarking
 GARBAGECOLLECTEDHEAP_F_LRBQBNRT:
 	.WORD	^M<>
-; line 716
+; line 786
 	CALLS	#0, GARBAGECOLLECTEDHEAP_D_FDBLANI4
-; line 717
-L_151:
-	BLBS	GARBAGECOLLECTEDHEAP_M_4U43FUKV, L_153
-	JMP	L^L_152
-L_153:
-; line 718
+; line 787
+L_174:
+	BLBS	GARBAGECOLLECTEDHEAP_M_4U43FUKV, L_176
+	JMP	L^L_175
+L_176:
+; line 788
 	CLRB	GARBAGECOLLECTEDHEAP_M_4U43FUKV
-; line 719
+; line 789
 	CALLS	#0, GARBAGECOLLECTEDHEAP_R_MBQTG1SR
-	JMP	L^L_151
-L_152:
+	JMP	L^L_174
+L_175:
 	RET
 ; PROCEDURE RoomForEntry
 GARBAGECOLLECTEDHEAP_R_I9KDOICN:
@@ -1930,54 +1764,53 @@ GARBAGECOLLECTEDHEAP_R_I9KDOICN:
 	SUBL2	#36, SP
 	CLRQ	-12(FP)
 	CLRL	-4(FP)
-; line 730
+; line 800
 	CMPL	@8(AP), @12(AP)
-	BEQL	L_155
-	JMP	L^L_154
-L_155:
-; line 731
+	BEQL	L_178
+	JMP	L^L_177
+L_178:
+; line 801
 	MULL3	@12(AP), #2, -8(FP)
-; line 732
+; line 802
 	CMPL	-8(FP), #16
-	BLSS	L_157
-	JMP	L^L_156
-L_157:
-; line 732
+	BLSS	L_180
+	JMP	L^L_179
+L_180:
+; line 802
 	MOVL	#16, -8(FP)
-L_156:
-; line 733
+L_179:
+; line 803
 	MOVL	#2, -24(FP)
 	MOVL	-8(FP), -20(FP)
-	MULL3	GARBAGECOLLECTEDHEAP_W_21FMETTD, #2, R0
-	MOVL	R0, -16(FP)
+	MOVL	#8, -16(FP)
 	CALLG	-24(FP), GARBAGECOLLECTEDHEAP_C_ONHM7T0P
 	MOVL	R0, -4(FP)
-; line 734
+; line 804
 	TSTL	-4(FP)
-	BEQL	L_159
-	JMP	L^L_158
-L_159:
-; line 734
+	BEQL	L_182
+	JMP	L^L_181
+L_182:
+; line 804
 	CLRL	R0
 	RET
-L_158:
-; line 735
+L_181:
+; line 805
 	CLRL	-12(FP)
 	MULL3	@8(AP), #2, R0
 	DECL	R0
 	MOVL	R0, -16(FP)
-L_160:
+L_183:
 	CMPL	-12(FP), -16(FP)
-	BLEQ	L_162
-	JMP	L^L_161
-L_162:
-; line 736
+	BLEQ	L_185
+	JMP	L^L_184
+L_185:
+; line 806
 	MOVL	#2, -28(FP)
-	MULL3	GARBAGECOLLECTEDHEAP_W_21FMETTD, -12(FP), R0
+	MULL3	#4, -12(FP), R0
 	ADDL2	-4(FP), R0
 	MOVL	R0, -24(FP)
 	MOVL	#1, -36(FP)
-	MULL3	GARBAGECOLLECTEDHEAP_W_21FMETTD, -12(FP), R0
+	MULL3	#4, -12(FP), R0
 	ADDL2	@4(AP), R0
 	MOVL	R0, -32(FP)
 	CALLG	-36(FP), GARBAGECOLLECTEDHEAP_G_482OE02B
@@ -1985,35 +1818,35 @@ L_162:
 	CALLG	-28(FP), GARBAGECOLLECTEDHEAP_P_KI1TJVIQ
 	SUBL3	-12(FP), -16(FP), R0
 	CMPL	R0, #1
-	BGEQU	L_163
-	JMP	L^L_161
-L_163:
+	BGEQU	L_186
+	JMP	L^L_184
+L_186:
 	INCL	-12(FP)
-	JMP	L^L_160
-L_161:
-; line 738
+	JMP	L^L_183
+L_184:
+; line 808
 	TSTL	@4(AP)
-	BNEQ	L_165
-	JMP	L^L_164
-L_165:
-; line 738
+	BNEQ	L_188
+	JMP	L^L_187
+L_188:
+; line 808
 	MOVL	#2, -24(FP)
 	MOVL	@4(AP), -20(FP)
 	MULL3	#2, @12(AP), R0
-	MULL2	GARBAGECOLLECTEDHEAP_W_21FMETTD, R0
+	MULL2	#4, R0
 	MOVL	R0, -16(FP)
 	CALLG	-24(FP), GARBAGECOLLECTEDHEAP_C_O4PSQ6QO
-L_164:
-; line 739
+L_187:
+; line 809
 	MOVL	-4(FP), @4(AP)
-; line 739
+; line 809
 	MOVL	-8(FP), @12(AP)
-L_154:
-; line 741
+L_177:
+; line 811
 	MOVL	#1, R0
 	RET
 	PUSHL	#3
-	PUSHL	#742
+	PUSHL	#812
 	PUSHAB	L_MODULE_NAME
 	PUSHL	#12
 	CALLS	#4, G^POC_TRAP
@@ -2022,28 +1855,28 @@ GARBAGECOLLECTEDHEAP_M_S598PULR:
 	.WORD	^M<>
 	SUBL2	#20, SP
 	CLRL	-4(FP)
-; line 748
+; line 818
 	MOVL	4(AP), -4(FP)
-; line 749
-L_166:
+; line 819
+L_189:
 	CMPL	-4(FP), GARBAGECOLLECTEDHEAP_P_4QM0I7HJ
-	BLSS	L_168
-	JMP	L^L_167
-L_168:
-; line 750
+	BLSS	L_191
+	JMP	L^L_190
+L_191:
+; line 820
 	MOVL	#1, -12(FP)
 	MOVL	#1, -20(FP)
 	MULL3	-4(FP), #2, R0
-	MULL2	GARBAGECOLLECTEDHEAP_W_21FMETTD, R0
+	MULL2	#4, R0
 	ADDL2	GARBAGECOLLECTEDHEAP_P_QHSJ209C, R0
 	MOVL	R0, -16(FP)
 	CALLG	-20(FP), GARBAGECOLLECTEDHEAP_G_482OE02B
 	MOVL	R0, -8(FP)
 	CALLG	-12(FP), GARBAGECOLLECTEDHEAP_M_UE5VPE5T
-; line 751
+; line 821
 	INCL	-4(FP)
-	JMP	L^L_166
-L_167:
+	JMP	L^L_189
+L_190:
 	RET
 ; PROCEDURE FindUnreachable
 GARBAGECOLLECTEDHEAP_F_V0M933PK:
@@ -2052,111 +1885,110 @@ GARBAGECOLLECTEDHEAP_F_V0M933PK:
 	CLRQ	-20(FP)
 	CLRQ	-12(FP)
 	CLRL	-4(FP)
-; line 762
+; line 832
 	MOVL	GARBAGECOLLECTEDHEAP_P_4QM0I7HJ, -20(FP)
-; line 763
+; line 833
 	CLRL	-4(FP)
-; line 763
+; line 833
 	CLRL	-8(FP)
-; line 764
-L_169:
+; line 834
+L_192:
 	CMPL	-4(FP), GARBAGECOLLECTEDHEAP_R_QE359OL8
-	BLSS	L_171
-	JMP	L^L_170
-L_171:
-; line 765
+	BLSS	L_194
+	JMP	L^L_193
+L_194:
+; line 835
 	MULL3	-4(FP), #2, R0
-	MULL2	GARBAGECOLLECTEDHEAP_W_21FMETTD, R0
+	MULL2	#4, R0
 	ADDL3	R0, GARBAGECOLLECTEDHEAP_R_BPPE2FUH, -12(FP)
-; line 766
+; line 836
 	MOVL	#1, -28(FP)
 	MOVL	-12(FP), -24(FP)
 	CALLG	-28(FP), GARBAGECOLLECTEDHEAP_G_482OE02B
 	MOVL	R0, -16(FP)
-; line 767
+; line 837
 	MOVL	#1, -28(FP)
 	MOVL	#1, -36(FP)
-	MULL3	GARBAGECOLLECTEDHEAP_W_21FMETTD, #2, R0
-	SUBL3	R0, -16(FP), R0
+	SUBL3	#8, -16(FP), R0
 	MOVL	R0, -32(FP)
 	CALLG	-36(FP), GARBAGECOLLECTEDHEAP_G_482OE02B
 	MOVL	R0, -24(FP)
 	CALLG	-28(FP), GARBAGECOLLECTEDHEAP_I_DNH8V281
-	BLBC	R0, L_174
-	JMP	L^L_173
-L_174:
+	BLBC	R0, L_197
+	JMP	L^L_196
+L_197:
 	MOVL	#3, -36(FP)
 	MOVAB	GARBAGECOLLECTEDHEAP_P_QHSJ209C, -32(FP)
 	MOVAB	GARBAGECOLLECTEDHEAP_P_4QM0I7HJ, -28(FP)
 	MOVAB	GARBAGECOLLECTEDHEAP_P_M1LVCRA8, -24(FP)
 	CALLG	-36(FP), GARBAGECOLLECTEDHEAP_R_I9KDOICN
-	BLBS	R0, L_175
-	JMP	L^L_173
-L_175:
-; line 769
+	BLBS	R0, L_198
+	JMP	L^L_196
+L_198:
+; line 839
 	MOVL	#2, -32(FP)
 	MULL3	GARBAGECOLLECTEDHEAP_P_4QM0I7HJ, #2, R0
-	MULL2	GARBAGECOLLECTEDHEAP_W_21FMETTD, R0
+	MULL2	#4, R0
 	ADDL2	GARBAGECOLLECTEDHEAP_P_QHSJ209C, R0
 	MOVL	R0, -28(FP)
 	MOVL	-16(FP), -24(FP)
 	CALLG	-32(FP), GARBAGECOLLECTEDHEAP_P_KI1TJVIQ
-; line 770
+; line 840
 	MOVL	#2, -32(FP)
 	MULL3	GARBAGECOLLECTEDHEAP_P_4QM0I7HJ, #2, R0
 	INCL	R0
-	MULL2	GARBAGECOLLECTEDHEAP_W_21FMETTD, R0
+	MULL2	#4, R0
 	ADDL2	GARBAGECOLLECTEDHEAP_P_QHSJ209C, R0
 	MOVL	R0, -28(FP)
 	MOVL	#1, -40(FP)
-	ADDL3	GARBAGECOLLECTEDHEAP_W_21FMETTD, -12(FP), R0
+	ADDL3	#4, -12(FP), R0
 	MOVL	R0, -36(FP)
 	CALLG	-40(FP), GARBAGECOLLECTEDHEAP_G_482OE02B
 	MOVL	R0, -24(FP)
 	CALLG	-32(FP), GARBAGECOLLECTEDHEAP_P_KI1TJVIQ
-; line 771
+; line 841
 	INCL	GARBAGECOLLECTEDHEAP_P_4QM0I7HJ
-	JMP	L^L_172
-L_173:
-; line 773
+	JMP	L^L_195
+L_196:
+; line 843
 	MOVL	#1, -28(FP)
 	MOVL	-16(FP), -24(FP)
 	CALLG	-28(FP), GARBAGECOLLECTEDHEAP_M_UE5VPE5T
-; line 774
+; line 844
 	MOVL	#2, -32(FP)
 	MULL3	-8(FP), #2, R0
-	MULL2	GARBAGECOLLECTEDHEAP_W_21FMETTD, R0
+	MULL2	#4, R0
 	ADDL2	GARBAGECOLLECTEDHEAP_R_BPPE2FUH, R0
 	MOVL	R0, -28(FP)
 	MOVL	-16(FP), -24(FP)
 	CALLG	-32(FP), GARBAGECOLLECTEDHEAP_P_KI1TJVIQ
-; line 775
+; line 845
 	MOVL	#2, -32(FP)
 	MULL3	-8(FP), #2, R0
 	INCL	R0
-	MULL2	GARBAGECOLLECTEDHEAP_W_21FMETTD, R0
+	MULL2	#4, R0
 	ADDL2	GARBAGECOLLECTEDHEAP_R_BPPE2FUH, R0
 	MOVL	R0, -28(FP)
 	MOVL	#1, -40(FP)
-	ADDL3	GARBAGECOLLECTEDHEAP_W_21FMETTD, -12(FP), R0
+	ADDL3	#4, -12(FP), R0
 	MOVL	R0, -36(FP)
 	CALLG	-40(FP), GARBAGECOLLECTEDHEAP_G_482OE02B
 	MOVL	R0, -24(FP)
 	CALLG	-32(FP), GARBAGECOLLECTEDHEAP_P_KI1TJVIQ
-; line 776
+; line 846
 	INCL	-8(FP)
-L_172:
-; line 778
+L_195:
+; line 848
 	INCL	-4(FP)
-	JMP	L^L_169
-L_170:
-; line 780
+	JMP	L^L_192
+L_193:
+; line 850
 	MOVL	-8(FP), GARBAGECOLLECTEDHEAP_R_QE359OL8
-; line 781
+; line 851
 	MOVL	#1, -28(FP)
 	MOVL	-20(FP), -24(FP)
 	CALLG	-28(FP), GARBAGECOLLECTEDHEAP_M_S598PULR
-; line 782
+; line 852
 	CALLS	#0, GARBAGECOLLECTEDHEAP_F_LRBQBNRT
 	RET
 ; PROCEDURE EnterHeap
@@ -2164,42 +1996,42 @@ GARBAGECOLLECTEDHEAP_E_GF9374Q7:
 	.WORD	^M<>
 	SUBL2	#24, SP
 	CLRL	-4(FP)
-; line 798
-	BLBS	GARBAGECOLLECTEDHEAP_A_3PB7UINN, L_178
-	JMP	L^L_176
-L_178:
+; line 868
+	BLBS	GARBAGECOLLECTEDHEAP_A_3PB7UINN, L_201
+	JMP	L^L_199
+L_201:
 	MOVL	#1, -12(FP)
 	CLRL	-8(FP)
 	CALLG	-12(FP), G^SYS$SETAST
 	CMPL	R0, #9
-	BEQL	L_179
-	JMP	L^L_176
-L_179:
+	BEQL	L_202
+	JMP	L^L_199
+L_202:
 	MOVB	#1, R0
-	BRB	L_177
-L_176:
+	BRB	L_200
+L_199:
 	CLRB	R0
-L_177:
+L_200:
 	MOVB	R0, -1(FP)
-; line 799
-	BLBS	GARBAGECOLLECTEDHEAP_I_D9B0CKT4, L_181
-	JMP	L^L_180
-L_181:
-; line 799
+; line 869
+	BLBS	GARBAGECOLLECTEDHEAP_I_D9B0CKT4, L_204
+	JMP	L^L_203
+L_204:
+; line 869
 	MOVL	#4, -24(FP)
 	MOVL	#15, -20(FP)
 	CLRL	-16(FP)
 	CLRL	-12(FP)
 	CLRL	-8(FP)
 	CALLG	-24(FP), G^POC_TRAP
-L_180:
-; line 800
+L_203:
+; line 870
 	MOVB	#1, GARBAGECOLLECTEDHEAP_I_D9B0CKT4
-; line 801
+; line 871
 	MOVZBL	-1(FP), R0
 	RET
 	PUSHL	#3
-	PUSHL	#802
+	PUSHL	#872
 	PUSHAB	L_MODULE_NAME
 	PUSHL	#12
 	CALLS	#4, G^POC_TRAP
@@ -2208,41 +2040,41 @@ GARBAGECOLLECTEDHEAP_L_DIRJQTAM:
 	.WORD	^M<>
 	SUBL2	#12, SP
 	CLRL	-4(FP)
-; line 809
+; line 879
 	CLRB	GARBAGECOLLECTEDHEAP_I_D9B0CKT4
-; line 810
-	BLBS	4(AP), L_183
-	JMP	L^L_182
-L_183:
-; line 810
+; line 880
+	BLBS	4(AP), L_206
+	JMP	L^L_205
+L_206:
+; line 880
 	MOVL	#1, -12(FP)
 	MOVL	#1, -8(FP)
 	CALLG	-12(FP), G^SYS$SETAST
 	MOVL	R0, -4(FP)
-L_182:
+L_205:
 	RET
 ; PROCEDURE MayFinalize
 GARBAGECOLLECTEDHEAP_M_GVUQLH1C:
 	.WORD	^M<>
-; line 816
-	BLBS	GARBAGECOLLECTEDHEAP_A_3PB7UINN, L_187
-	JMP	L^L_186
-L_187:
+; line 886
+	BLBS	GARBAGECOLLECTEDHEAP_A_3PB7UINN, L_210
+	JMP	L^L_209
+L_210:
 	CALLS	#0, G^LIB$AST_IN_PROG
 	TSTL	R0
-	BEQL	L_188
-	JMP	L^L_184
-L_188:
-L_186:
+	BEQL	L_211
+	JMP	L^L_207
+L_211:
+L_209:
 	MOVB	#1, R0
-	BRB	L_185
-L_184:
+	BRB	L_208
+L_207:
 	CLRB	R0
-L_185:
+L_208:
 	MOVZBL	R0, R0
 	RET
 	PUSHL	#3
-	PUSHL	#817
+	PUSHL	#887
 	PUSHAB	L_MODULE_NAME
 	PUSHL	#12
 	CALLS	#4, G^POC_TRAP
@@ -2252,380 +2084,415 @@ GARBAGECOLLECTEDHEAP_F_N92FFVNF:
 	SUBL2	#20, SP
 	CLRQ	-12(FP)
 	CLRL	-4(FP)
-; line 827
+; line 897
 	CALLS	#0, GARBAGECOLLECTEDHEAP_E_GF9374Q7
 	MOVB	R0, -10(FP)
-; line 828
+; line 898
 	CLRB	R0
 	TSTL	@8(AP)
-	BLEQ	L_189
+	BLEQ	L_212
 	MOVB	#1, R0
-L_189:
+L_212:
 	MOVB	R0, -9(FP)
-; line 829
-	BLBS	-9(FP), L_191
-	JMP	L^L_190
-L_191:
-; line 830
+; line 899
+	BLBS	-9(FP), L_214
+	JMP	L^L_213
+L_214:
+; line 900
 	DECL	@8(AP)
-; line 831
+; line 901
 	MOVL	#1, -20(FP)
 	MULL3	@8(AP), #2, R0
-	MULL2	GARBAGECOLLECTEDHEAP_W_21FMETTD, R0
+	MULL2	#4, R0
 	ADDL2	@4(AP), R0
 	MOVL	R0, -16(FP)
 	CALLG	-20(FP), GARBAGECOLLECTEDHEAP_G_482OE02B
 	MOVL	R0, -4(FP)
-; line 832
+; line 902
 	MULL3	@8(AP), #2, R0
 	INCL	R0
-	MULL2	GARBAGECOLLECTEDHEAP_W_21FMETTD, R0
+	MULL2	#4, R0
 	ADDL2	@4(AP), R0
 	MOVL	(R0), -8(FP)
-L_190:
-; line 834
+L_213:
+; line 904
 	MOVL	#1, -20(FP)
 	MOVZBL	-10(FP), -16(FP)
 	CALLG	-20(FP), GARBAGECOLLECTEDHEAP_L_DIRJQTAM
-; line 835
-	BLBS	-9(FP), L_193
-	JMP	L^L_192
-L_193:
-; line 836
+; line 905
+	BLBS	-9(FP), L_216
+	JMP	L^L_215
+L_216:
+; line 906
 	INCL	GARBAGECOLLECTEDHEAP_F_63O0L7CB
-; line 837
+; line 907
 	MOVL	-8(FP), R2
-	BNEQ	L_194
+	BNEQ	L_217
 	PUSHL	#7
-	PUSHL	#837
+	PUSHL	#907
 	PUSHAB	L_MODULE_NAME
 	PUSHL	#4
 	CALLS	#4, G^POC_TRAP
-L_194:
+L_217:
 	MOVL	#1, -20(FP)
 	MOVL	-4(FP), -16(FP)
 	CALLG	-20(FP), (R2)
-; line 838
+; line 908
 	DECL	GARBAGECOLLECTEDHEAP_F_63O0L7CB
-L_192:
+L_215:
 	RET
 ; PROCEDURE RunPending
 GARBAGECOLLECTEDHEAP_R_U18A2RET:
 	.WORD	^M<>
 	SUBL2	#12, SP
-; line 846
+; line 916
 	CALLS	#0, GARBAGECOLLECTEDHEAP_M_GVUQLH1C
-	BLBS	R0, L_196
-	JMP	L^L_195
-L_196:
-; line 847
-L_197:
+	BLBS	R0, L_219
+	JMP	L^L_218
+L_219:
+; line 917
+L_220:
 	TSTL	GARBAGECOLLECTEDHEAP_P_4QM0I7HJ
-	BGTR	L_199
-	JMP	L^L_198
-L_199:
-; line 847
+	BGTR	L_222
+	JMP	L^L_221
+L_222:
+; line 917
 	MOVL	#2, -12(FP)
 	MOVAB	GARBAGECOLLECTEDHEAP_P_QHSJ209C, -8(FP)
 	MOVAB	GARBAGECOLLECTEDHEAP_P_4QM0I7HJ, -4(FP)
 	CALLG	-12(FP), GARBAGECOLLECTEDHEAP_F_N92FFVNF
-	JMP	L^L_197
-L_198:
-L_195:
+	JMP	L^L_220
+L_221:
+L_218:
 	RET
 ; PROCEDURE EndRun
 GARBAGECOLLECTEDHEAP_E_2HPQDCOR:
 	.WORD	^M<>
 	SUBL2	#16, SP
-; line 855
+; line 925
 	TSTL	8(AP)
-	BEQL	L_201
-	JMP	L^L_200
-L_201:
-; line 855
+	BEQL	L_224
+	JMP	L^L_223
+L_224:
+; line 925
 	RET
-L_200:
-; line 856
-	BLBS	16(AP), L_204
-	JMP	L^L_203
-L_204:
-; line 858
+L_223:
+; line 926
+	BLBS	16(AP), L_227
+	JMP	L^L_226
+L_227:
+; line 928
 	MOVL	#3, -16(FP)
 	MOVL	4(AP), -12(FP)
 	MOVL	8(AP), -8(FP)
 	CLRL	-4(FP)
 	CALLG	-16(FP), GARBAGECOLLECTEDHEAP_S_PK8B0RUC
-; line 859
+; line 929
 	MOVL	#3, -16(FP)
 	MOVL	4(AP), -12(FP)
 	MOVL	#4, -8(FP)
 	MOVL	8(AP), -4(FP)
 	CALLG	-16(FP), GARBAGECOLLECTEDHEAP_S_F8FBA37C
-	JMP	L^L_202
-L_203:
-; line 861
+	JMP	L^L_225
+L_226:
+; line 931
 	MOVL	#2, -12(FP)
 	MOVL	8(AP), -8(FP)
 	MOVL	12(AP), -4(FP)
 	CALLG	-12(FP), GARBAGECOLLECTEDHEAP_P_CF28J6D3
-L_202:
+L_225:
 	RET
 ; PROCEDURE SweepChunk
 GARBAGECOLLECTEDHEAP_S_OQ669MC0:
 	.WORD	^M<>
-	SUBL2	#44, SP
-	CLRQ	-24(FP)
-	CLRQ	-16(FP)
-	CLRQ	-8(FP)
-; line 871
-	MOVL	#2, -36(FP)
-	MOVL	4(AP), -32(FP)
-	MOVL	#3, -28(FP)
-	CALLG	-36(FP), GARBAGECOLLECTEDHEAP_C_RPOQNVEM
-	MOVL	R0, -4(FP)
-; line 872
-	MOVL	#2, -36(FP)
-	MOVL	4(AP), -32(FP)
-	MOVL	#4, -28(FP)
-	CALLG	-36(FP), GARBAGECOLLECTEDHEAP_C_RPOQNVEM
-	MOVL	R0, -8(FP)
-; line 873
+	SUBL2	#56, SP
+	CLRQ	-36(FP)
+	CLRQ	-28(FP)
+	CLRQ	-20(FP)
+	CLRQ	-12(FP)
+	CLRL	-4(FP)
+; line 941
+	ADDL3	#12, 4(AP), R0
+	MOVL	(R0), -28(FP)
+; line 942
+	ADDL3	#16, 4(AP), R0
+	MOVL	(R0), -8(FP)
+; line 943
+	ADDL3	#8, 4(AP), R0
+	MOVL	(R0), -32(FP)
+; line 944
+	MOVL	-28(FP), -4(FP)
+; line 945
 	CLRL	-20(FP)
-; line 873
+; line 945
 	CLRL	-24(FP)
-; line 874
-L_205:
+; line 945
+	CLRL	-36(FP)
+; line 946
+L_228:
 	SUBL3	-4(FP), -8(FP), R0
 	TSTL	R0
-	BGTR	L_207
-	JMP	L^L_206
-L_207:
-; line 875
-	MOVL	#1, -32(FP)
-	MOVL	-4(FP), -28(FP)
-	CALLG	-32(FP), GARBAGECOLLECTEDHEAP_G_482OE02B
-	MOVL	R0, -12(FP)
-; line 876
-	MOVL	#1, -32(FP)
-	MOVL	-12(FP), -28(FP)
-	CALLG	-32(FP), GARBAGECOLLECTEDHEAP_B_5GIBDK5K
-	MOVL	R0, -16(FP)
-; line 877
-	MOVL	#1, -32(FP)
-	MOVL	-12(FP), -28(FP)
-	CALLG	-32(FP), GARBAGECOLLECTEDHEAP_I_4MHTTRLP
-	BLBS	R0, L_210
-	JMP	L^L_209
-L_210:
-	MOVL	#1, -32(FP)
-	MOVL	-12(FP), -28(FP)
-	CALLG	-32(FP), GARBAGECOLLECTEDHEAP_I_DNH8V281
-	BLBS	R0, L_211
-	JMP	L^L_209
-L_211:
-; line 878
-	MOVL	#2, -36(FP)
-	MOVL	-4(FP), -32(FP)
-	SUBL3	#1, -12(FP), R0
-	MOVL	R0, -28(FP)
-	CALLG	-36(FP), GARBAGECOLLECTEDHEAP_P_KI1TJVIQ
-; line 879
-	ADDL2	-16(FP), GARBAGECOLLECTEDHEAP_L_OARBQVEC
-; line 880
-	MOVL	#4, -44(FP)
-	MOVL	4(AP), -40(FP)
-	MOVL	-20(FP), -36(FP)
-	MOVL	-24(FP), -32(FP)
-	CLRL	-28(FP)
-	CALLG	-44(FP), GARBAGECOLLECTEDHEAP_E_2HPQDCOR
-; line 881
-	CLRL	-20(FP)
-; line 881
-	CLRL	-24(FP)
-	JMP	L^L_208
-L_209:
-; line 882
+	BGTR	L_230
+	JMP	L^L_229
+L_230:
+; line 947
+	MOVL	-4(FP), R0
+	MOVL	(R0), -12(FP)
+; line 949
+	CLRB	R0
+	BBC	#1, -12(FP), L_233
+	MOVB	#1, R0
+L_233:
+	BLBS	R0, L_234
+	JMP	L^L_232
+L_234:
+; line 950
+	ASHL	#-2, -12(FP), R0
+	ADDL2	#8, R0
+	ADDL2	#16, R0
+	DECL	R0
+	ASHL	#-4, R0, R0
+	MULL3	#16, R0, -16(FP)
+; line 951
+	CLRB	R0
+	BBC	#0, -12(FP), L_237
+	MOVB	#1, R0
+L_237:
+	BLBS	R0, L_238
+	JMP	L^L_236
+L_238:
+; line 952
+	MOVL	-4(FP), R0
+	SUBL3	#1, -12(FP), R1
+	MOVL	R1, (R0)
+; line 953
+	ADDL2	-16(FP), -36(FP)
+; line 954
 	TSTL	-20(FP)
-	BEQL	L_213
-	JMP	L^L_212
-L_213:
-; line 883
+	BNEQ	L_240
+	JMP	L^L_239
+L_240:
+; line 954
+	MOVL	#4, -56(FP)
+	MOVL	4(AP), -52(FP)
+	MOVL	-20(FP), -48(FP)
+	MOVL	-24(FP), -44(FP)
+	CLRL	-40(FP)
+	CALLG	-56(FP), GARBAGECOLLECTEDHEAP_E_2HPQDCOR
+; line 954
+	CLRL	-20(FP)
+L_239:
+	JMP	L^L_235
+L_236:
+; line 955
+	TSTL	-20(FP)
+	BEQL	L_242
+	JMP	L^L_241
+L_242:
+; line 956
 	MOVL	-4(FP), -20(FP)
-; line 883
+; line 956
 	MOVL	-16(FP), -24(FP)
-	JMP	L^L_208
-L_212:
-; line 885
-	MOVL	#3, -40(FP)
-	MOVL	4(AP), -36(FP)
-	MOVL	-4(FP), -32(FP)
-	CLRL	-28(FP)
-	CALLG	-40(FP), GARBAGECOLLECTEDHEAP_S_PK8B0RUC
-; line 886
+	JMP	L^L_235
+L_241:
+; line 958
+	SUBL3	-28(FP), -4(FP), R0
+	ASHL	#-4, R0, R0
+	ADDL2	-32(FP), R0
+	CLRB	(R0)
+; line 959
 	ADDL2	-16(FP), -24(FP)
-L_208:
-; line 888
+L_235:
+	JMP	L^L_231
+L_232:
+; line 962
+	ASHL	#-2, -12(FP), -16(FP)
+; line 963
+	TSTL	-20(FP)
+	BEQL	L_245
+	JMP	L^L_244
+L_245:
+; line 964
+	MOVL	-4(FP), -20(FP)
+; line 964
+	MOVL	-16(FP), -24(FP)
+	JMP	L^L_243
+L_244:
+; line 966
+	SUBL3	-28(FP), -4(FP), R0
+	ASHL	#-4, R0, R0
+	ADDL2	-32(FP), R0
+	CLRB	(R0)
+; line 967
+	ADDL2	-16(FP), -24(FP)
+L_243:
+L_231:
+; line 970
 	ADDL2	-16(FP), -4(FP)
-	JMP	L^L_205
-L_206:
-; line 890
-	MOVL	#4, -44(FP)
-	MOVL	4(AP), -40(FP)
-	MOVL	-20(FP), -36(FP)
-	MOVL	-24(FP), -32(FP)
-	MOVL	#1, -28(FP)
-	CALLG	-44(FP), GARBAGECOLLECTEDHEAP_E_2HPQDCOR
+	JMP	L^L_228
+L_229:
+; line 972
+	ADDL2	-36(FP), GARBAGECOLLECTEDHEAP_L_OARBQVEC
+; line 973
+	MOVL	#4, -56(FP)
+	MOVL	4(AP), -52(FP)
+	MOVL	-20(FP), -48(FP)
+	MOVL	-24(FP), -44(FP)
+	MOVL	#1, -40(FP)
+	CALLG	-56(FP), GARBAGECOLLECTEDHEAP_E_2HPQDCOR
 	RET
 ; PROCEDURE Sweep
 GARBAGECOLLECTEDHEAP_S_CO09OETJ:
 	.WORD	^M<>
 	SUBL2	#20, SP
 	CLRQ	-8(FP)
-; line 896
+; line 979
 	CLRW	-6(FP)
-L_214:
+L_246:
 	CMPW	-6(FP), #32
-	BLEQ	L_216
-	JMP	L^L_215
-L_216:
-; line 896
+	BLEQ	L_248
+	JMP	L^L_247
+L_248:
+; line 979
 	CVTWL	-6(FP), R0
 	CMPL	R0, #32
-	BLEQU	L_217
+	BLEQU	L_249
 	PUSHL	#49
-	PUSHL	#896
+	PUSHL	#979
 	PUSHAB	L_MODULE_NAME
 	PUSHL	#2
 	CALLS	#4, G^POC_TRAP
-L_217:
+L_249:
 	CLRL	GARBAGECOLLECTEDHEAP_F_8CM1OAK0[R0]
 	SUBW3	-6(FP), #32, R0
 	CMPW	R0, #1
-	BGEQU	L_218
-	JMP	L^L_215
-L_218:
+	BGEQU	L_250
+	JMP	L^L_247
+L_250:
 	INCW	-6(FP)
-	JMP	L^L_214
-L_215:
-; line 897
+	JMP	L^L_246
+L_247:
+; line 980
+	CLRL	GARBAGECOLLECTEDHEAP_N_JE1L0FJV
+; line 981
 	CLRL	GARBAGECOLLECTEDHEAP_B_FAUKKAID
-; line 898
+; line 982
 	CLRL	GARBAGECOLLECTEDHEAP_L_OARBQVEC
-; line 899
+; line 983
 	MOVL	GARBAGECOLLECTEDHEAP_C_KR9JJ69S, -4(FP)
-; line 900
-L_219:
+; line 984
+L_251:
 	TSTL	-4(FP)
-	BNEQ	L_221
-	JMP	L^L_220
-L_221:
-; line 901
+	BNEQ	L_253
+	JMP	L^L_252
+L_253:
+; line 985
 	MOVL	#1, -16(FP)
 	MOVL	-4(FP), -12(FP)
 	CALLG	-16(FP), GARBAGECOLLECTEDHEAP_S_OQ669MC0
-; line 902
+; line 986
 	MOVL	#2, -20(FP)
 	MOVL	-4(FP), -16(FP)
 	CLRL	-12(FP)
 	CALLG	-20(FP), GARBAGECOLLECTEDHEAP_C_RPOQNVEM
 	MOVL	R0, -4(FP)
-	JMP	L^L_219
-L_220:
-; line 904
+	JMP	L^L_251
+L_252:
+; line 988
 	MOVL	GARBAGECOLLECTEDHEAP_L_OARBQVEC, GARBAGECOLLECTEDHEAP_L_6CJUOFKV
 	RET
 ; PROCEDURE CollectNow
 GARBAGECOLLECTEDHEAP_C_JMMJKJQJ:
 	.WORD	^M<R2>
 	SUBL2	#12, SP
-; line 913
-	BLBS	GARBAGECOLLECTEDHEAP_C_7SP8ROUV, L_223
-	JMP	L^L_222
-L_223:
-; line 913
+; line 997
+	BLBS	GARBAGECOLLECTEDHEAP_C_7SP8ROUV, L_255
+	JMP	L^L_254
+L_255:
+; line 997
 	RET
-L_222:
-; line 914
+L_254:
+; line 998
 	MOVB	#1, GARBAGECOLLECTEDHEAP_C_7SP8ROUV
-; line 915
+; line 999
 	TSTL	GARBAGECOLLECTEDHEAP_M_3VKC2048
-	BEQL	L_225
-	JMP	L^L_224
-L_225:
-; line 916
+	BEQL	L_257
+	JMP	L^L_256
+L_257:
+; line 1000
 	MOVL	#2, -12(FP)
 	MOVL	GARBAGECOLLECTEDHEAP_M_CS40L61C, -8(FP)
-	MOVL	GARBAGECOLLECTEDHEAP_W_21FMETTD, -4(FP)
+	MOVL	#4, -4(FP)
 	CALLG	-12(FP), GARBAGECOLLECTEDHEAP_C_ONHM7T0P
 	MOVL	R0, GARBAGECOLLECTEDHEAP_M_3VKC2048
-L_224:
-; line 918
+L_256:
+; line 1002
 	TSTL	GARBAGECOLLECTEDHEAP_M_3VKC2048
-	BNEQ	L_227
-	JMP	L^L_226
-L_227:
-; line 919
+	BNEQ	L_259
+	JMP	L^L_258
+L_259:
+; line 1003
 	CLRL	GARBAGECOLLECTEDHEAP_M_854GD957
-; line 920
+; line 1004
 	CLRB	GARBAGECOLLECTEDHEAP_M_4U43FUKV
-; line 921
+; line 1005
 	CALLS	#0, GARBAGECOLLECTEDHEAP_M_36DEF4JD
-; line 922
+; line 1006
 	MOVL	#1, -8(FP)
 	CLRL	-4(FP)
 	CALLG	-8(FP), GARBAGECOLLECTEDHEAP_M_S598PULR
-; line 923
+; line 1007
 	MOVL	#1, -8(FP)
 	MOVAB	GARBAGECOLLECTEDHEAP_M_129S8QLO, -4(FP)
 	CALLG	-8(FP), G^POC_SAVE_REGISTERS
-; line 924
+; line 1008
 	TSTL	GARBAGECOLLECTEDHEAP_S_9SS5JGJV
-	BNEQ	L_229
-	JMP	L^L_228
-L_229:
-; line 924
+	BNEQ	L_261
+	JMP	L^L_260
+L_261:
+; line 1008
 	MOVL	GARBAGECOLLECTEDHEAP_S_9SS5JGJV, R2
-	BNEQ	L_230
+	BNEQ	L_262
 	PUSHL	#34
-	PUSHL	#924
+	PUSHL	#1008
 	PUSHAB	L_MODULE_NAME
 	PUSHL	#4
 	CALLS	#4, G^POC_TRAP
-L_230:
+L_262:
 	CALLS	#0, (R2)
-L_228:
-; line 925
+L_260:
+; line 1009
 	CALLS	#0, GARBAGECOLLECTEDHEAP_F_LRBQBNRT
-; line 926
+; line 1010
 	TSTL	GARBAGECOLLECTEDHEAP_R_QE359OL8
-	BGTR	L_232
-	JMP	L^L_231
-L_232:
-; line 926
+	BGTR	L_264
+	JMP	L^L_263
+L_264:
+; line 1010
 	CALLS	#0, GARBAGECOLLECTEDHEAP_F_V0M933PK
-L_231:
-; line 927
+L_263:
+; line 1011
 	CALLS	#0, GARBAGECOLLECTEDHEAP_S_CO09OETJ
-; line 928
+; line 1012
 	INCL	GARBAGECOLLECTEDHEAP_C_CBLL32SM
-L_226:
-; line 930
+L_258:
+; line 1014
 	CLRB	GARBAGECOLLECTEDHEAP_C_7SP8ROUV
 	RET
 ; PROCEDURE Collect
 	.ENTRY	GARBAGECOLLECTEDHEAP_C_G3O8P0I1, ^M<>
 	SUBL2	#12, SP
 	CLRL	-4(FP)
-; line 939
+; line 1023
 	CALLS	#0, GARBAGECOLLECTEDHEAP_E_GF9374Q7
 	MOVB	R0, -1(FP)
-; line 940
+; line 1024
 	CALLS	#0, GARBAGECOLLECTEDHEAP_C_JMMJKJQJ
-; line 941
+; line 1025
 	MOVL	#1, -12(FP)
 	MOVZBL	-1(FP), -8(FP)
 	CALLG	-12(FP), GARBAGECOLLECTEDHEAP_L_DIRJQTAM
-; line 942
+; line 1026
 	CALLS	#0, GARBAGECOLLECTEDHEAP_R_U18A2RET
 	RET
 ; PROCEDURE GrowBy
@@ -2635,104 +2502,104 @@ GARBAGECOLLECTEDHEAP_G_H5QDKQVJ:
 	CLRQ	-16(FP)
 	CLRQ	-8(FP)
 	MOVL	4(AP), -4(FP)
-; line 956
+; line 1040
 	MOVL	#1, -24(FP)
 	MOVL	-4(FP), -20(FP)
 	CALLG	-24(FP), GARBAGECOLLECTEDHEAP_A_D08RBFQ9
-	BLBC	R0, L_234
-	JMP	L^L_233
-L_234:
-; line 957
+	BLBC	R0, L_266
+	JMP	L^L_265
+L_266:
+; line 1041
 	MOVL	#134217728, -8(FP)
-; line 958
-L_235:
-; line 960
+; line 1042
+L_267:
+; line 1044
 	SUBL3	GARBAGECOLLECTEDHEAP_T_SNHAICI9, GARBAGECOLLECTEDHEAP_H_3VG67BLQ, R0
 	SUBL2	#64, R0
 	SUBL2	#96, R0
 	DIVL3	#17, R0, R1
 	MULL3	R1, #17, R2
 	SUBL3	R2, R0, R2
-	BEQL	L_237
+	BEQL	L_269
 	XORL2	#17, R2
-	BGEQ	L_237
+	BGEQ	L_269
 	DECL	R1
-L_237:
+L_269:
 	MULL3	#16, R1, -12(FP)
-; line 961
+; line 1045
 	MOVL	-4(FP), -16(FP)
-; line 962
+; line 1046
 	CMPL	-16(FP), -8(FP)
-	BGTR	L_239
-	JMP	L^L_238
-L_239:
-; line 962
+	BGTR	L_271
+	JMP	L^L_270
+L_271:
+; line 1046
 	MOVL	-8(FP), -16(FP)
-L_238:
-; line 963
+L_270:
+; line 1047
 	CMPL	-16(FP), -12(FP)
-	BGTR	L_241
-	JMP	L^L_240
-L_241:
-; line 963
+	BGTR	L_273
+	JMP	L^L_272
+L_273:
+; line 1047
 	MOVL	-12(FP), -16(FP)
-L_240:
-; line 964
+L_272:
+; line 1048
 	TSTL	-16(FP)
-	BLEQ	L_244
-	JMP	L^L_243
-L_244:
-; line 964
-	JMP	L^L_236
-	JMP	L^L_242
-L_243:
-; line 965
+	BLEQ	L_276
+	JMP	L^L_275
+L_276:
+; line 1048
+	JMP	L^L_268
+	JMP	L^L_274
+L_275:
+; line 1049
 	MOVL	#1, -24(FP)
 	MOVL	-16(FP), -20(FP)
 	CALLG	-24(FP), GARBAGECOLLECTEDHEAP_A_D08RBFQ9
-	BLBS	R0, L_246
-	JMP	L^L_245
-L_246:
-; line 965
+	BLBS	R0, L_278
+	JMP	L^L_277
+L_278:
+; line 1049
 	SUBL2	-16(FP), -4(FP)
-	JMP	L^L_242
-L_245:
-; line 966
+	JMP	L^L_274
+L_277:
+; line 1050
 	ASHL	#-1, -16(FP), R0
 	CMPL	R0, GARBAGECOLLECTEDHEAP_C_MB0I3APH
-	BGEQ	L_248
-	JMP	L^L_247
-L_248:
-; line 966
+	BGEQ	L_280
+	JMP	L^L_279
+L_280:
+; line 1050
 	ASHL	#-1, -16(FP), -8(FP)
-	JMP	L^L_242
-L_247:
-; line 967
-	JMP	L^L_236
-L_242:
-	JMP	L^L_235
-L_236:
-L_233:
+	JMP	L^L_274
+L_279:
+; line 1051
+	JMP	L^L_268
+L_274:
+	JMP	L^L_267
+L_268:
+L_265:
 	RET
 ; PROCEDURE GrowAfterCollection
 GARBAGECOLLECTEDHEAP_G_2KM93UPC:
 	.WORD	^M<>
 	SUBL2	#12, SP
 	CLRL	-4(FP)
-; line 981
+; line 1065
 	ASHL	#-1, GARBAGECOLLECTEDHEAP_L_6CJUOFKV, R0
 	ADDL2	GARBAGECOLLECTEDHEAP_L_6CJUOFKV, R0
 	SUBL3	GARBAGECOLLECTEDHEAP_B_J3H1M0K2, R0, -4(FP)
-; line 983
+; line 1067
 	TSTL	-4(FP)
-	BGTR	L_250
-	JMP	L^L_249
-L_250:
-; line 983
+	BGTR	L_282
+	JMP	L^L_281
+L_282:
+; line 1067
 	MOVL	#1, -12(FP)
 	MOVL	-4(FP), -8(FP)
 	CALLG	-12(FP), GARBAGECOLLECTEDHEAP_G_H5QDKQVJ
-L_249:
+L_281:
 	RET
 ; PROCEDURE CollectAndTake
 GARBAGECOLLECTEDHEAP_C_NR0U0OB1:
@@ -2740,187 +2607,252 @@ GARBAGECOLLECTEDHEAP_C_NR0U0OB1:
 	SUBL2	#20, SP
 	CLRQ	-12(FP)
 	CLRL	-4(FP)
-; line 996
+; line 1080
 	TSTL	GARBAGECOLLECTEDHEAP_C_KR9JJ69S
-	BNEQ	L_252
-	JMP	L^L_251
-L_252:
-; line 997
+	BNEQ	L_284
+	JMP	L^L_283
+L_284:
+; line 1081
 	MOVL	GARBAGECOLLECTEDHEAP_C_CBLL32SM, -12(FP)
-; line 998
+; line 1082
 	CALLS	#0, GARBAGECOLLECTEDHEAP_C_JMMJKJQJ
-; line 999
+; line 1083
 	MOVL	GARBAGECOLLECTEDHEAP_B_J3H1M0K2, -8(FP)
-; line 1000
+; line 1084
 	CALLS	#0, GARBAGECOLLECTEDHEAP_G_2KM93UPC
-; line 1001
+; line 1085
 	CMPL	GARBAGECOLLECTEDHEAP_C_CBLL32SM, -12(FP)
-	BNEQ	L_254
-	JMP	L^L_253
-L_254:
+	BNEQ	L_286
+	JMP	L^L_285
+L_286:
 	TSTL	GARBAGECOLLECTEDHEAP_F_QOP7LBD7
-	BGTR	L_255
-	JMP	L^L_253
-L_255:
-; line 1003
+	BGTR	L_287
+	JMP	L^L_285
+L_287:
+; line 1087
 	CMPL	GARBAGECOLLECTEDHEAP_B_J3H1M0K2, -8(FP)
-	BEQL	L_258
-	JMP	L^L_257
-L_258:
+	BEQL	L_290
+	JMP	L^L_289
+L_290:
 	SUBL3	GARBAGECOLLECTEDHEAP_L_6CJUOFKV, GARBAGECOLLECTEDHEAP_B_J3H1M0K2, R0
 	DIVL3	#100, GARBAGECOLLECTEDHEAP_B_J3H1M0K2, R1
 	MULL3	R1, #100, R2
 	SUBL3	R2, GARBAGECOLLECTEDHEAP_B_J3H1M0K2, R2
-	BEQL	L_259
+	BEQL	L_291
 	XORL2	#100, R2
-	BGEQ	L_259
+	BGEQ	L_291
 	DECL	R1
-L_259:
+L_291:
 	MULL2	GARBAGECOLLECTEDHEAP_F_QOP7LBD7, R1
 	CMPL	R0, R1
-	BLSS	L_260
-	JMP	L^L_257
-L_260:
-; line 1005
+	BLSS	L_292
+	JMP	L^L_289
+L_292:
+; line 1089
 	INCL	GARBAGECOLLECTEDHEAP_F_270PV0KF
-; line 1006
+; line 1090
 	CMPL	GARBAGECOLLECTEDHEAP_F_270PV0KF, GARBAGECOLLECTEDHEAP_F_OQJS4TD6
-	BGEQ	L_262
-	JMP	L^L_261
-L_262:
-; line 1006
+	BGEQ	L_294
+	JMP	L^L_293
+L_294:
+; line 1090
 	CLRL	GARBAGECOLLECTEDHEAP_F_270PV0KF
-; line 1006
+; line 1090
 	CLRL	R0
 	RET
-L_261:
-	JMP	L^L_256
-L_257:
-; line 1008
+L_293:
+	JMP	L^L_288
+L_289:
+; line 1092
 	CLRL	GARBAGECOLLECTEDHEAP_F_270PV0KF
-L_256:
-L_253:
-L_251:
-; line 1012
+L_288:
+L_285:
+L_283:
+; line 1096
 	MOVL	#1, -20(FP)
 	MOVL	4(AP), -16(FP)
 	CALLG	-20(FP), GARBAGECOLLECTEDHEAP_T_ELTL0TA3
 	MOVL	R0, -4(FP)
-; line 1013
+; line 1097
 	TSTL	-4(FP)
-	BEQL	L_264
-	JMP	L^L_263
-L_264:
+	BEQL	L_296
+	JMP	L^L_295
+L_296:
 	MOVL	#1, -20(FP)
 	MOVL	4(AP), -16(FP)
 	CALLG	-20(FP), GARBAGECOLLECTEDHEAP_A_D08RBFQ9
-	BLBS	R0, L_265
-	JMP	L^L_263
-L_265:
-; line 1013
+	BLBS	R0, L_297
+	JMP	L^L_295
+L_297:
+; line 1097
 	MOVL	#1, -20(FP)
 	MOVL	4(AP), -16(FP)
 	CALLG	-20(FP), GARBAGECOLLECTEDHEAP_T_ELTL0TA3
 	MOVL	R0, -4(FP)
-L_263:
-; line 1014
+L_295:
+; line 1098
 	MOVL	-4(FP), R0
 	RET
 	PUSHL	#3
-	PUSHL	#1015
+	PUSHL	#1099
 	PUSHAB	L_MODULE_NAME
 	PUSHL	#12
 	CALLS	#4, G^POC_TRAP
 ; PROCEDURE AllocateNow
 GARBAGECOLLECTEDHEAP_A_0S4QRPS2:
 	.WORD	^M<>
-	SUBL2	#28, SP
-	CLRQ	-16(FP)
-	CLRQ	-8(FP)
-; line 1024
+	SUBL2	#48, SP
+	CLRQ	-36(FP)
+	CLRQ	-28(FP)
+	CLRQ	-20(FP)
+	CLRQ	-12(FP)
+	CLRL	-4(FP)
+	MOVL	8(AP), -4(FP)
+; line 1108
 	TSTL	4(AP)
-	BGEQ	L_268
-	JMP	L^L_267
-L_268:
+	BGEQ	L_300
+	JMP	L^L_299
+L_300:
 	CMPL	4(AP), #134217728
-	BGTR	L_269
-	JMP	L^L_266
-L_269:
-L_267:
-; line 1024
+	BGTR	L_301
+	JMP	L^L_298
+L_301:
+L_299:
+; line 1108
 	CLRL	R0
 	RET
-L_266:
-; line 1025
-	MOVL	#1, -24(FP)
-	MOVL	4(AP), -20(FP)
-	CALLG	-24(FP), GARBAGECOLLECTEDHEAP_B_08VPNVOK
-	MOVL	R0, -4(FP)
-; line 1026
-	MOVL	#1, -24(FP)
-	MOVL	-4(FP), -20(FP)
-	CALLG	-24(FP), GARBAGECOLLECTEDHEAP_T_ELTL0TA3
-	MOVL	R0, -8(FP)
-; line 1027
-	TSTL	-8(FP)
-	BEQL	L_271
-	JMP	L^L_270
-L_271:
-; line 1027
-	MOVL	#1, -24(FP)
-	MOVL	-4(FP), -20(FP)
-	CALLG	-24(FP), GARBAGECOLLECTEDHEAP_C_NR0U0OB1
-	MOVL	R0, -8(FP)
-L_270:
-; line 1028
-	TSTL	-8(FP)
-	BEQL	L_273
-	JMP	L^L_272
-L_273:
-; line 1028
+L_298:
+; line 1109
+	ADDL3	#8, 4(AP), R0
+	ADDL2	#16, R0
+	DECL	R0
+	ASHL	#-4, R0, R0
+	MULL3	#16, R0, -8(FP)
+; line 1110
+	CLRL	-16(FP)
+; line 1111
+	CMPL	-8(FP), #512
+	BLEQ	L_303
+	JMP	L^L_302
+L_303:
+; line 1113
+	ASHL	#-4, -8(FP), -12(FP)
+; line 1114
+	MOVL	-12(FP), R0
+	CMPL	R0, #32
+	BLEQU	L_304
+	PUSHL	#26
+	PUSHL	#1114
+	PUSHAB	L_MODULE_NAME
+	PUSHL	#2
+	CALLS	#4, G^POC_TRAP
+L_304:
+	MOVL	GARBAGECOLLECTEDHEAP_F_8CM1OAK0[R0], -16(FP)
+; line 1115
+	TSTL	-16(FP)
+	BNEQ	L_306
+	JMP	L^L_305
+L_306:
+; line 1116
+	ADDL3	#4, -16(FP), R0
+	MOVL	(R0), -20(FP)
+; line 1117
+	MOVL	-12(FP), R0
+	CMPL	R0, #32
+	BLEQU	L_307
+	PUSHL	#19
+	PUSHL	#1117
+	PUSHAB	L_MODULE_NAME
+	PUSHL	#2
+	CALLS	#4, G^POC_TRAP
+L_307:
+	MOVL	-20(FP), GARBAGECOLLECTEDHEAP_F_8CM1OAK0[R0]
+; line 1118
+	TSTL	-20(FP)
+	BEQL	L_309
+	JMP	L^L_308
+L_309:
+; line 1118
+	SUBL3	#1, -12(FP), R0
+	ASHL	R0, #1, R1
+	BICL2	R1, GARBAGECOLLECTEDHEAP_N_JE1L0FJV
+L_308:
+L_305:
+L_302:
+; line 1121
+	TSTL	-16(FP)
+	BEQL	L_311
+	JMP	L^L_310
+L_311:
+; line 1121
+	MOVL	#1, -44(FP)
+	MOVL	-8(FP), -40(FP)
+	CALLG	-44(FP), GARBAGECOLLECTEDHEAP_T_ELTL0TA3
+	MOVL	R0, -16(FP)
+L_310:
+; line 1122
+	TSTL	-16(FP)
+	BEQL	L_313
+	JMP	L^L_312
+L_313:
+; line 1122
+	MOVL	#1, -44(FP)
+	MOVL	-8(FP), -40(FP)
+	CALLG	-44(FP), GARBAGECOLLECTEDHEAP_C_NR0U0OB1
+	MOVL	R0, -16(FP)
+L_312:
+; line 1123
+	TSTL	-16(FP)
+	BEQL	L_315
+	JMP	L^L_314
+L_315:
+; line 1123
 	CLRL	R0
 	RET
-L_272:
-; line 1029
-	MOVL	#2, -28(FP)
-	MOVL	-8(FP), -24(FP)
-	MULL3	#4, 4(AP), R0
-	ADDL2	#2, R0
-	MOVL	R0, -20(FP)
-	CALLG	-28(FP), GARBAGECOLLECTEDHEAP_P_KI1TJVIQ
-; line 1030
-	MOVL	#2, -28(FP)
-	ADDL3	GARBAGECOLLECTEDHEAP_W_21FMETTD, -8(FP), R0
-	MOVL	R0, -24(FP)
-	MOVL	8(AP), -20(FP)
-	CALLG	-28(FP), GARBAGECOLLECTEDHEAP_P_KI1TJVIQ
-; line 1031
-	MULL3	GARBAGECOLLECTEDHEAP_W_21FMETTD, #2, R0
-	ADDL3	R0, -8(FP), -12(FP)
-; line 1032
-	ADDL3	-4(FP), -8(FP), -16(FP)
-; line 1033
-L_274:
-	SUBL3	-12(FP), -16(FP), R0
+L_314:
+; line 1124
+	MOVL	-16(FP), R0
+	MULL3	#4, 4(AP), R1
+	ADDL2	#2, R1
+	MOVL	R1, (R0)
+; line 1125
+	ADDL3	#4, -16(FP), R0
+	MOVL	-4(FP), (R0)
+; line 1129
+	ADDL3	#8, -16(FP), -24(FP)
+; line 1130
+	ADDL3	-8(FP), -16(FP), -28(FP)
+; line 1131
+	CMPL	-8(FP), #64
+	BLEQ	L_318
+	JMP	L^L_317
+L_318:
+; line 1132
+L_319:
+; line 1133
+	MOVL	-24(FP), R0
+	MOVQ	-36(FP), (R0)
+; line 1134
+	ADDL2	#8, -24(FP)
+	SUBL3	-24(FP), -28(FP), R0
 	TSTL	R0
-	BGTR	L_276
-	JMP	L^L_275
-L_276:
-; line 1034
-	MOVL	#2, -28(FP)
-	MOVL	-12(FP), -24(FP)
-	CLRL	-20(FP)
-	CALLG	-28(FP), GARBAGECOLLECTEDHEAP_P_KI1TJVIQ
-; line 1035
-	ADDL2	GARBAGECOLLECTEDHEAP_W_21FMETTD, -12(FP)
-	JMP	L^L_274
-L_275:
-; line 1037
-	MULL3	GARBAGECOLLECTEDHEAP_W_21FMETTD, #2, R0
-	ADDL2	-8(FP), R0
+	BLEQ	L_320
+	JMP	L^L_319
+L_320:
+	JMP	L^L_316
+L_317:
+; line 1137
+	MOVL	#2, -48(FP)
+	MOVL	-24(FP), -44(FP)
+	SUBL3	-24(FP), -28(FP), R0
+	MOVL	R0, -40(FP)
+	CALLG	-48(FP), G^POC_ZERO
+L_316:
+; line 1139
+	ADDL3	#8, -16(FP), R0
 	RET
 	PUSHL	#3
-	PUSHL	#1038
+	PUSHL	#1140
 	PUSHAB	L_MODULE_NAME
 	PUSHL	#12
 	CALLS	#4, G^POC_TRAP
@@ -2928,9 +2860,9 @@ L_275:
 GARBAGECOLLECTEDHEAP_O_0JKR6LLT:
 	.WORD	^M<>
 	SUBL2	#8, SP
-; line 1050
+; line 1152
 	CALLS	#0, G^POC_WRITE_LINES
-; line 1051
+; line 1153
 	MOVL	#1, -8(FP)
 	MOVL	#1409556, -4(FP)
 	CALLG	-8(FP), G^LIB$STOP
@@ -2940,133 +2872,133 @@ GARBAGECOLLECTEDHEAP_O_0JKR6LLT:
 	SUBL2	#32, SP
 	CLRQ	-12(FP)
 	CLRL	-4(FP)
-; line 1063
-	BLBS	GARBAGECOLLECTEDHEAP_I_D9P0LV79, L_278
-	JMP	L^L_277
-L_278:
-; line 1063
+; line 1165
+	BLBS	GARBAGECOLLECTEDHEAP_I_D9P0LV79, L_322
+	JMP	L^L_321
+L_322:
+; line 1165
 	MOVL	#4, -32(FP)
 	MOVL	#65547, -28(FP)
 	CLRL	-24(FP)
 	CLRL	-20(FP)
 	CLRL	-16(FP)
 	CALLG	-32(FP), G^POC_TRAP
-L_277:
-; line 1064
+L_321:
+; line 1166
 	CALLS	#0, GARBAGECOLLECTEDHEAP_E_GF9374Q7
 	MOVB	R0, -5(FP)
-; line 1065
+; line 1167
 	MOVL	#2, -24(FP)
 	MOVL	4(AP), -20(FP)
 	MOVL	8(AP), -16(FP)
 	CALLG	-24(FP), GARBAGECOLLECTEDHEAP_A_0S4QRPS2
 	MOVL	R0, -4(FP)
-; line 1066
+; line 1168
 	TSTL	-4(FP)
-	BEQL	L_280
-	JMP	L^L_279
-L_280:
+	BEQL	L_324
+	JMP	L^L_323
+L_324:
 	TSTL	4(AP)
-	BGEQ	L_281
-	JMP	L^L_279
-L_281:
+	BGEQ	L_325
+	JMP	L^L_323
+L_325:
 	CMPL	4(AP), #134217728
-	BLEQ	L_282
-	JMP	L^L_279
-L_282:
-; line 1069
+	BLEQ	L_326
+	JMP	L^L_323
+L_326:
+; line 1171
 	MOVL	GARBAGECOLLECTEDHEAP_H_1O0E115H, -12(FP)
-; line 1070
-L_283:
+; line 1172
+L_327:
 	TSTL	-4(FP)
-	BEQL	L_285
-	JMP	L^L_284
-L_285:
+	BEQL	L_329
+	JMP	L^L_328
+L_329:
 	TSTL	-12(FP)
-	BGTR	L_286
-	JMP	L^L_284
-L_286:
-; line 1071
+	BGTR	L_330
+	JMP	L^L_328
+L_330:
+; line 1173
 	DECL	-12(FP)
-; line 1072
+; line 1174
 	CMPL	-12(FP), GARBAGECOLLECTEDHEAP_H_1O0E115H
-	BLSS	L_289
-	JMP	L^L_288
-L_289:
-; line 1073
+	BLSS	L_333
+	JMP	L^L_332
+L_333:
+; line 1175
 	CLRB	GARBAGECOLLECTEDHEAP_I_D9B0CKT4
-; line 1074
+; line 1176
 	MOVB	#1, GARBAGECOLLECTEDHEAP_I_D9P0LV79
-; line 1075
+; line 1177
 	MOVL	-12(FP), R0
 	CMPL	R0, #15
-	BLEQU	L_290
+	BLEQU	L_334
 	PUSHL	#29
-	PUSHL	#1075
+	PUSHL	#1177
 	PUSHAB	L_MODULE_NAME
 	PUSHL	#2
 	CALLS	#4, G^POC_TRAP
-L_290:
+L_334:
 	MOVL	GARBAGECOLLECTEDHEAP_H_VTILTNSB[R0], R2
-	BNEQ	L_291
+	BNEQ	L_335
 	PUSHL	#23
-	PUSHL	#1075
+	PUSHL	#1177
 	PUSHAB	L_MODULE_NAME
 	PUSHL	#4
 	CALLS	#4, G^POC_TRAP
-L_291:
+L_335:
 	MOVL	#1, -20(FP)
 	MOVL	4(AP), -16(FP)
 	CALLG	-20(FP), (R2)
 	MOVB	R0, -6(FP)
-; line 1076
+; line 1178
 	CLRB	GARBAGECOLLECTEDHEAP_I_D9P0LV79
-; line 1077
+; line 1179
 	MOVB	#1, GARBAGECOLLECTEDHEAP_I_D9B0CKT4
-; line 1078
-	BLBS	-6(FP), L_293
-	JMP	L^L_292
-L_293:
-; line 1078
+; line 1180
+	BLBS	-6(FP), L_337
+	JMP	L^L_336
+L_337:
+; line 1180
 	MOVL	#2, -24(FP)
 	MOVL	4(AP), -20(FP)
 	MOVL	8(AP), -16(FP)
 	CALLG	-24(FP), GARBAGECOLLECTEDHEAP_A_0S4QRPS2
 	MOVL	R0, -4(FP)
-L_292:
-	JMP	L^L_287
-L_288:
-; line 1080
+L_336:
+	JMP	L^L_331
+L_332:
+; line 1182
 	MOVL	GARBAGECOLLECTEDHEAP_H_1O0E115H, -12(FP)
-L_287:
-	JMP	L^L_283
-L_284:
-L_279:
-; line 1084
+L_331:
+	JMP	L^L_327
+L_328:
+L_323:
+; line 1186
 	MOVL	#1, -20(FP)
 	MOVZBL	-5(FP), -16(FP)
 	CALLG	-20(FP), GARBAGECOLLECTEDHEAP_L_DIRJQTAM
-; line 1085
+; line 1187
 	TSTL	-4(FP)
-	BEQL	L_295
-	JMP	L^L_294
-L_295:
-; line 1085
+	BEQL	L_339
+	JMP	L^L_338
+L_339:
+; line 1187
 	CALLS	#0, GARBAGECOLLECTEDHEAP_O_0JKR6LLT
-L_294:
-; line 1086
+L_338:
+; line 1188
 	TSTL	GARBAGECOLLECTEDHEAP_P_4QM0I7HJ
-	BGTR	L_297
-	JMP	L^L_296
-L_297:
-; line 1086
+	BGTR	L_341
+	JMP	L^L_340
+L_341:
+; line 1188
 	CALLS	#0, GARBAGECOLLECTEDHEAP_R_U18A2RET
-L_296:
-; line 1087
+L_340:
+; line 1189
 	MOVL	-4(FP), R0
 	RET
 	PUSHL	#3
-	PUSHL	#1088
+	PUSHL	#1190
 	PUSHAB	L_MODULE_NAME
 	PUSHL	#12
 	CALLS	#4, G^POC_TRAP
@@ -3074,304 +3006,310 @@ L_296:
 	.ENTRY	GARBAGECOLLECTEDHEAP_A_927LT6PD, ^M<>
 	SUBL2	#24, SP
 	CLRL	-4(FP)
-; line 1103
+; line 1205
 	TSTL	4(AP)
-	BNEQ	L_299
-	JMP	L^L_298
-L_299:
-; line 1104
+	BNEQ	L_343
+	JMP	L^L_342
+L_343:
+; line 1206
 	CLRL	-4(FP)
-; line 1105
-L_300:
+; line 1207
+L_344:
 	CMPL	-4(FP), GARBAGECOLLECTEDHEAP_H_1O0E115H
-	BLSS	L_302
-	JMP	L^L_301
-L_302:
+	BLSS	L_346
+	JMP	L^L_345
+L_346:
 	MOVL	-4(FP), R0
 	CMPL	R0, #15
-	BLEQU	L_303
+	BLEQU	L_347
 	PUSHL	#38
-	PUSHL	#1105
+	PUSHL	#1207
 	PUSHAB	L_MODULE_NAME
 	PUSHL	#2
 	CALLS	#4, G^POC_TRAP
-L_303:
+L_347:
 	CMPL	GARBAGECOLLECTEDHEAP_H_VTILTNSB[R0], 4(AP)
-	BNEQ	L_304
-	JMP	L^L_301
-L_304:
-; line 1105
+	BNEQ	L_348
+	JMP	L^L_345
+L_348:
+; line 1207
 	INCL	-4(FP)
-	JMP	L^L_300
-L_301:
-; line 1106
+	JMP	L^L_344
+L_345:
+; line 1208
 	CMPL	-4(FP), GARBAGECOLLECTEDHEAP_H_1O0E115H
-	BEQL	L_306
-	JMP	L^L_305
-L_306:
-; line 1107
+	BEQL	L_350
+	JMP	L^L_349
+L_350:
+; line 1209
 	CMPL	GARBAGECOLLECTEDHEAP_H_1O0E115H, #16
-	BEQL	L_308
-	JMP	L^L_307
-L_308:
-; line 1107
+	BEQL	L_352
+	JMP	L^L_351
+L_352:
+; line 1209
 	MOVL	#4, -24(FP)
 	MOVL	#21, -20(FP)
 	CLRL	-16(FP)
 	CLRL	-12(FP)
 	CLRL	-8(FP)
 	CALLG	-24(FP), G^POC_TRAP
-L_307:
-; line 1108
+L_351:
+; line 1210
 	MOVL	GARBAGECOLLECTEDHEAP_H_1O0E115H, R0
 	CMPL	R0, #15
-	BLEQU	L_309
+	BLEQU	L_353
 	PUSHL	#15
-	PUSHL	#1108
+	PUSHL	#1210
 	PUSHAB	L_MODULE_NAME
 	PUSHL	#2
 	CALLS	#4, G^POC_TRAP
-L_309:
+L_353:
 	MOVL	4(AP), GARBAGECOLLECTEDHEAP_H_VTILTNSB[R0]
-; line 1109
+; line 1211
 	INCL	GARBAGECOLLECTEDHEAP_H_1O0E115H
-L_305:
-L_298:
+L_349:
+L_342:
 	RET
 ; PROCEDURE RemoveOutOfMemoryHook
 	.ENTRY	GARBAGECOLLECTEDHEAP_R_Q83IIQFA, ^M<>
 	SUBL2	#4, SP
 	CLRL	-4(FP)
-; line 1118
+; line 1220
 	CLRL	-4(FP)
-; line 1119
-L_310:
+; line 1221
+L_354:
 	CMPL	-4(FP), GARBAGECOLLECTEDHEAP_H_1O0E115H
-	BLSS	L_312
-	JMP	L^L_311
-L_312:
+	BLSS	L_356
+	JMP	L^L_355
+L_356:
 	MOVL	-4(FP), R0
 	CMPL	R0, #15
-	BLEQU	L_313
+	BLEQU	L_357
 	PUSHL	#36
-	PUSHL	#1119
+	PUSHL	#1221
 	PUSHAB	L_MODULE_NAME
 	PUSHL	#2
 	CALLS	#4, G^POC_TRAP
-L_313:
+L_357:
 	CMPL	GARBAGECOLLECTEDHEAP_H_VTILTNSB[R0], 4(AP)
-	BNEQ	L_314
-	JMP	L^L_311
-L_314:
-; line 1119
+	BNEQ	L_358
+	JMP	L^L_355
+L_358:
+; line 1221
 	INCL	-4(FP)
-	JMP	L^L_310
-L_311:
-; line 1120
+	JMP	L^L_354
+L_355:
+; line 1222
 	CMPL	-4(FP), GARBAGECOLLECTEDHEAP_H_1O0E115H
-	BLSS	L_316
-	JMP	L^L_315
-L_316:
-; line 1121
-L_317:
+	BLSS	L_360
+	JMP	L^L_359
+L_360:
+; line 1223
+L_361:
 	SUBL3	#1, GARBAGECOLLECTEDHEAP_H_1O0E115H, R0
 	CMPL	-4(FP), R0
-	BLSS	L_319
-	JMP	L^L_318
-L_319:
-; line 1121
+	BLSS	L_363
+	JMP	L^L_362
+L_363:
+; line 1223
 	MOVL	-4(FP), R0
 	CMPL	R0, #15
-	BLEQU	L_320
+	BLEQU	L_364
 	PUSHL	#40
-	PUSHL	#1121
+	PUSHL	#1223
 	PUSHAB	L_MODULE_NAME
 	PUSHL	#2
 	CALLS	#4, G^POC_TRAP
-L_320:
+L_364:
 	ADDL3	#1, -4(FP), R1
 	CMPL	R1, #15
-	BLEQU	L_321
+	BLEQU	L_365
 	PUSHL	#54
-	PUSHL	#1121
+	PUSHL	#1223
 	PUSHAB	L_MODULE_NAME
 	PUSHL	#2
 	CALLS	#4, G^POC_TRAP
-L_321:
+L_365:
 	MOVL	GARBAGECOLLECTEDHEAP_H_VTILTNSB[R1], GARBAGECOLLECTEDHEAP_H_VTILTNSB[R0]
-; line 1121
+; line 1223
 	INCL	-4(FP)
-	JMP	L^L_317
-L_318:
-; line 1122
+	JMP	L^L_361
+L_362:
+; line 1224
 	DECL	GARBAGECOLLECTEDHEAP_H_1O0E115H
-; line 1123
+; line 1225
 	MOVL	GARBAGECOLLECTEDHEAP_H_1O0E115H, R0
 	CMPL	R0, #15
-	BLEQU	L_322
+	BLEQU	L_366
 	PUSHL	#13
-	PUSHL	#1123
+	PUSHL	#1225
 	PUSHAB	L_MODULE_NAME
 	PUSHL	#2
 	CALLS	#4, G^POC_TRAP
-L_322:
+L_366:
 	CLRL	GARBAGECOLLECTEDHEAP_H_VTILTNSB[R0]
-L_315:
+L_359:
 	RET
 ; PROCEDURE SetStackBase
 	.ENTRY	GARBAGECOLLECTEDHEAP_S_EA118OLO, ^M<>
-; line 1130
+; line 1232
 	MOVL	4(AP), GARBAGECOLLECTEDHEAP_S_MJE0QHBI
 	RET
 ; PROCEDURE StackBase
 	.ENTRY	GARBAGECOLLECTEDHEAP_S_26KACKII, ^M<>
-; line 1136
+; line 1238
 	MOVL	GARBAGECOLLECTEDHEAP_S_MJE0QHBI, R0
 	RET
 	PUSHL	#3
-	PUSHL	#1137
+	PUSHL	#1239
 	PUSHAB	L_MODULE_NAME
 	PUSHL	#12
 	CALLS	#4, G^POC_TRAP
 ; PROCEDURE MarkRange
 	.ENTRY	GARBAGECOLLECTEDHEAP_M_APJDRAM5, ^M<>
 	SUBL2	#20, SP
+	CLRQ	-12(FP)
 	CLRL	-4(FP)
 	MOVL	4(AP), -4(FP)
-; line 1145
-	DIVL3	GARBAGECOLLECTEDHEAP_W_21FMETTD, -4(FP), R0
-	MULL3	R0, GARBAGECOLLECTEDHEAP_W_21FMETTD, R1
-	SUBL3	R1, -4(FP), R1
-	BEQL	L_323
-	XORL3	GARBAGECOLLECTEDHEAP_W_21FMETTD, R1, R0
-	BGEQ	L_323
-	ADDL2	GARBAGECOLLECTEDHEAP_W_21FMETTD, R1
-L_323:
-	SUBL2	R1, -4(FP)
-; line 1146
-L_324:
+; line 1248
+	BICL3	#^XFFFFFFFC, -4(FP), R0
+	SUBL2	R0, -4(FP)
+; line 1249
+L_367:
 	SUBL3	-4(FP), 8(AP), R0
-	CMPL	R0, GARBAGECOLLECTEDHEAP_W_21FMETTD
-	BGEQ	L_326
-	JMP	L^L_325
-L_326:
-; line 1147
-	MOVL	#1, -12(FP)
+	CMPL	R0, #4
+	BGEQ	L_369
+	JMP	L^L_368
+L_369:
+; line 1250
+	MOVL	-4(FP), R0
+	MOVL	(R0), -8(FP)
+; line 1251
+	ADDL3	GARBAGECOLLECTEDHEAP_O_CJBOKGGU, -8(FP), -12(FP)
+; line 1252
+	CMPL	-12(FP), GARBAGECOLLECTEDHEAP_H_ID9RSMEG
+	BGEQ	L_371
+	JMP	L^L_370
+L_371:
+	CMPL	-12(FP), GARBAGECOLLECTEDHEAP_H_D681P6AC
+	BLSS	L_372
+	JMP	L^L_370
+L_372:
+; line 1252
 	MOVL	#1, -20(FP)
-	MOVL	-4(FP), -16(FP)
-	CALLG	-20(FP), GARBAGECOLLECTEDHEAP_G_482OE02B
-	MOVL	R0, -8(FP)
-	CALLG	-12(FP), GARBAGECOLLECTEDHEAP_M_UE5VPE5T
-; line 1148
-	ADDL2	GARBAGECOLLECTEDHEAP_W_21FMETTD, -4(FP)
-	JMP	L^L_324
-L_325:
+	MOVL	-8(FP), -16(FP)
+	CALLG	-20(FP), GARBAGECOLLECTEDHEAP_M_UE5VPE5T
+L_370:
+; line 1253
+	ADDL2	#4, -4(FP)
+	JMP	L^L_367
+L_368:
 	RET
 ; PROCEDURE SetStackScanner
 	.ENTRY	GARBAGECOLLECTEDHEAP_S_UKSMNA05, ^M<>
-; line 1157
+; line 1262
 	MOVL	4(AP), GARBAGECOLLECTEDHEAP_S_9SS5JGJV
 	RET
 ; PROCEDURE RunningFinalizer
 	.ENTRY	GARBAGECOLLECTEDHEAP_R_AUPK9FRS, ^M<>
-; line 1164
+; line 1269
 	CLRB	R0
 	TSTL	GARBAGECOLLECTEDHEAP_F_63O0L7CB
-	BLEQ	L_327
+	BLEQ	L_373
 	MOVB	#1, R0
-L_327:
+L_373:
 	MOVZBL	R0, R0
 	RET
 	PUSHL	#3
-	PUSHL	#1165
+	PUSHL	#1270
 	PUSHAB	L_MODULE_NAME
 	PUSHL	#12
 	CALLS	#4, G^POC_TRAP
 ; PROCEDURE SetHeapLimit
 	.ENTRY	GARBAGECOLLECTEDHEAP_S_4OO2H3NK, ^M<>
-; line 1171
+; line 1276
 	MOVL	4(AP), GARBAGECOLLECTEDHEAP_H_3VG67BLQ
 	RET
 ; PROCEDURE SetChunkSize
 	.ENTRY	GARBAGECOLLECTEDHEAP_S_VAMOFEQH, ^M<>
-; line 1178
+; line 1283
 	CMPL	4(AP), #1024
-	BGEQ	L_329
-	JMP	L^L_328
-L_329:
+	BGEQ	L_375
+	JMP	L^L_374
+L_375:
 	CMPL	4(AP), #268435456
-	BLEQ	L_330
-	JMP	L^L_328
-L_330:
-; line 1178
+	BLEQ	L_376
+	JMP	L^L_374
+L_376:
+; line 1283
 	MOVL	4(AP), GARBAGECOLLECTEDHEAP_C_MB0I3APH
-L_328:
+L_374:
 	RET
 ; PROCEDURE SetFutileCollectionLimit
 	.ENTRY	GARBAGECOLLECTEDHEAP_S_LJUNT2C9, ^M<>
-; line 1194
+; line 1299
 	TSTL	4(AP)
-	BGEQ	L_332
-	JMP	L^L_331
-L_332:
+	BGEQ	L_378
+	JMP	L^L_377
+L_378:
 	CMPL	4(AP), #99
-	BLEQ	L_333
-	JMP	L^L_331
-L_333:
+	BLEQ	L_379
+	JMP	L^L_377
+L_379:
 	CMPL	8(AP), #1
-	BGEQ	L_334
-	JMP	L^L_331
-L_334:
-; line 1195
+	BGEQ	L_380
+	JMP	L^L_377
+L_380:
+; line 1300
 	MOVL	4(AP), GARBAGECOLLECTEDHEAP_F_QOP7LBD7
-; line 1196
+; line 1301
 	MOVL	8(AP), GARBAGECOLLECTEDHEAP_F_OQJS4TD6
-; line 1197
+; line 1302
 	CLRL	GARBAGECOLLECTEDHEAP_F_270PV0KF
-L_331:
+L_377:
 	RET
 ; PROCEDURE SetMarkStackCapacity
 	.ENTRY	GARBAGECOLLECTEDHEAP_S_7MISNGMQ, ^M<>
-; line 1205
+; line 1310
 	CMPL	4(AP), #1
-	BGEQ	L_336
-	JMP	L^L_335
-L_336:
+	BGEQ	L_382
+	JMP	L^L_381
+L_382:
 	TSTL	GARBAGECOLLECTEDHEAP_M_3VKC2048
-	BEQL	L_337
-	JMP	L^L_335
-L_337:
-; line 1205
+	BEQL	L_383
+	JMP	L^L_381
+L_383:
+; line 1310
 	MOVL	4(AP), GARBAGECOLLECTEDHEAP_M_CS40L61C
-L_335:
+L_381:
 	RET
 ; PROCEDURE CollectionCount
 	.ENTRY	GARBAGECOLLECTEDHEAP_C_KH7U9V1O, ^M<>
-; line 1213
+; line 1318
 	MOVL	GARBAGECOLLECTEDHEAP_C_CBLL32SM, R0
 	RET
 	PUSHL	#3
-	PUSHL	#1214
+	PUSHL	#1319
 	PUSHAB	L_MODULE_NAME
 	PUSHL	#12
 	CALLS	#4, G^POC_TRAP
 ; PROCEDURE HeapBytes
 	.ENTRY	GARBAGECOLLECTEDHEAP_H_KL0HPJTQ, ^M<>
-; line 1219
+; line 1324
 	MOVL	GARBAGECOLLECTEDHEAP_T_SNHAICI9, R0
 	RET
 	PUSHL	#3
-	PUSHL	#1220
+	PUSHL	#1325
 	PUSHAB	L_MODULE_NAME
 	PUSHL	#12
 	CALLS	#4, G^POC_TRAP
 ; PROCEDURE LiveBytes
 	.ENTRY	GARBAGECOLLECTEDHEAP_L_OOJEKERA, ^M<>
-; line 1226
+; line 1331
 	MOVL	GARBAGECOLLECTEDHEAP_L_6CJUOFKV, R0
 	RET
 	PUSHL	#3
-	PUSHL	#1227
+	PUSHL	#1332
 	PUSHAB	L_MODULE_NAME
 	PUSHL	#12
 	CALLS	#4, G^POC_TRAP
@@ -3379,36 +3317,36 @@ L_335:
 	.ENTRY	GARBAGECOLLECTEDHEAP_I_508CUO7I, ^M<>
 	SUBL2	#24, SP
 	CLRQ	-8(FP)
-; line 1233
+; line 1338
 	MOVL	#1, -16(FP)
 	MOVL	4(AP), -12(FP)
 	CALLG	-16(FP), GARBAGECOLLECTEDHEAP_C_MEVUVO7J
 	MOVL	R0, -4(FP)
-; line 1234
+; line 1339
 	TSTL	-4(FP)
-	BEQL	L_339
-	JMP	L^L_338
-L_339:
-; line 1234
+	BEQL	L_385
+	JMP	L^L_384
+L_385:
+; line 1339
 	CLRL	R0
 	RET
-L_338:
-; line 1235
+L_384:
+; line 1340
 	MOVL	#2, -20(FP)
 	MOVL	-4(FP), -16(FP)
 	MOVL	4(AP), -12(FP)
 	CALLG	-20(FP), GARBAGECOLLECTEDHEAP_F_Q15URISF
 	MOVL	R0, -8(FP)
-; line 1236
+; line 1341
 	TSTL	-8(FP)
-	BEQL	L_341
-	JMP	L^L_340
-L_341:
-; line 1236
+	BEQL	L_387
+	JMP	L^L_386
+L_387:
+; line 1341
 	CLRL	R0
 	RET
-L_340:
-; line 1237
+L_386:
+; line 1342
 	MOVL	#1, -16(FP)
 	MOVL	#1, -24(FP)
 	MOVL	-8(FP), -20(FP)
@@ -3418,7 +3356,7 @@ L_340:
 	MOVZBL	R0, R0
 	RET
 	PUSHL	#3
-	PUSHL	#1238
+	PUSHL	#1343
 	PUSHAB	L_MODULE_NAME
 	PUSHL	#12
 	CALLS	#4, G^POC_TRAP
@@ -3427,14 +3365,14 @@ L_340:
 	SUBL2	#12, SP
 	CLRL	-4(FP)
 	MOVL	4(AP), -4(FP)
-; line 1244
+; line 1349
 	MOVL	#1, -12(FP)
-	SUBL3	GARBAGECOLLECTEDHEAP_W_21FMETTD, -4(FP), R0
+	SUBL3	#4, -4(FP), R0
 	MOVL	R0, -8(FP)
 	CALLG	-12(FP), GARBAGECOLLECTEDHEAP_G_482OE02B
 	RET
 	PUSHL	#3
-	PUSHL	#1245
+	PUSHL	#1350
 	PUSHAB	L_MODULE_NAME
 	PUSHL	#12
 	CALLS	#4, G^POC_TRAP
@@ -3444,62 +3382,62 @@ L_340:
 	CLRQ	-20(FP)
 	CLRQ	-12(FP)
 	CLRL	-4(FP)
-; line 1255
+; line 1360
 	CALLS	#0, GARBAGECOLLECTEDHEAP_E_GF9374Q7
 	MOVB	R0, -17(FP)
-; line 1256
+; line 1361
 	CALLS	#0, GARBAGECOLLECTEDHEAP_C_JMMJKJQJ
-; line 1257
+; line 1362
 	MOVL	GARBAGECOLLECTEDHEAP_C_KR9JJ69S, -4(FP)
-; line 1258
-L_342:
+; line 1363
+L_388:
 	TSTL	-4(FP)
-	BNEQ	L_344
-	JMP	L^L_343
-L_344:
-; line 1259
+	BNEQ	L_390
+	JMP	L^L_389
+L_390:
+; line 1364
 	MOVL	#2, -32(FP)
 	MOVL	-4(FP), -28(FP)
 	MOVL	#3, -24(FP)
 	CALLG	-32(FP), GARBAGECOLLECTEDHEAP_C_RPOQNVEM
 	MOVL	R0, -8(FP)
-; line 1260
+; line 1365
 	MOVL	#2, -32(FP)
 	MOVL	-4(FP), -28(FP)
 	MOVL	#4, -24(FP)
 	CALLG	-32(FP), GARBAGECOLLECTEDHEAP_C_RPOQNVEM
 	MOVL	R0, -12(FP)
-; line 1261
-L_345:
+; line 1366
+L_391:
 	SUBL3	-8(FP), -12(FP), R0
 	TSTL	R0
-	BGTR	L_347
-	JMP	L^L_346
-L_347:
-; line 1262
+	BGTR	L_393
+	JMP	L^L_392
+L_393:
+; line 1367
 	MOVL	#1, -28(FP)
 	MOVL	-8(FP), -24(FP)
 	CALLG	-28(FP), GARBAGECOLLECTEDHEAP_G_482OE02B
 	MOVL	R0, -16(FP)
-; line 1263
+; line 1368
 	MOVL	#1, -28(FP)
 	MOVL	-16(FP), -24(FP)
 	CALLG	-28(FP), GARBAGECOLLECTEDHEAP_I_4MHTTRLP
-	BLBS	R0, L_349
-	JMP	L^L_348
-L_349:
-; line 1264
+	BLBS	R0, L_395
+	JMP	L^L_394
+L_395:
+; line 1369
 	MOVL	4(AP), R2
-	BNEQ	L_350
+	BNEQ	L_396
 	PUSHL	#11
-	PUSHL	#1264
+	PUSHL	#1369
 	PUSHAB	L_MODULE_NAME
 	PUSHL	#4
 	CALLS	#4, G^POC_TRAP
-L_350:
+L_396:
 	MOVL	#3, -36(FP)
 	MOVL	#1, -44(FP)
-	ADDL3	GARBAGECOLLECTEDHEAP_W_21FMETTD, -8(FP), R0
+	ADDL3	#4, -8(FP), R0
 	MOVL	R0, -40(FP)
 	CALLG	-44(FP), GARBAGECOLLECTEDHEAP_G_482OE02B
 	MOVL	R0, -32(FP)
@@ -3510,75 +3448,75 @@ L_350:
 	CALLG	-44(FP), GARBAGECOLLECTEDHEAP_B_5GIBDK5K
 	MOVL	R0, -24(FP)
 	CALLG	-36(FP), (R2)
-L_348:
-; line 1268
+L_394:
+; line 1373
 	MOVL	#1, -28(FP)
 	MOVL	-16(FP), -24(FP)
 	CALLG	-28(FP), GARBAGECOLLECTEDHEAP_B_5GIBDK5K
 	ADDL2	R0, -8(FP)
-	JMP	L^L_345
-L_346:
-; line 1270
+	JMP	L^L_391
+L_392:
+; line 1375
 	MOVL	#2, -32(FP)
 	MOVL	-4(FP), -28(FP)
 	CLRL	-24(FP)
 	CALLG	-32(FP), GARBAGECOLLECTEDHEAP_C_RPOQNVEM
 	MOVL	R0, -4(FP)
-	JMP	L^L_342
-L_343:
-; line 1272
+	JMP	L^L_388
+L_389:
+; line 1377
 	MOVL	#1, -28(FP)
 	MOVZBL	-17(FP), -24(FP)
 	CALLG	-28(FP), GARBAGECOLLECTEDHEAP_L_DIRJQTAM
-; line 1273
+; line 1378
 	CALLS	#0, GARBAGECOLLECTEDHEAP_R_U18A2RET
 	RET
 ; PROCEDURE FinalizeAll
 	.ENTRY	GARBAGECOLLECTEDHEAP_F_E4695UQQ, ^M<>
 	SUBL2	#12, SP
-; line 1283
-L_351:
+; line 1388
+L_397:
 	TSTL	GARBAGECOLLECTEDHEAP_P_4QM0I7HJ
-	BLEQ	L_354
-	JMP	L^L_353
-L_354:
+	BLEQ	L_400
+	JMP	L^L_399
+L_400:
 	TSTL	GARBAGECOLLECTEDHEAP_R_QE359OL8
-	BGTR	L_355
-	JMP	L^L_352
-L_355:
-L_353:
-; line 1284
+	BGTR	L_401
+	JMP	L^L_398
+L_401:
+L_399:
+; line 1389
 	TSTL	GARBAGECOLLECTEDHEAP_P_4QM0I7HJ
-	BGTR	L_358
-	JMP	L^L_357
-L_358:
-; line 1284
+	BGTR	L_404
+	JMP	L^L_403
+L_404:
+; line 1389
 	MOVL	#2, -12(FP)
 	MOVAB	GARBAGECOLLECTEDHEAP_P_QHSJ209C, -8(FP)
 	MOVAB	GARBAGECOLLECTEDHEAP_P_4QM0I7HJ, -4(FP)
 	CALLG	-12(FP), GARBAGECOLLECTEDHEAP_F_N92FFVNF
-	JMP	L^L_356
-L_357:
-; line 1285
+	JMP	L^L_402
+L_403:
+; line 1390
 	MOVL	#2, -12(FP)
 	MOVAB	GARBAGECOLLECTEDHEAP_R_BPPE2FUH, -8(FP)
 	MOVAB	GARBAGECOLLECTEDHEAP_R_QE359OL8, -4(FP)
 	CALLG	-12(FP), GARBAGECOLLECTEDHEAP_F_N92FFVNF
-L_356:
-	JMP	L^L_351
-L_352:
+L_402:
+	JMP	L^L_397
+L_398:
 	RET
 ; PROCEDURE FinalizeAtExit
 GARBAGECOLLECTEDHEAP_F_DDT6JNPI:
 	.WORD	^M<>
 	SUBL2	#4, SP
 	CLRL	-4(FP)
-; line 1299
+; line 1404
 	CLRB	GARBAGECOLLECTEDHEAP_I_D9B0CKT4
-; line 1300
+; line 1405
 	MOVAB	-4(FP), R0
-	ADDL3	GARBAGECOLLECTEDHEAP_W_21FMETTD, R0, GARBAGECOLLECTEDHEAP_S_MJE0QHBI
-; line 1301
+	ADDL3	#4, R0, GARBAGECOLLECTEDHEAP_S_MJE0QHBI
+; line 1406
 	CALLS	#0, GARBAGECOLLECTEDHEAP_F_E4695UQQ
 	RET
 ; PROCEDURE RegisterFinalizer
@@ -3589,76 +3527,76 @@ GARBAGECOLLECTEDHEAP_F_DDT6JNPI:
 	CLRL	-4(FP)
 	MOVL	8(AP), -8(FP)
 	MOVL	4(AP), -4(FP)
-; line 1311
+; line 1416
 	CALLS	#0, GARBAGECOLLECTEDHEAP_E_GF9374Q7
 	MOVB	R0, -17(FP)
-; line 1312
+; line 1417
 	MOVL	-4(FP), -12(FP)
-; line 1313
+; line 1418
 	TSTL	-8(FP)
-	BNEQ	L_360
-	JMP	L^L_359
-L_360:
+	BNEQ	L_406
+	JMP	L^L_405
+L_406:
 	MOVL	#1, -28(FP)
 	MOVL	-12(FP), -24(FP)
 	CALLG	-28(FP), GARBAGECOLLECTEDHEAP_I_508CUO7I
-	BLBS	R0, L_361
-	JMP	L^L_359
-L_361:
+	BLBS	R0, L_407
+	JMP	L^L_405
+L_407:
 	MOVL	#3, -36(FP)
 	MOVAB	GARBAGECOLLECTEDHEAP_R_BPPE2FUH, -32(FP)
 	MOVAB	GARBAGECOLLECTEDHEAP_R_QE359OL8, -28(FP)
 	MOVAB	GARBAGECOLLECTEDHEAP_R_17J7G5OD, -24(FP)
 	CALLG	-36(FP), GARBAGECOLLECTEDHEAP_R_I9KDOICN
-	BLBS	R0, L_362
-	JMP	L^L_359
-L_362:
-; line 1315
+	BLBS	R0, L_408
+	JMP	L^L_405
+L_408:
+; line 1420
 	MOVL	#2, -32(FP)
 	MULL3	GARBAGECOLLECTEDHEAP_R_QE359OL8, #2, R0
-	MULL2	GARBAGECOLLECTEDHEAP_W_21FMETTD, R0
+	MULL2	#4, R0
 	ADDL2	GARBAGECOLLECTEDHEAP_R_BPPE2FUH, R0
 	MOVL	R0, -28(FP)
 	MOVL	-12(FP), -24(FP)
 	CALLG	-32(FP), GARBAGECOLLECTEDHEAP_P_KI1TJVIQ
-; line 1316
+; line 1421
 	MULL3	GARBAGECOLLECTEDHEAP_R_QE359OL8, #2, R0
 	INCL	R0
-	MULL2	GARBAGECOLLECTEDHEAP_W_21FMETTD, R0
+	MULL2	#4, R0
 	ADDL2	GARBAGECOLLECTEDHEAP_R_BPPE2FUH, R0
 	MOVL	-8(FP), (R0)
-; line 1317
+; line 1422
 	INCL	GARBAGECOLLECTEDHEAP_R_QE359OL8
-; line 1318
-	BLBC	GARBAGECOLLECTEDHEAP_E_GJ0T3V71, L_364
-	JMP	L^L_363
-L_364:
-; line 1319
+; line 1423
+	BLBC	GARBAGECOLLECTEDHEAP_E_GJ0T3V71, L_410
+	JMP	L^L_409
+L_410:
+; line 1424
 	MOVB	#1, GARBAGECOLLECTEDHEAP_E_GJ0T3V71
-; line 1320
+; line 1425
 	MOVL	#1, -28(FP)
 	MOVAB	GARBAGECOLLECTEDHEAP_F_DDT6JNPI, -24(FP)
 	CALLG	-28(FP), G^POC_AT_EXIT
 	MOVL	R0, -16(FP)
-L_363:
-L_359:
-; line 1323
+L_409:
+L_405:
+; line 1428
 	MOVL	#1, -28(FP)
 	MOVZBL	-17(FP), -24(FP)
 	CALLG	-28(FP), GARBAGECOLLECTEDHEAP_L_DIRJQTAM
 	RET
 ; PROCEDURE ExpectAsts
 	.ENTRY	GARBAGECOLLECTEDHEAP_E_SNLGFDI5, ^M<>
-; line 1330
+; line 1435
 	MOVB	#1, GARBAGECOLLECTEDHEAP_A_3PB7UINN
 	RET
 ; PROCEDURE AstsExpected
 	.ENTRY	GARBAGECOLLECTEDHEAP_A_1F1Q6MFO, ^M<>
-; line 1338
+; line 1443
 	MOVZBL	GARBAGECOLLECTEDHEAP_A_3PB7UINN, R0
 	RET
 	PUSHL	#3
-	PUSHL	#1339
+	PUSHL	#1444
 	PUSHAB	L_MODULE_NAME
 	PUSHL	#12
 	CALLS	#4, G^POC_TRAP
@@ -3670,39 +3608,37 @@ L_359:
 	RET
 L_BODY:
 	MOVB	#1, L_INITIALISED
-; line 1342
-	MOVL	#4, GARBAGECOLLECTEDHEAP_W_21FMETTD
-; line 1345
+; line 1449
 	MOVL	#1, GARBAGECOLLECTEDHEAP_O_CJBOKGGU
-; line 1346
-L_365:
+; line 1450
+L_411:
 	TSTL	GARBAGECOLLECTEDHEAP_O_CJBOKGGU
-	BGTR	L_367
-	JMP	L^L_366
-L_367:
-; line 1346
+	BGTR	L_413
+	JMP	L^L_412
+L_413:
+; line 1450
 	MULL2	#2, GARBAGECOLLECTEDHEAP_O_CJBOKGGU
-	JMP	L^L_365
-L_366:
-; line 1347
+	JMP	L^L_411
+L_412:
+; line 1451
 	CALLS	#0, G^POC_PAGE_FILE_LEFT
 	ASHL	#-2, R0, R0
 	MULL3	#3, R0, GARBAGECOLLECTEDHEAP_H_3VG67BLQ
-; line 1348
+; line 1452
 	TSTL	GARBAGECOLLECTEDHEAP_H_3VG67BLQ
-	BLEQ	L_369
-	JMP	L^L_368
-L_369:
-; line 1348
+	BLEQ	L_415
+	JMP	L^L_414
+L_415:
+; line 1452
 	MOVL	#1073741824, GARBAGECOLLECTEDHEAP_H_3VG67BLQ
-L_368:
-; line 1349
+L_414:
+; line 1453
 	MOVL	#262144, GARBAGECOLLECTEDHEAP_C_MB0I3APH
-; line 1350
+; line 1454
 	MOVL	#16384, GARBAGECOLLECTEDHEAP_M_CS40L61C
-; line 1351
+; line 1455
 	MOVL	#2, GARBAGECOLLECTEDHEAP_F_QOP7LBD7
-; line 1352
+; line 1456
 	MOVL	#5, GARBAGECOLLECTEDHEAP_F_OQJS4TD6
 	RET
 

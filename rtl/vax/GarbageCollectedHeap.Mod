@@ -192,10 +192,18 @@ MODULE GarbageCollectedHeap;
        17) *)
     insufficientVirtualMemory = 1409556;
     granule = 16;
+    (* a longword: a constant here, not a variable as in rtl/llvm's twin,
+       so that i * word and a chunk field's offset fold or are one MULL
+       by a literal *)
+    word = 4;
     (* header word = data or block size * sizeUnit + flag bits *)
     sizeUnit = 4;
     markFlag = 1;
     inUseFlag = 2;
+    (* the flags' bit numbers, for IN SYSTEM.VAL(SET, header): one BBC or
+       BBS *)
+    markBit = 0;
+    inUseBit = 1;
     (* after a collection the block area grows to the live data plus the
        live data DIV growthDivisor (THE POLICY) *)
     growthDivisor = 2;
@@ -213,6 +221,8 @@ MODULE GarbageCollectedHeap;
        1 .. smallClasses, a block's size DIV granule *)
     smallBlockBytes = 512;
     smallClasses = smallBlockBytes DIV granule;
+    (* the biggest block AllocateNow clears in line, not by POC_ZERO *)
+    smallClearBytes = 64;
     (* a chunk's own header, in words from the chunk's start *)
     chunkNext = 0; (* the next chunk, 0 for the last *)
     chunkTotalBytes = 1;
@@ -224,7 +234,6 @@ MODULE GarbageCollectedHeap;
     chunkSlack = 96; (* alignment padding plus rounding, in AddChunk's arithmetic *)
 
   VAR
-    word: SYSTEM.ADDRESS; (* SIZE(SYSTEM.ADDRESS), set by the module body *)
     orderBias: SYSTEM.ADDRESS; (* MIN(SYSTEM.ADDRESS), set by the module body *)
     chunkHead, chunkTail: SYSTEM.ADDRESS;
     (* every chunk's key (its address + orderBias), in ascending order: a
@@ -237,6 +246,10 @@ MODULE GarbageCollectedHeap;
     (* the free lists: freeLists[c] heads the list of blocks of c granules
        (1 <= c <= smallClasses), bigFreeHead that of every bigger block *)
     freeLists: ARRAY smallClasses + 1 OF SYSTEM.ADDRESS;
+    (* bit c - 1 set when freeLists[c] is not empty, so that a request
+       whose own class is empty passes the empty ones above it in one
+       test each of a register's bits, not a load of each list's head *)
+    nonEmptyClasses: SET;
     bigFreeHead: SYSTEM.ADDRESS;
     totalChunkBytes: SYSTEM.ADDRESS; (* what has been asked of calloc, for the ceiling *)
     blockAreaBytes: SYSTEM.ADDRESS; (* the sum of every chunk's block area *)
@@ -286,6 +299,8 @@ MODULE GarbageCollectedHeap;
     inHook: BOOLEAN;
 
   PROCEDURE ["VMS", "POC_GET_MEMORY"] GetMemory(bytes: SYSTEM.ADDRESS): SYSTEM.ADDRESS;
+  (* bytes bytes at address cleared, by MOVC5 *)
+  PROCEDURE ["VMS", "POC_ZERO"] Zero(address, bytes: SYSTEM.ADDRESS);
   PROCEDURE ["VMS", "POC_FREE_MEMORY"] FreeMemory(address, bytes: SYSTEM.ADDRESS): SYSTEM.INT32;
   PROCEDURE ["VMS", "POC_SAVE_REGISTERS"] SaveRegisters(procedure: ExitHandler);
   PROCEDURE ["VMS", "POC_AT_EXIT"] AtExit(handler: ExitHandler): SYSTEM.INT32;
@@ -326,13 +341,6 @@ MODULE GarbageCollectedHeap;
     SYSTEM.PUT(address, value)
   END PutWord;
 
-  PROCEDURE GetByte(address: SYSTEM.ADDRESS): CHAR;
-    VAR value: CHAR;
-  BEGIN
-    SYSTEM.GET(address, value);
-    RETURN value
-  END GetByte;
-
   PROCEDURE PutByte(address: SYSTEM.ADDRESS; value: CHAR);
   BEGIN
     SYSTEM.PUT(address, value)
@@ -350,14 +358,15 @@ MODULE GarbageCollectedHeap;
 
   (* ---- block headers ---- *)
 
+  (* Outside the hot paths; those test the bits in line, as these do. *)
   PROCEDURE IsInUse(header: SYSTEM.ADDRESS): BOOLEAN;
   BEGIN
-    RETURN (header DIV inUseFlag) MOD 2 = 1
+    RETURN inUseBit IN SYSTEM.VAL(SET, header)
   END IsInUse;
 
   PROCEDURE IsMarked(header: SYSTEM.ADDRESS): BOOLEAN;
   BEGIN
-    RETURN header MOD 2 = 1
+    RETURN markBit IN SYSTEM.VAL(SET, header)
   END IsMarked;
 
   (* The whole block size an object of dataSize bytes occupies: its two
@@ -394,11 +403,23 @@ MODULE GarbageCollectedHeap;
      address, by binary search over the keys (FINDING A CHUNK above), if
      address is below its bump pointer. A
      word outside every chunk's block area - most non-pointers are small
-     numbers - is turned away before the search, and the search reads the
-     table with SYSTEM.GET, since poc does not inline GetWord. The final
-     test is an offset from the chunk's first block, as before. *)
+     numbers - is turned away before the search. The final test is an
+     offset from the chunk's first block, as before. MarkCandidate has
+     the same in line.
+
+     HOT PATHS (PLAN.md, "Ongoing implementation enhancements", 21,
+     candidate A). poc inlines no procedure, and a VAX call is a CALLG
+     with its argument list, its locals cleared and its parameters copied
+     into the frame, so ChunkOf, FindBlock, MarkCandidate, TraceBlock,
+     the marking loops, SweepChunk, the free lists and AllocateNow read
+     and write memory with SYSTEM.GET and SYSTEM.PUT in line, not by
+     GetWord, PutWord, ChunkField or SetStartBit, and test a header's
+     flags as bits of a SET; the accessors remain for the rest, where
+     calls are rare. Until 2026-12-06 one MarkCandidate of a live pointer
+     made about 18 calls, and AllocateNow cleared an object with one
+     PutWord call a longword. *)
   PROCEDURE ChunkOf(address: SYSTEM.ADDRESS): SYSTEM.ADDRESS;
-    VAR key, low, high, middle, chunkKey, chunk, first, offset: SYSTEM.ADDRESS;
+    VAR key, low, high, middle, chunkKey, chunk, first, bump, offset: SYSTEM.ADDRESS;
   BEGIN
     key := address + orderBias;
     IF (key < heapLowestKey) OR (key >= heapHighestKey) THEN RETURN 0 END;
@@ -411,9 +432,10 @@ MODULE GarbageCollectedHeap;
     SYSTEM.GET(chunkTable + low * word, chunkKey);
     IF chunkKey > key THEN RETURN 0 END;
     chunk := chunkKey - orderBias;
-    first := ChunkField(chunk, chunkFirstBlock);
+    SYSTEM.GET(chunk + chunkFirstBlock * word, first);
+    SYSTEM.GET(chunk + chunkBump * word, bump);
     offset := address - first;
-    IF (offset >= 0) & (offset < ChunkField(chunk, chunkBump) - first) THEN RETURN chunk END;
+    IF (offset >= 0) & (offset < bump - first) THEN RETURN chunk END;
     RETURN 0
   END ChunkOf;
 
@@ -450,13 +472,14 @@ MODULE GarbageCollectedHeap;
      below the bump pointer belongs to some block, so 0 means "before the
      first block", unreachable for a caller that got chunk from ChunkOf). *)
   PROCEDURE FindBlock(chunk, address: SYSTEM.ADDRESS): SYSTEM.ADDRESS;
-    VAR first, map, index: SYSTEM.ADDRESS;
+    VAR first, map, index: SYSTEM.ADDRESS; flag: CHAR;
   BEGIN
-    first := ChunkField(chunk, chunkFirstBlock);
-    map := ChunkField(chunk, chunkStartMap);
+    SYSTEM.GET(chunk + chunkFirstBlock * word, first);
+    SYSTEM.GET(chunk + chunkStartMap * word, map);
     index := (address - first) DIV granule;
     WHILE index >= 0 DO
-      IF GetByte(map + index) # 0X THEN RETURN first + index * granule END;
+      SYSTEM.GET(map + index, flag);
+      IF flag # 0X THEN RETURN first + index * granule END;
       DEC(index)
     END;
     RETURN 0
@@ -507,12 +530,13 @@ MODULE GarbageCollectedHeap;
   PROCEDURE PushFree(block, bytes: SYSTEM.ADDRESS);
     VAR class: SYSTEM.ADDRESS;
   BEGIN
-    PutWord(block, bytes * sizeUnit);
+    SYSTEM.PUT(block, bytes * sizeUnit);
     IF bytes <= smallBlockBytes THEN
       class := bytes DIV granule;
-      PutWord(block + word, freeLists[class]); freeLists[class] := block
+      SYSTEM.PUT(block + word, freeLists[class]); freeLists[class] := block;
+      INCL(nonEmptyClasses, class - 1)
     ELSE
-      PutWord(block + word, bigFreeHead); bigFreeHead := block
+      SYSTEM.PUT(block + word, bigFreeHead); bigFreeHead := block
     END
   END PushFree;
 
@@ -528,51 +552,68 @@ MODULE GarbageCollectedHeap;
     END
   END SplitOff;
 
+  (* The head of freeLists[class], which is not empty, taken off it. *)
+  PROCEDURE PopClass(class: SYSTEM.ADDRESS): SYSTEM.ADDRESS;
+    VAR block, next: SYSTEM.ADDRESS;
+  BEGIN
+    block := freeLists[class];
+    SYSTEM.GET(block + word, next);
+    freeLists[class] := next;
+    IF next = 0 THEN EXCL(nonEmptyClasses, class - 1) END;
+    RETURN block
+  END PopClass;
+
   (* A free block of need bytes (a multiple of granule), from the lists
-     (FREE LISTS above); its start bit stays set. 0 if none. *)
+     (FREE LISTS above); its start bit stays set. 0 if none. AllocateNow
+     takes the head of need's own class in line, and calls this when that
+     list is empty. *)
   PROCEDURE TakeFromFreeList(need: SYSTEM.ADDRESS): SYSTEM.ADDRESS;
-    VAR block, previous, bytes, class: SYSTEM.ADDRESS;
+    VAR block, previous, bytes, class, next: SYSTEM.ADDRESS;
   BEGIN
     IF need <= smallBlockBytes THEN
       class := need DIV granule;
-      block := freeLists[class];
-      IF block # 0 THEN freeLists[class] := GetWord(block + word); RETURN block END;
-      REPEAT INC(class) UNTIL (class > smallClasses) OR (freeLists[class] # 0);
-      IF class <= smallClasses THEN
-        block := freeLists[class];
-        freeLists[class] := GetWord(block + word);
+      IF freeLists[class] # 0 THEN RETURN PopClass(class) END;
+      (* the classes above need's, bits class .. smallClasses - 1 *)
+      IF (class < smallClasses) & (nonEmptyClasses * {class .. smallClasses - 1} # {}) THEN
+        REPEAT INC(class) UNTIL class - 1 IN nonEmptyClasses;
+        block := PopClass(class);
         SplitOff(block, class * granule, need);
         RETURN block
       END
     END;
     previous := 0; block := bigFreeHead;
     WHILE block # 0 DO
-      bytes := GetWord(block) DIV sizeUnit;
+      SYSTEM.GET(block, bytes);
+      bytes := bytes DIV sizeUnit;
+      SYSTEM.GET(block + word, next);
       IF bytes >= need THEN
-        IF previous = 0 THEN bigFreeHead := GetWord(block + word)
-        ELSE PutWord(previous + word, GetWord(block + word))
+        IF previous = 0 THEN bigFreeHead := next
+        ELSE SYSTEM.PUT(previous + word, next)
         END;
         SplitOff(block, bytes, need);
         RETURN block
       END;
-      previous := block; block := GetWord(block + word)
+      previous := block; block := next
     END;
     RETURN 0
   END TakeFromFreeList;
 
   (* A fresh block of need bytes cut from the first chunk with room. *)
   PROCEDURE TakeFromBump(need: SYSTEM.ADDRESS): SYSTEM.ADDRESS;
-    VAR chunk, bump: SYSTEM.ADDRESS;
+    VAR chunk, bump, limit, first, map: SYSTEM.ADDRESS;
   BEGIN
     chunk := chunkHead;
     WHILE chunk # 0 DO
-      bump := ChunkField(chunk, chunkBump);
-      IF ChunkField(chunk, chunkLimit) - bump >= need THEN
-        SetChunkField(chunk, chunkBump, bump + need);
-        SetStartBit(chunk, bump, TRUE);
+      SYSTEM.GET(chunk + chunkBump * word, bump);
+      SYSTEM.GET(chunk + chunkLimit * word, limit);
+      IF limit - bump >= need THEN
+        SYSTEM.PUT(chunk + chunkBump * word, bump + need);
+        SYSTEM.GET(chunk + chunkFirstBlock * word, first);
+        SYSTEM.GET(chunk + chunkStartMap * word, map);
+        SYSTEM.PUT(map + (bump - first) DIV granule, 1X);
         RETURN bump
       END;
-      chunk := ChunkField(chunk, chunkNext)
+      SYSTEM.GET(chunk + chunkNext * word, chunk)
     END;
     RETURN 0
   END TakeFromBump;
@@ -587,30 +628,52 @@ MODULE GarbageCollectedHeap;
 
   (* ---- marking ---- *)
 
-  PROCEDURE PushBlock(block: SYSTEM.ADDRESS);
-  BEGIN
-    IF markStackCount < markStackCapacity THEN
-      PutWord(markStack + markStackCount * word, block);
-      INC(markStackCount)
-    ELSE
-      markStackOverflowed := TRUE
-    END
-  END PushBlock;
-
   (* Any word that may be a pointer: if it points into an allocated,
-     not yet marked block, marks the block and queues it for tracing. *)
+     not yet marked block, marks the block and queues it for tracing.
+     ChunkOf, FindBlock and the push on the mark stack in line (HOT
+     PATHS above); the
+     marking loops call it only for a word inside the heap's range, the
+     test it begins with. *)
   PROCEDURE MarkCandidate(candidate: SYSTEM.ADDRESS);
-    VAR chunk, block, header: SYSTEM.ADDRESS;
+    VAR
+      key, low, high, middle, chunkKey, chunk, first, bump, offset, map, index: SYSTEM.ADDRESS;
+      block, header: SYSTEM.ADDRESS; flag: CHAR;
   BEGIN
-    chunk := ChunkOf(candidate);
-    IF chunk # 0 THEN
-      block := FindBlock(chunk, candidate);
-      IF block # 0 THEN
-        header := GetWord(block);
-        IF IsInUse(header) & ~IsMarked(header) THEN
-          PutWord(block, header + markFlag);
-          PushBlock(block)
-        END
+    key := candidate + orderBias;
+    IF (key < heapLowestKey) OR (key >= heapHighestKey) THEN RETURN END;
+    (* ChunkOf *)
+    low := 0; high := chunkTableCount;
+    WHILE high - low > 1 DO
+      middle := (low + high) DIV 2;
+      SYSTEM.GET(chunkTable + middle * word, chunkKey);
+      IF chunkKey <= key THEN low := middle ELSE high := middle END
+    END;
+    SYSTEM.GET(chunkTable + low * word, chunkKey);
+    IF chunkKey > key THEN RETURN END;
+    chunk := chunkKey - orderBias;
+    SYSTEM.GET(chunk + chunkFirstBlock * word, first);
+    SYSTEM.GET(chunk + chunkBump * word, bump);
+    offset := candidate - first;
+    IF (offset < 0) OR (offset >= bump - first) THEN RETURN END;
+    (* FindBlock *)
+    SYSTEM.GET(chunk + chunkStartMap * word, map);
+    index := offset DIV granule;
+    LOOP
+      IF index < 0 THEN RETURN END;
+      SYSTEM.GET(map + index, flag);
+      IF flag # 0X THEN EXIT END;
+      DEC(index)
+    END;
+    block := first + index * granule;
+    SYSTEM.GET(block, header);
+    IF (inUseBit IN SYSTEM.VAL(SET, header)) & ~(markBit IN SYSTEM.VAL(SET, header)) THEN
+      SYSTEM.PUT(block, header + markFlag);
+      (* onto the mark stack *)
+      IF markStackCount < markStackCapacity THEN
+        SYSTEM.PUT(markStack + markStackCount * word, block);
+        INC(markStackCount)
+      ELSE
+        markStackOverflowed := TRUE
       END
     END
   END MarkCandidate;
@@ -618,29 +681,34 @@ MODULE GarbageCollectedHeap;
   (* Marks everything the block's tag says its data points to. *)
   PROCEDURE TraceBlock(block: SYSTEM.ADDRESS);
     VAR
-      tag, data, dataSize, elementSize, pointerCount, offsets, elements, element, index: SYSTEM.ADDRESS;
-      elementBase: SYSTEM.ADDRESS;
+      tag, data, dataSize, elementSize, pointerCount, offsets, elements, element: SYSTEM.ADDRESS;
+      elementBase, entry, last, offset, candidate, key: SYSTEM.ADDRESS;
   BEGIN
-    tag := GetWord(block + word);
+    SYSTEM.GET(block + word, tag);
     IF tag = 0 THEN RETURN END;
-    pointerCount := GetWord(tag + 2 * word);
+    SYSTEM.GET(tag + 2 * word, pointerCount);
     IF pointerCount <= 0 THEN RETURN END;
-    dataSize := GetWord(block) DIV sizeUnit;
+    SYSTEM.GET(block, dataSize);
+    dataSize := dataSize DIV sizeUnit;
     data := block + 2 * word;
-    elementSize := GetWord(tag);
+    SYSTEM.GET(tag, elementSize);
     (* the offset table follows the three header words and BaseTypes,
        which has extLevel + 1 entries *)
-    offsets := tag + (4 + GetWord(tag + word)) * word;
+    SYSTEM.GET(tag + word, offsets);
+    offsets := tag + (4 + offsets) * word;
+    last := offsets + (pointerCount - 1) * word;
     IF elementSize <= 0 THEN elements := 1 ELSE elements := dataSize DIV elementSize END;
-    element := 0;
+    element := 0; elementBase := data;
     WHILE element < elements DO
-      elementBase := data + element * elementSize;
-      index := 0;
-      WHILE index < pointerCount DO
-        MarkCandidate(GetWord(elementBase + GetWord(offsets + index * word)));
-        INC(index)
-      END;
-      INC(element)
+      entry := offsets;
+      REPEAT
+        SYSTEM.GET(entry, offset);
+        SYSTEM.GET(elementBase + offset, candidate);
+        key := candidate + orderBias;
+        IF (key >= heapLowestKey) & (key < heapHighestKey) THEN MarkCandidate(candidate) END;
+        entry := entry + word
+      UNTIL entry - last > 0;
+      INC(element); elementBase := elementBase + elementSize
     END
   END TraceBlock;
 
@@ -649,7 +717,7 @@ MODULE GarbageCollectedHeap;
   BEGIN
     WHILE markStackCount > 0 DO
       DEC(markStackCount);
-      block := GetWord(markStack + markStackCount * word);
+      SYSTEM.GET(markStack + markStackCount * word, block);
       TraceBlock(block)
     END
   END DrainMarkStack;
@@ -696,7 +764,7 @@ MODULE GarbageCollectedHeap;
      so that everything a caller kept in a register is in that routine's
      frame, between here and the base. *)
   PROCEDURE MarkFromStack;
-    VAR marker: LONGINT; top, count, index: SYSTEM.ADDRESS;
+    VAR marker: LONGINT; top, count, index, candidate, key: SYSTEM.ADDRESS;
   BEGIN
     IF stackBase = 0 THEN RETURN END;
     top := SYSTEM.ADR(marker);
@@ -704,7 +772,9 @@ MODULE GarbageCollectedHeap;
     count := (stackBase - top) DIV word;
     index := 0;
     WHILE index < count DO
-      MarkCandidate(GetWord(top + index * word));
+      SYSTEM.GET(top + index * word, candidate);
+      key := candidate + orderBias;
+      IF (key >= heapLowestKey) & (key < heapHighestKey) THEN MarkCandidate(candidate) END;
       INC(index)
     END
   END MarkFromStack;
@@ -866,27 +936,40 @@ MODULE GarbageCollectedHeap;
      and coalescing every run of dead or already-free blocks into one
      free block (or back into the bump area, at the top of the chunk). *)
   PROCEDURE SweepChunk(chunk: SYSTEM.ADDRESS);
-    VAR block, end, header, bytes, runStart, runBytes: SYSTEM.ADDRESS;
+    VAR block, end, header, bytes, runStart, runBytes, first, map, live: SYSTEM.ADDRESS;
   BEGIN
-    block := ChunkField(chunk, chunkFirstBlock);
-    end := ChunkField(chunk, chunkBump);
-    runStart := 0; runBytes := 0;
+    SYSTEM.GET(chunk + chunkFirstBlock * word, first);
+    SYSTEM.GET(chunk + chunkBump * word, end);
+    SYSTEM.GET(chunk + chunkStartMap * word, map);
+    block := first;
+    runStart := 0; runBytes := 0; live := 0;
     WHILE end - block > 0 DO
-      header := GetWord(block);
-      bytes := BlockBytesOf(header);
-      IF IsInUse(header) & IsMarked(header) THEN
-        PutWord(block, header - markFlag);
-        liveBytesAccumulator := liveBytesAccumulator + bytes;
-        EndRun(chunk, runStart, runBytes, FALSE);
-        runStart := 0; runBytes := 0
-      ELSIF runStart = 0 THEN
-        runStart := block; runBytes := bytes
+      SYSTEM.GET(block, header);
+      (* BlockBytesOf *)
+      IF inUseBit IN SYSTEM.VAL(SET, header) THEN
+        bytes := (header DIV sizeUnit + 2 * word + granule - 1) DIV granule * granule;
+        IF markBit IN SYSTEM.VAL(SET, header) THEN
+          SYSTEM.PUT(block, header - markFlag);
+          live := live + bytes;
+          IF runStart # 0 THEN EndRun(chunk, runStart, runBytes, FALSE); runStart := 0 END
+        ELSIF runStart = 0 THEN
+          runStart := block; runBytes := bytes
+        ELSE
+          SYSTEM.PUT(map + (block - first) DIV granule, 0X);
+          runBytes := runBytes + bytes
+        END
       ELSE
-        SetStartBit(chunk, block, FALSE);
-        runBytes := runBytes + bytes
+        bytes := header DIV sizeUnit;
+        IF runStart = 0 THEN
+          runStart := block; runBytes := bytes
+        ELSE
+          SYSTEM.PUT(map + (block - first) DIV granule, 0X);
+          runBytes := runBytes + bytes
+        END
       END;
       block := block + bytes
     END;
+    liveBytesAccumulator := liveBytesAccumulator + live;
     EndRun(chunk, runStart, runBytes, TRUE)
   END SweepChunk;
 
@@ -894,6 +977,7 @@ MODULE GarbageCollectedHeap;
     VAR chunk: SYSTEM.ADDRESS; class: INTEGER;
   BEGIN
     FOR class := 0 TO smallClasses DO freeLists[class] := 0 END;
+    nonEmptyClasses := {};
     bigFreeHead := 0;
     liveBytesAccumulator := 0;
     chunk := chunkHead;
@@ -1019,20 +1103,38 @@ MODULE GarbageCollectedHeap;
      if the request is out of range, the heap ceiling stops it or futile
      collections give up (CollectAndTake). *)
   PROCEDURE AllocateNow(dataSize, tag: SYSTEM.ADDRESS): SYSTEM.ADDRESS;
-    VAR need, block, cursor, end: SYSTEM.ADDRESS;
+    VAR need, class, block, next, cursor, end: SYSTEM.ADDRESS; clear: SYSTEM.INT64;
   BEGIN
     IF (dataSize < 0) OR (dataSize > maxObjectSize) THEN RETURN 0 END;
-    need := BlockBytesFor(dataSize);
-    block := TakeBlock(need);
+    need := (dataSize + 2 * word + granule - 1) DIV granule * granule; (* BlockBytesFor *)
+    block := 0;
+    IF need <= smallBlockBytes THEN
+      (* PopClass in line, the commonest way a NEW is served *)
+      class := need DIV granule;
+      block := freeLists[class];
+      IF block # 0 THEN
+        SYSTEM.GET(block + word, next);
+        freeLists[class] := next;
+        IF next = 0 THEN EXCL(nonEmptyClasses, class - 1) END
+      END
+    END;
+    IF block = 0 THEN block := TakeBlock(need) END;
     IF block = 0 THEN block := CollectAndTake(need) END;
     IF block = 0 THEN RETURN 0 END;
-    PutWord(block, dataSize * sizeUnit + inUseFlag);
-    PutWord(block + word, tag);
+    SYSTEM.PUT(block, dataSize * sizeUnit + inUseFlag);
+    SYSTEM.PUT(block + word, tag);
+    (* the data cleared: need - 2 * word is an odd number of quadwords;
+       up to smallClearBytes by CLRQs in line, beyond by POC_ZERO's
+       MOVC5, whose call costs more than a few stores *)
     cursor := block + 2 * word;
     end := block + need;
-    WHILE end - cursor > 0 DO
-      PutWord(cursor, 0);
-      cursor := cursor + word
+    IF need <= smallClearBytes THEN
+      REPEAT
+        SYSTEM.PUT(cursor, clear);
+        cursor := cursor + 2 * word
+      UNTIL end - cursor <= 0
+    ELSE
+      Zero(cursor, end - cursor)
     END;
     RETURN block + 2 * word
   END AllocateNow;
@@ -1141,10 +1243,13 @@ MODULE GarbageCollectedHeap;
      machine stack does. Only during a collection, from the procedure
      SetStackScanner installed. *)
   PROCEDURE MarkRange*(low, high: SYSTEM.ADDRESS);
+    VAR candidate, key: SYSTEM.ADDRESS;
   BEGIN
     low := low - low MOD word;
     WHILE high - low >= word DO
-      MarkCandidate(GetWord(low));
+      SYSTEM.GET(low, candidate);
+      key := candidate + orderBias;
+      IF (key >= heapLowestKey) & (key < heapHighestKey) THEN MarkCandidate(candidate) END;
       low := low + word
     END
   END MarkRange;
@@ -1339,7 +1444,6 @@ MODULE GarbageCollectedHeap;
   END AstsExpected;
 
 BEGIN
-  word := SIZE(SYSTEM.ADDRESS);
   (* MIN(SYSTEM.ADDRESS), the top bit, by doubling (the last wraps), which
      a poc released before bug 27's fix, refusing MIN, also compiles *)
   orderBias := 1;
