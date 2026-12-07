@@ -1827,12 +1827,9 @@ MODULE VaxCodeGenerator;
 
   PROCEDURE ^ RecordTagRef(rec: Types.RecordType): OperandSpecifier;
 
-  (* Whether the record whose tag is tag is rec or an extension of it, as
-     a BOOLEAN in a register: its descriptor's extension level at least
-     rec's, L, and its BaseTypes[L] rec's descriptor, as on LLVM
-     (EmitTagTestOnTag); L = 0 needs no level test. tag released *)
-  PROCEDURE TagTest(tag: Operand; rec: Types.RecordType; line, column: INTEGER): Operand;
-    VAR r, f, a, m: Operand; level: INTEGER; done: ARRAY 16 OF CHAR;
+  (* tag in a register of its own, pinned, for TagBranches *)
+  PROCEDURE TagRegister(tag: Operand; line, column: INTEGER): Operand;
+    VAR r: Operand;
   BEGIN
     IF (tag.kind = memory) & tag.ownsBase & ~tag.ownsIndex & (tag.index = NIL) THEN
       r := tag.baseOp; tag.ownsBase := FALSE; Emit2("MOVL", tag, r)
@@ -1840,18 +1837,43 @@ MODULE VaxCodeGenerator;
       r := NewRegisterBeside(longword, tag, NIL, line, column); Emit2("MOVL", tag, r); Release(tag)
     END;
     r.type := longword; r.pinned := TRUE;
-    f := NewRegisterBeside(Types.Boolean, r, NIL, line, column); Emit1("CLRB", f);
-    level := ExtensionLevel(rec); NewLabel(done);
+    RETURN r
+  END TagRegister;
+
+  (* Whether the record whose tag is in r (TagRegister) is rec or an
+     extension of it, as branches: its descriptor's extension level at
+     least rec's, L, and its BaseTypes[L] rec's descriptor, as on LLVM
+     (EmitTagTestOnTag); L = 0 needs no level test. A level too low
+     branches to isFalse; then, with toTrue, rec's descriptor branches to
+     isTrue and another falls through, otherwise another branches to
+     isFalse. keep is a register to keep (or NIL). r released *)
+  PROCEDURE TagBranches(r: Operand; rec: Types.RecordType; keep: Operand; isFalse, isTrue: ARRAY OF CHAR;
+                        toTrue: BOOLEAN; line, column: INTEGER);
+    VAR a, m: Operand; level: INTEGER;
+  BEGIN
+    level := ExtensionLevel(rec);
     m := NewOperand(memory, longword); m.baseOp := r;
     IF level > 0 THEN
-      m.offset := 4; Emit2("CMPL", m, Immediate(longword, level)); Instruction1("BLSS", LabelRef(done))
+      m.offset := 4; Emit2("CMPL", m, Immediate(longword, level)); Instruction1("BLSS", LabelRef(isFalse))
     END;
-    a := NewRegisterBeside(longword, r, f, line, column);
+    a := NewRegisterBeside(longword, r, keep, line, column);
     Instruction2("MOVAB", RecordTagRef(rec), Specifier(a));
-    m.offset := 12 + 4 * level; Emit2("CMPL", m, a); Instruction1("BNEQ", LabelRef(done));
+    m.offset := 12 + 4 * level; Emit2("CMPL", m, a);
+    IF toTrue THEN Instruction1("BEQL", LabelRef(isTrue)) ELSE Instruction1("BNEQ", LabelRef(isFalse)) END;
+    Release(a); r.pinned := FALSE; Release(r)
+  END TagBranches;
+
+  (* Whether the record whose tag is tag is rec or an extension of it, as
+     a BOOLEAN in a register (TagBranches). tag released *)
+  PROCEDURE TagTest(tag: Operand; rec: Types.RecordType; line, column: INTEGER): Operand;
+    VAR r, f: Operand; done: ARRAY 16 OF CHAR;
+  BEGIN
+    r := TagRegister(tag, line, column);
+    f := NewRegisterBeside(Types.Boolean, r, NIL, line, column); Emit1("CLRB", f);
+    NewLabel(done);
+    TagBranches(r, rec, f, done, "", FALSE, line, column);
     Instruction2("MOVB", Literal(1), Specifier(f));
     EmitLabel(done);
-    Release(a); r.pinned := FALSE; Release(r);
     RETURN f
   END TagTest;
 
@@ -3461,6 +3483,18 @@ MODULE VaxCodeGenerator;
     IF unsigned & (op # Lexer.equal) & (op # Lexer.notEqual) THEN AppendChar(branch, "U") END
   END FalseBranch;
 
+  (* The relation that is true when a <op> b is false *)
+  PROCEDURE Negated(op: INTEGER): INTEGER;
+  BEGIN
+    IF op = Lexer.equal THEN RETURN Lexer.notEqual
+    ELSIF op = Lexer.notEqual THEN RETURN Lexer.equal
+    ELSIF op = Lexer.less THEN RETURN Lexer.greaterEqual
+    ELSIF op = Lexer.lessEqual THEN RETURN Lexer.greater
+    ELSIF op = Lexer.greater THEN RETURN Lexer.lessEqual
+    ELSE RETURN Lexer.less
+    END
+  END Negated;
+
   (* A BOOLEAN register, cleared before a test that sets it to 1 *)
   PROCEDURE NewFlag(a, b: Operand; line, column: INTEGER): Operand;
     VAR d: Operand;
@@ -3484,15 +3518,16 @@ MODULE VaxCodeGenerator;
     END
   END Compare;
 
-  (* HUGEINT a <op> b: the high longwords signed, then, when they are
-     equal, the low ones unsigned; a CARD64's high longwords unsigned too
-     (section 20, proposal 2) *)
-  PROCEDURE QuadRelation(op: INTEGER; a, b: Operand; line, column: INTEGER): Operand;
-    VAR d: Operand; isTrue, isFalse: ARRAY 16 OF CHAR; low: ARRAY 8 OF CHAR;
+  (* HUGEINT a <op> b, as branches: the high longwords signed, then,
+     when they are equal, the low ones unsigned; a CARD64's high longwords
+     unsigned too (section 20, proposal 2). With toTrue, a true relation
+     branches to isTrue and a false one falls through; otherwise a false
+     one branches to isFalse, and a true one reaches isTrue (made by the
+     caller for any op but =), which ends the branches. a and b
+     released *)
+  PROCEDURE QuadBranches(op: INTEGER; a, b: Operand; isFalse, isTrue: ARRAY OF CHAR; toTrue: BOOLEAN);
+    VAR low: ARRAY 8 OF CHAR;
   BEGIN
-    d := NewFlag(a, b, line, column);
-    IF op # Lexer.equal THEN NewLabel(isTrue) END;
-    NewLabel(isFalse);
     Compare(HalfSpecifier(a, 1), HalfSpecifier(b, 1), IsZero(b));
     IF op = Lexer.equal THEN Instruction1("BNEQ", LabelRef(isFalse))
     ELSIF op = Lexer.notEqual THEN Instruction1("BNEQ", LabelRef(isTrue))
@@ -3503,11 +3538,26 @@ MODULE VaxCodeGenerator;
     ELSE Instruction1("BGTR", LabelRef(isTrue)); Instruction1("BLSS", LabelRef(isFalse))
     END;
     Compare(HalfSpecifier(a, 0), HalfSpecifier(b, 0), IsZero(b));
-    FalseBranch(op, TRUE, low);
-    Instruction1(low, LabelRef(isFalse));
-    IF op # Lexer.equal THEN EmitLabel(isTrue) END;
+    IF toTrue THEN
+      FalseBranch(Negated(op), TRUE, low);
+      Instruction1(low, LabelRef(isTrue))
+    ELSE
+      FalseBranch(op, TRUE, low);
+      Instruction1(low, LabelRef(isFalse));
+      IF op # Lexer.equal THEN EmitLabel(isTrue) END
+    END;
+    Release(a); Release(b)
+  END QuadBranches;
+
+  (* HUGEINT a <op> b, as a BOOLEAN in a register (QuadBranches) *)
+  PROCEDURE QuadRelation(op: INTEGER; a, b: Operand; line, column: INTEGER): Operand;
+    VAR d: Operand; isTrue, isFalse: ARRAY 16 OF CHAR;
+  BEGIN
+    d := NewFlag(a, b, line, column);
+    IF op # Lexer.equal THEN NewLabel(isTrue) ELSE isTrue := "" END;
+    NewLabel(isFalse);
+    QuadBranches(op, a, b, isFalse, isTrue, FALSE);
     SetFlag(d, isFalse);
-    Release(a); Release(b);
     RETURN d
   END QuadRelation;
 
@@ -3575,74 +3625,127 @@ MODULE VaxCodeGenerator;
     RETURN d
   END Relation;
 
-  (* x IN s, s a SYSTEM.SET64: bit x of s, FALSE when x is not 0..63. BBC
-     takes a bit of memory at any position, but of a register only 0..31
-     (MACRO 9.2.3, BBC: a larger one is a reserved operand); so s in a
-     register pair is shifted right x places by ASHQ, then its low bit
-     tested, or, for a constant x, the bit is taken from the register
-     holding it *)
-  PROCEDURE In64(x, s: Operand; line, column: INTEGER): Operand;
-    VAR d, r: Operand; isFalse: ARRAY 16 OF CHAR;
+  (* The branch on a bit, op ("BBC", "BBS", or on the low bit "BLBC",
+     "BLBS"), and its target: with toTrue, a set bit branches to isTrue,
+     otherwise a clear bit to isFalse *)
+  PROCEDURE BitBranch(lowBit, toTrue: BOOLEAN; isFalse, isTrue: ARRAY OF CHAR; VAR op, to: ARRAY OF CHAR);
+  BEGIN
+    IF lowBit THEN COPY("BLB", op) ELSE COPY("BB", op) END;
+    IF toTrue THEN AppendChar(op, "S"); COPY(isTrue, to)
+    ELSE AppendChar(op, "C"); COPY(isFalse, to)
+    END
+  END BitBranch;
+
+  (* x IN s, s a SYSTEM.SET64, made ready for In64Branches. BBC takes a
+     bit of memory at any position, but of a register only 0..31 (MACRO
+     9.2.3, BBC: a larger one is a reserved operand); so s in a register
+     pair is shifted right x places by ASHQ, for its low bit to be tested,
+     or, for a constant x, the bit is taken from the register holding
+     it *)
+  PROCEDURE PrepareIn64(VAR x, s: Operand; line, column: INTEGER);
+    VAR r: Operand;
   BEGIN
     IF s.kind = immediate THEN s := InRegister(s, line, column) END;
+    IF x.kind # immediate THEN
+      IF ~IsQuad(x) THEN x := Widen(x, longword, line, column) END;
+      IF s.kind = register THEN
+        r := NewRegisterBeside(longword, x, s, line, column);
+        Instruction2("MNEGL", HalfSpecifier(x, 0), Specifier(r));
+        Emit3("ASHQ", r, s, s);
+        Release(r)
+      END
+    END
+  END PrepareIn64;
+
+  (* x IN s, s a SYSTEM.SET64 made ready by PrepareIn64, as branches: an x
+     not 0..63 to isFalse; then, with toTrue, a set bit to isTrue and a
+     clear one falling through, otherwise a clear bit to isFalse and a set
+     one falling through. x and s released *)
+  PROCEDURE In64Branches(x, s: Operand; isFalse, isTrue: ARRAY OF CHAR; toTrue: BOOLEAN);
+    VAR op: ARRAY 8 OF CHAR; to: ARRAY 16 OF CHAR;
+  BEGIN
     IF x.kind = immediate THEN
-      d := NewFlag(x, s, line, column);
       IF (x.value >= 0) & (x.value <= 63) THEN
-        NewLabel(isFalse);
+        BitBranch(FALSE, toTrue, isFalse, isTrue, op, to);
         IF s.kind = register THEN
-          Instruction3("BBC", Literal(x.value MOD 32), HalfSpecifier(s, SHORT(x.value DIV 32)), LabelRef(isFalse))
+          Instruction3(op, Literal(x.value MOD 32), HalfSpecifier(s, SHORT(x.value DIV 32)), LabelRef(to))
         ELSE
-          Instruction3("BBC", Literal(x.value), Specifier(s), LabelRef(isFalse))
-        END;
-        SetFlag(d, isFalse)
-      END;
-      Release(x); Release(s);
-      RETURN d
+          Instruction3(op, Literal(x.value), Specifier(s), LabelRef(to))
+        END
+      ELSIF ~toTrue THEN Instruction1("BRB", LabelRef(isFalse))
+      END
+    ELSE
+      IF IsQuad(x) THEN Instruction1("TSTL", HalfSpecifier(x, 1)); Instruction1("BNEQ", LabelRef(isFalse)) END;
+      Instruction2("CMPL", HalfSpecifier(x, 0), Literal(63));
+      Instruction1("BGTRU", LabelRef(isFalse));
+      IF s.kind = register THEN
+        BitBranch(TRUE, toTrue, isFalse, isTrue, op, to);
+        Instruction2(op, Specifier(s), LabelRef(to))
+      ELSE
+        BitBranch(FALSE, toTrue, isFalse, isTrue, op, to);
+        Instruction3(op, HalfSpecifier(x, 0), Specifier(s), LabelRef(to))
+      END
     END;
-    IF ~IsQuad(x) THEN x := Widen(x, longword, line, column) END;
-    IF s.kind = register THEN
-      r := NewRegisterBeside(longword, x, s, line, column);
-      Instruction2("MNEGL", HalfSpecifier(x, 0), Specifier(r));
-      Emit3("ASHQ", r, s, s);
-      Release(r)
-    END;
+    Release(x); Release(s)
+  END In64Branches;
+
+  (* x IN s, s a SYSTEM.SET64: bit x of s, FALSE when x is not 0..63 *)
+  PROCEDURE In64(x, s: Operand; line, column: INTEGER): Operand;
+    VAR d: Operand; isFalse: ARRAY 16 OF CHAR;
+  BEGIN
+    PrepareIn64(x, s, line, column);
     d := NewFlag(x, s, line, column);
-    NewLabel(isFalse);
-    IF IsQuad(x) THEN Instruction1("TSTL", HalfSpecifier(x, 1)); Instruction1("BNEQ", LabelRef(isFalse)) END;
-    Instruction2("CMPL", HalfSpecifier(x, 0), Literal(63));
-    Instruction1("BGTRU", LabelRef(isFalse));
-    IF s.kind = register THEN Instruction2("BLBC", Specifier(s), LabelRef(isFalse))
-    ELSE Instruction3("BBC", HalfSpecifier(x, 0), Specifier(s), LabelRef(isFalse))
+    IF (x.kind = immediate) & ((x.value < 0) OR (x.value > 63)) THEN
+      Release(x); Release(s); RETURN d
     END;
+    NewLabel(isFalse);
+    In64Branches(x, s, isFalse, "", FALSE);
     SetFlag(d, isFalse);
-    Release(x); Release(s);
     RETURN d
   END In64;
+
+  (* x IN s, s a SET, made ready for InBranches *)
+  PROCEDURE PrepareIn(VAR x, s: Operand; line, column: INTEGER);
+  BEGIN
+    IF s.kind = immediate THEN s := InRegister(s, line, column) END;
+    s := Fit(s, 1, line, column); (* BBC's base, a byte *)
+    IF x.kind # immediate THEN
+      IF ~IsQuad(x) THEN x := Widen(x, longword, line, column) END
+    END
+  END PrepareIn;
+
+  (* x IN s, s a SET made ready by PrepareIn, as branches, as
+     In64Branches' for 0..31. x and s released *)
+  PROCEDURE InBranches(x, s: Operand; isFalse, isTrue: ARRAY OF CHAR; toTrue: BOOLEAN);
+    VAR op: ARRAY 8 OF CHAR; to: ARRAY 16 OF CHAR;
+  BEGIN
+    IF (x.kind = immediate) & ((x.value < 0) OR (x.value > 31)) THEN
+      IF ~toTrue THEN Instruction1("BRB", LabelRef(isFalse)) END
+    ELSE
+      IF x.kind # immediate THEN
+        IF IsQuad(x) THEN Instruction1("TSTL", HalfSpecifier(x, 1)); Instruction1("BNEQ", LabelRef(isFalse)) END;
+        Instruction2("CMPL", HalfSpecifier(x, 0), Literal(31));
+        Instruction1("BGTRU", LabelRef(isFalse))
+      END;
+      BitBranch(FALSE, toTrue, isFalse, isTrue, op, to);
+      Instruction3(op, HalfSpecifier(x, 0), Specifier(s), LabelRef(to))
+    END;
+    Release(x); Release(s)
+  END InBranches;
 
   (* x IN s: bit x of s, FALSE when x is not 0..31 *)
   PROCEDURE In(x, s: Operand; line, column: INTEGER): Operand;
     VAR d: Operand; isFalse: ARRAY 16 OF CHAR;
   BEGIN
     IF s.type = Types.Set64 THEN RETURN In64(x, s, line, column) END;
-    IF s.kind = immediate THEN s := InRegister(s, line, column) END;
-    s := Fit(s, 1, line, column); (* BBC's base, a byte *)
-    IF x.kind # immediate THEN
-      IF ~IsQuad(x) THEN x := Widen(x, longword, line, column) END
-    END;
+    PrepareIn(x, s, line, column);
     d := NewFlag(x, s, line, column);
     NewLabel(isFalse);
-    IF x.kind = immediate THEN
-      IF (x.value < 0) OR (x.value > 31) THEN
-        Release(x); Release(s); EmitLabel(isFalse); RETURN d
-      END
-    ELSE
-      IF IsQuad(x) THEN Instruction1("TSTL", HalfSpecifier(x, 1)); Instruction1("BNEQ", LabelRef(isFalse)) END;
-      Instruction2("CMPL", HalfSpecifier(x, 0), Literal(31));
-      Instruction1("BGTRU", LabelRef(isFalse))
+    IF (x.kind = immediate) & ((x.value < 0) OR (x.value > 31)) THEN
+      Release(x); Release(s); EmitLabel(isFalse); RETURN d
     END;
-    Instruction3("BBC", HalfSpecifier(x, 0), Specifier(s), LabelRef(isFalse));
+    InBranches(x, s, isFalse, "", FALSE);
     SetFlag(d, isFalse);
-    Release(x); Release(s);
     RETURN d
   END In;
 
@@ -3697,10 +3800,12 @@ MODULE VaxCodeGenerator;
     RETURN d
   END ShortCircuit;
 
-  (* v IS T: a VAR record parameter's hidden tag, or the tag of the block
-     v points to, checked for NIL at v's position (TagTest) *)
-  PROCEDURE TypeTest(e: SyntaxTree.BinaryExprNode): Operand;
-    VAR rec: Types.RecordType; de: SyntaxTree.DesignatorExprNode; obj: SymbolTable.Object; tag, v: Operand;
+  (* For v IS T: a VAR record parameter's hidden tag, or the tag of the
+     block v points to, checked for NIL at v's position, with rec T's
+     record; or, with rec NIL, the result itself, when it cannot be
+     tested *)
+  PROCEDURE TypeTestTag(e: SyntaxTree.BinaryExprNode; VAR rec: Types.RecordType): Operand;
+    VAR de: SyntaxTree.DesignatorExprNode; obj: SymbolTable.Object; tag, v: Operand;
   BEGIN
     rec := NIL; tag := NIL;
     IF e.right IS SyntaxTree.DesignatorExprNode THEN
@@ -3716,9 +3821,18 @@ MODULE VaxCodeGenerator;
     END;
     IF tag = NIL THEN
       v := Expression(e.left, NIL);
-      IF v.standIn THEN RETURN v END;
+      IF v.standIn THEN rec := NIL; RETURN v END;
       tag := PointerTag(v, FALSE, e.left.line, e.left.column)
     END;
+    RETURN tag
+  END TypeTestTag;
+
+  (* v IS T, as a BOOLEAN in a register (TagTest) *)
+  PROCEDURE TypeTest(e: SyntaxTree.BinaryExprNode): Operand;
+    VAR rec: Types.RecordType; tag: Operand;
+  BEGIN
+    tag := TypeTestTag(e, rec);
+    IF rec = NIL THEN RETURN tag END;
     RETURN TagTest(tag, rec, e.line, e.column)
   END TypeTest;
 
@@ -5626,18 +5740,6 @@ MODULE VaxCodeGenerator;
     NewLabel(over); Instruction1(stay, LabelRef(over)); Jump(label); EmitLabel(over)
   END JumpUnless;
 
-  (* The relation that is true when a <op> b is false *)
-  PROCEDURE Negated(op: INTEGER): INTEGER;
-  BEGIN
-    IF op = Lexer.equal THEN RETURN Lexer.notEqual
-    ELSIF op = Lexer.notEqual THEN RETURN Lexer.equal
-    ELSIF op = Lexer.less THEN RETURN Lexer.greaterEqual
-    ELSIF op = Lexer.lessEqual THEN RETURN Lexer.greater
-    ELSIF op = Lexer.greater THEN RETURN Lexer.lessEqual
-    ELSE RETURN Lexer.less
-    END
-  END Negated;
-
   (* To label when the BOOLEAN value v is sense, by its low bit *)
   PROCEDURE JumpOnValue(v: Operand; label: ARRAY OF CHAR; sense: BOOLEAN);
     VAR over: ARRAY 16 OF CHAR;
@@ -5651,12 +5753,18 @@ MODULE VaxCodeGenerator;
   (* To label when a <op> b is sense; a and b released *)
   PROCEDURE JumpOnRelation(op: INTEGER; a, b: Operand; label: ARRAY OF CHAR; sense: BOOLEAN;
                            line, column: INTEGER);
-    VAR stay: ARRAY 16 OF CHAR;
+    VAR stay, isFalse: ARRAY 16 OF CHAR;
   BEGIN
     IF IsStringRelation(a, b) THEN a := StringCompare(a, b, line, column); b := Immediate(longword, 0) END;
     IF ~PrepareRelation(op, a, b, line, column) THEN RETURN END;
     IF IsQuad(a) THEN
-      JumpOnValue(QuadRelation(op, a, b, line, column), label, sense)
+      NewLabel(stay); NewLabel(isFalse);
+      IF sense THEN
+        QuadBranches(op, a, b, stay, isFalse, FALSE); Jump(label)
+      ELSE
+        QuadBranches(op, a, b, isFalse, stay, TRUE); EmitLabel(isFalse); Jump(label)
+      END;
+      EmitLabel(stay)
     ELSE
       CompareOperands(a, b);
       IF sense THEN FalseBranch(op, IsUnsigned(a.type), stay)
@@ -5666,6 +5774,59 @@ MODULE VaxCodeGenerator;
       Release(a); Release(b)
     END
   END JumpOnRelation;
+
+  (* To label when x IN s is sense, by its bit (InBranches, In64Branches) *)
+  PROCEDURE JumpOnIn(x, s: Operand; label: ARRAY OF CHAR; sense: BOOLEAN; line, column: INTEGER);
+    VAR stay, isFalse: ARRAY 16 OF CHAR; wide: BOOLEAN;
+  BEGIN
+    wide := s.type = Types.Set64;
+    IF wide THEN PrepareIn64(x, s, line, column) ELSE PrepareIn(x, s, line, column) END;
+    NewLabel(stay); NewLabel(isFalse);
+    IF sense & wide THEN In64Branches(x, s, stay, "", FALSE); Jump(label)
+    ELSIF sense THEN InBranches(x, s, stay, "", FALSE); Jump(label)
+    ELSIF wide THEN In64Branches(x, s, isFalse, stay, TRUE); EmitLabel(isFalse); Jump(label)
+    ELSE InBranches(x, s, isFalse, stay, TRUE); EmitLabel(isFalse); Jump(label)
+    END;
+    EmitLabel(stay)
+  END JumpOnIn;
+
+  (* To label when e, v IS T, is sense, by its tests (TagBranches) *)
+  PROCEDURE JumpOnTypeTest(e: SyntaxTree.BinaryExprNode; label: ARRAY OF CHAR; sense: BOOLEAN);
+    VAR rec: Types.RecordType; tag, r: Operand; stay, isFalse: ARRAY 16 OF CHAR;
+  BEGIN
+    tag := TypeTestTag(e, rec);
+    IF rec = NIL THEN JumpOnValue(Fit(tag, 4, e.line, e.column), label, sense); RETURN END;
+    r := TagRegister(tag, e.line, e.column);
+    NewLabel(stay); NewLabel(isFalse);
+    IF sense THEN TagBranches(r, rec, NIL, stay, "", FALSE, e.line, e.column); Jump(label)
+    ELSE TagBranches(r, rec, NIL, isFalse, stay, TRUE, e.line, e.column); EmitLabel(isFalse); Jump(label)
+    END;
+    EmitLabel(stay)
+  END JumpOnTypeTest;
+
+  (* To label when ODD(arg) is sense, by BLBC or BLBS on arg's low
+     longword *)
+  PROCEDURE JumpOnOdd(arg: SyntaxTree.ExprNode; label: ARRAY OF CHAR; sense: BOOLEAN);
+    VAR v: Operand; over: ARRAY 16 OF CHAR;
+  BEGIN
+    v := Expression(arg, NIL);
+    NewLabel(over);
+    IF IsQuad(v) & (v.kind = register) THEN
+      IF sense THEN EmitBranch("BLBC", LowHalf(v), over) ELSE EmitBranch("BLBS", LowHalf(v), over) END
+    ELSE
+      v := Fit(v, 4, arg.line, arg.column);
+      IF sense THEN EmitBranch("BLBC", v, over) ELSE EmitBranch("BLBS", v, over) END
+    END;
+    Release(v);
+    Jump(label); EmitLabel(over)
+  END JumpOnOdd;
+
+  (* Whether e is a call of the predeclared ODD *)
+  PROCEDURE IsOddCall(e: SyntaxTree.ExprNode): BOOLEAN;
+  BEGIN
+    RETURN (e IS SyntaxTree.DesignatorExprNode) & IsPredeclaredCall(e(SyntaxTree.DesignatorExprNode))
+      & (e(SyntaxTree.DesignatorExprNode).designator.name^ = "ODD")
+  END IsOddCall;
 
   PROCEDURE IsRelation(op: INTEGER): BOOLEAN;
   BEGIN
@@ -5695,9 +5856,18 @@ MODULE VaxCodeGenerator;
         (* left first: the order of a procedure's arguments is not defined *)
         x := Expression(b.left, NIL); y := Expression(b.right, NIL);
         JumpOnRelation(b.op, x, y, label, sense, b.line, b.column)
+      ELSIF b.op = Lexer.inKeyword THEN
+        x := Expression(b.left, NIL); y := Expression(b.right, NIL);
+        IF Types.IsInteger(x.type) & Types.IsSet(y.type) THEN JumpOnIn(x, y, label, sense, b.line, b.column)
+        ELSE JumpOnValue(Dummy(), label, sense)
+        END
+      ELSIF b.op = Lexer.isKeyword THEN
+        JumpOnTypeTest(b, label, sense)
       ELSE
         JumpOnValue(Fit(Expression(e, NIL), 4, e.line, e.column), label, sense)
       END
+    ELSIF IsOddCall(e) THEN
+      JumpOnOdd(e(SyntaxTree.DesignatorExprNode).args, label, sense)
     ELSE
       (* BLBC's operand is a longword *)
       JumpOnValue(Fit(Expression(e, NIL), 4, e.line, e.column), label, sense)
