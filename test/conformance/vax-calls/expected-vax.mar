@@ -165,8 +165,6 @@ L_3:
 VAXCALLS_ADD_F5N9CADK:
 	.WORD	^M<>
 	SUBL2	#16, SP
-	CLRQ	-16(FP)
-	CLRQ	-8(FP)
 	MOVQ	@8(AP), -16(FP)
 	MOVQ	@4(AP), -8(FP)
 ; line 33

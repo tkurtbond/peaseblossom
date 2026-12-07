@@ -7,19 +7,19 @@ record 3 HDR, 14 bytes
   SRC "VaxDebug.mod"
 record 4 GSD, 189 bytes
   PSC .  ABS  . align 0 flags 0000 size 000000
-  PSC POC_CODE align 2 flags 00E9 size 0001CE
+  PSC POC_CODE align 2 flags 00E9 size 0001C2
   PSC POC_CONST align 3 flags 00A9 size 000009
   PSC POC_DATA align 3 flags 0188 size 000034
   SYM POC_K1_DD3FC2B73BE01C06 flags 0002 section 0 value 00000000
-  EPM VAXDEBUG_INIT flags 000A section 1 value 000000A7 mask 0000
-  EPM VAXDEBUG_MAIN flags 000A section 1 value 000001BC mask 0000
+  EPM VAXDEBUG_INIT flags 000A section 1 value 0000009B mask 0000
+  EPM VAXDEBUG_MAIN flags 000A section 1 value 000001B0 mask 0000
   SYM POC_LINES_HANDLER flags 0000 reference
   SYM POC_TRAP flags 0000 reference
-record 5 TIR, 481 bytes
+record 5 TIR, 478 bytes
   STA_PB 1 0
   CTL_SETRB
   store immediate 128
-  store immediate 26
+  store immediate 14
   STA_PB 2 0
   STO_LD
   store immediate 4
@@ -107,10 +107,10 @@ record 5 TIR, 481 bytes
   STA_PB 3 8
   STO_LD
   store immediate 7
-record 6 TIR, 55 bytes
   STA_PB 3 12
   STO_LD
   store immediate 4
+record 6 TIR, 46 bytes
   STA_GBL POC_LINES_HANDLER
   STO_PICR
   store immediate 10
@@ -142,7 +142,7 @@ record 8 DBG, 233 bytes
 record 9 TBT, 14 bytes
   DST routine begin at 1+00000000 name SUM
 record 10 DBG, 132 bytes
-  DST prolog at 1+0000001B
+  DST prolog at 1+0000000F
   DST data type 7 flags D9 value FFFFFFFE name N
   DST data type 8 flags CD value 00000008 name TOTAL
   DST data type 158 flags CD value 0000000C name FLAG
@@ -154,38 +154,38 @@ record 10 DBG, 132 bytes
   DST data type 14 flags D9 value FFFFFFE7 name LAST
   DST data type 6 flags 00 value 00000002 name STEP
 record 11 TBT, 33 bytes
-  DST routine end size 000000A7
-  DST routine begin at 1+000000A7 name VAXDEBUG_INIT
+  DST routine end size 0000009B
+  DST routine begin at 1+0000009B name VAXDEBUG_INIT
 record 12 DBG, 9 bytes
-  DST prolog at 1+000000BB
+  DST prolog at 1+000000AF
 record 13 TBT, 90 bytes
   DST routine end size 00000115
-  DST routine begin at 1+000001BC name VAXDEBUG_MAIN
+  DST routine begin at 1+000001B0 name VAXDEBUG_MAIN
   DST routine end size 00000012
   DST line numbers
     PC 1+00000000
     line 18 at 1+00000000
-    line 22 at 1+0000001B
-    line 23 at 1+00000027
-    line 24 at 1+00000060
-    line 25 at 1+0000006D
-    line 26 at 1+00000072
-    line 27 at 1+00000083
-    line 28 at 1+00000087
-    line 29 at 1+0000008A
-    line 30 at 1+00000094
-    end at 1+000000A7
+    line 22 at 1+0000000F
+    line 23 at 1+0000001B
+    line 24 at 1+00000054
+    line 25 at 1+00000061
+    line 26 at 1+00000066
+    line 27 at 1+00000077
+    line 28 at 1+0000007B
+    line 29 at 1+0000007E
+    line 30 at 1+00000088
+    end at 1+0000009B
   DST line numbers
-    PC 1+000000A7
-    line 1 at 1+000000A7
-    line 33 at 1+000000BB
-    line 34 at 1+000000E9
-    line 35 at 1+00000112
-    line 36 at 1+00000146
-    line 37 at 1+00000180
-    line 38 at 1+00000199
-    line 39 at 1+000001A5
-    end at 1+000001BC
+    PC 1+0000009B
+    line 1 at 1+0000009B
+    line 33 at 1+000000AF
+    line 34 at 1+000000DD
+    line 35 at 1+00000106
+    line 36 at 1+0000013A
+    line 37 at 1+00000174
+    line 38 at 1+0000018D
+    line 39 at 1+00000199
+    end at 1+000001B0
 record 14 DBG, 53 bytes
   DST source file
     form feeds counted
@@ -197,4 +197,4 @@ record 14 DBG, 53 bytes
 record 15 TBT, 4 bytes
   DST module end
 record 16 EOM, 7 bytes
-  severity 0 transfer section 1 offset 000001BC
+  severity 0 transfer section 1 offset 000001B0

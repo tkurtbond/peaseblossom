@@ -7,18 +7,18 @@ record 3 HDR, 14 bytes
   SRC "VaxTrace.mod"
 record 4 GSD, 189 bytes
   PSC .  ABS  . align 0 flags 0000 size 000000
-  PSC POC_CODE align 2 flags 00E9 size 00018D
+  PSC POC_CODE align 2 flags 00E9 size 000184
   PSC POC_CONST align 3 flags 00A9 size 000009
   PSC POC_DATA align 3 flags 0188 size 000008
   SYM POC_K1_E389D474A8D672DD flags 0002 section 0 value 00000000
-  EPM VAXTRACE_INIT flags 000A section 1 value 00000131 mask 0000
-  EPM VAXTRACE_MAIN flags 000A section 1 value 0000017C mask 0000
+  EPM VAXTRACE_INIT flags 000A section 1 value 00000128 mask 0000
+  EPM VAXTRACE_MAIN flags 000A section 1 value 00000173 mask 0000
   SYM POC_LINES_HANDLER flags 0000 reference
   SYM POC_TRAP flags 0000 reference
-record 5 TIR, 474 bytes
+record 5 TIR, 465 bytes
   STA_PB 1 0
   CTL_SETRB
-  store immediate 16
+  store immediate 13
   STA_PB 3 2
   STO_LD
   store immediate 6
@@ -33,7 +33,7 @@ record 5 TIR, 474 bytes
   store immediate 4
   STA_GBL POC_TRAP
   STO_PICR
-  store immediate 49
+  store immediate 46
   STA_PB 2 0
   STO_LD
   store immediate 4
@@ -45,7 +45,7 @@ record 5 TIR, 474 bytes
   store immediate 4
   STA_GBL POC_TRAP
   STO_PICR
-  store immediate 105
+  store immediate 102
   STA_PB 2 0
   STO_LD
   store immediate 4
@@ -85,80 +85,80 @@ record 7 DBG, 41 bytes
 record 8 TBT, 17 bytes
   DST routine begin at 1+00000000 name DIVIDE
 record 9 DBG, 28 bytes
-  DST prolog at 1+00000008
+  DST prolog at 1+00000005
   DST data type 7 flags C9 value 00000004 name A
   DST data type 7 flags D9 value FFFFFFFE name Q
 record 10 TBT, 24 bytes
-  DST routine end size 0000004D
-  DST routine begin at 1+0000004D name OUTER
+  DST routine end size 0000004A
+  DST routine begin at 1+0000004A name OUTER
 record 11 DBG, 18 bytes
-  DST prolog at 1+0000005A
+  DST prolog at 1+00000054
   DST data type 7 flags D9 value FFFFFFFE name N
 record 12 TBT, 17 bytes
-  DST routine begin at 1+0000008B name INNER
+  DST routine begin at 1+00000085 name INNER
 record 13 DBG, 19 bytes
-  DST prolog at 1+00000090
+  DST prolog at 1+0000008A
   DST data type 7 flags C9 value 00000004 name K
 record 14 TBT, 32 bytes
   DST routine end size 00000030
-  DST routine end size 0000003E
-  DST routine begin at 1+000000BB name LOOP
+  DST routine end size 0000003B
+  DST routine begin at 1+000000B5 name LOOP
 record 15 DBG, 39 bytes
-  DST prolog at 1+000000C3
+  DST prolog at 1+000000BA
   DST data type 7 flags C9 value 00000004 name N
   DST data type 7 flags D9 value FFFFFFFE name I
   DST data type 7 flags D9 value FFFFFFFC name S
 record 16 TBT, 33 bytes
-  DST routine end size 00000076
-  DST routine begin at 1+00000131 name VAXTRACE_INIT
+  DST routine end size 00000073
+  DST routine begin at 1+00000128 name VAXTRACE_INIT
 record 17 DBG, 9 bytes
-  DST prolog at 1+00000145
+  DST prolog at 1+0000013C
 record 18 TBT, 154 bytes
   DST routine end size 0000004B
-  DST routine begin at 1+0000017C name VAXTRACE_MAIN
+  DST routine begin at 1+00000173 name VAXTRACE_MAIN
   DST routine end size 00000011
   DST line numbers
     PC 1+00000000
     line 9 at 1+00000000
-    line 12 at 1+00000008
-    line 13 at 1+0000000E
-    line 14 at 1+00000035
-    line 15 at 1+0000003A
-    end at 1+0000004D
+    line 12 at 1+00000005
+    line 13 at 1+0000000B
+    line 14 at 1+00000032
+    line 15 at 1+00000037
+    end at 1+0000004A
   DST line numbers
-    PC 1+0000004D
-    line 17 at 1+0000004D
-    line 23 at 1+0000005A
-    line 24 at 1+00000078
-    end at 1+0000008B
+    PC 1+0000004A
+    line 17 at 1+0000004A
+    line 23 at 1+00000054
+    line 24 at 1+00000072
+    end at 1+00000085
   DST line numbers
-    PC 1+0000008B
-    line 18 at 1+0000008B
-    line 20 at 1+00000090
-    line 21 at 1+000000A8
-    end at 1+000000BB
+    PC 1+00000085
+    line 18 at 1+00000085
+    line 20 at 1+0000008A
+    line 21 at 1+000000A2
+    end at 1+000000B5
   DST line numbers
-    PC 1+000000BB
-    line 26 at 1+000000BB
-    line 29 at 1+000000C3
-    line 30 at 1+000000C9
-    line 31 at 1+000000D6
-    line 32 at 1+000000DB
-    line 30 at 1+000000DE
-    line 34 at 1+000000E4
-    line 35 at 1+000000FA
-    line 34 at 1+000000FF
-    line 37 at 1+00000119
-    line 38 at 1+0000011E
-    end at 1+00000131
+    PC 1+000000B5
+    line 26 at 1+000000B5
+    line 29 at 1+000000BA
+    line 30 at 1+000000C0
+    line 31 at 1+000000CD
+    line 32 at 1+000000D2
+    line 30 at 1+000000D5
+    line 34 at 1+000000DB
+    line 35 at 1+000000F1
+    line 34 at 1+000000F6
+    line 37 at 1+00000110
+    line 38 at 1+00000115
+    end at 1+00000128
   DST line numbers
-    PC 1+00000131
-    line 1 at 1+00000131
-    line 41 at 1+00000145
-    line 42 at 1+0000014B
-    line 43 at 1+00000160
-    line 44 at 1+00000175
-    end at 1+0000017C
+    PC 1+00000128
+    line 1 at 1+00000128
+    line 41 at 1+0000013C
+    line 42 at 1+00000142
+    line 43 at 1+00000157
+    line 44 at 1+0000016C
+    end at 1+00000173
 record 19 DBG, 53 bytes
   DST source file
     form feeds counted
@@ -170,4 +170,4 @@ record 19 DBG, 53 bytes
 record 20 TBT, 4 bytes
   DST module end
 record 21 EOM, 7 bytes
-  severity 0 transfer section 1 offset 0000017C
+  severity 0 transfer section 1 offset 00000173

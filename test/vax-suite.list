@@ -24,6 +24,8 @@ llvm-jump-conditions conditions.mod -O2
 llvm-jump-conditions conditions.mod -OC
 llvm-large-records largerecords.mod -O2
 llvm-large-records largerecords.mod -OC
+llvm-locals-start-zero localszero.mod -O2
+llvm-locals-start-zero localszero.mod -OC
 llvm-long-short-width longshort.mod -O2
 llvm-long-short-width longshort.mod -OC
 llvm-long-strings client.mod -O2

@@ -137,6 +137,7 @@ MODULE VaxCodeGenerator;
     inFrame = 0; byValue = 1; byReference = 2;
     inFrameAddress = 3; (* an open-array value parameter copied to the stack: its address at offset(FP) *)
     clearByCLR = 64; (* bytes of locals cleared by CLRQ and CLRL; more by MOVC5 *)
+    maxDefinite = 32; (* the locals DefiniteAssignment follows, one SET's worth; the rest are cleared *)
     maxMove = 65535; (* bytes one MOVC3 or MOVC5 moves, its length a word *)
     realTextLength = 32; (* an immediate real's text: a longer numeral is written by its value *)
     (* a unit of POC_TRAP's code's high word, which chooses its message:
@@ -248,6 +249,10 @@ MODULE VaxCodeGenerator;
       copyFrom: LONGINT; (* a copied parameter's offset from AP, else 0 *)
       lenOffset: LONGINT; (* an open-array parameter: its first length's offset from AP, else 0 *)
       tagOffset: LONGINT; (* a VAR record parameter: its tag's offset from AP, else 0 *)
+      (* a declared local, inFrame and not a copy: whether the entry
+         clears it, FALSE only for one surely assigned before it is read
+         (PLAN.md, item 21, H; DefiniteAssignment) *)
+      clear: BOOLEAN;
       next: Local
     END;
 
@@ -412,6 +417,11 @@ MODULE VaxCodeGenerator;
     (* the procedure being generated *)
     locals: Local;
     localSize: LONGINT; (* bytes of locals below FP, a multiple of 4; the slots are below them *)
+    (* DefiniteAssignment's locals, at most maxDefinite, by their names,
+       and those of them a read may find not surely assigned *)
+    definiteNames: ARRAY maxDefinite OF Names.Name;
+    definiteCount: INTEGER;
+    mustClear: SET;
     resultType: Types.Type; (* a function's, else NIL *)
 
   (* ---- The module's lines, printed when it is done ---- *)
@@ -6593,6 +6603,7 @@ MODULE VaxCodeGenerator;
     VAR l: Local; size, align: LONGINT;
   BEGIN
     NEW(l); l.obj := obj; l.where := where; l.copyFrom := 0; l.lenOffset := 0; l.tagOffset := 0;
+    l.clear := TRUE;
     IF where = inFrameAddress THEN
       localSize := (localSize + 4 + 3) DIV 4 * 4;
       l.offset := -localSize
@@ -6665,6 +6676,286 @@ MODULE VaxCodeGenerator;
     RETURN FALSE
   END Needed;
 
+  (* ---- Locals surely assigned before they are read (PLAN.md, item 21, H) ---- *)
+
+  (* Every local starts at zero (Phase 11 D16), and the entry clears
+     them; DefiniteAssignment finds the scalar ones it need not clear,
+     those that every path through the body assigns before it reads them.
+     Its state, a SET of definiteNames' indexes, is the locals surely
+     assigned at a point; a use of one not in it, or one whose address is
+     taken (SYSTEM.ADR, a VAR or read-only actual), goes into mustClear.
+     A statement after which no path goes on (RETURN, EXIT, HALT) leaves
+     every index assigned, so that the paths that do go on decide. Type
+     tests rather than WITH, as ExprChanges. *)
+
+  (* name's index in definiteNames, or -1 *)
+  PROCEDURE DefiniteIndex(name: Names.Name): INTEGER;
+    VAR i: INTEGER;
+  BEGIN
+    IF name = NIL THEN RETURN -1 END;
+    i := 0;
+    WHILE (i < definiteCount) & (definiteNames[i] # name) DO INC(i) END;
+    IF i = definiteCount THEN RETURN -1 END;
+    RETURN i
+  END DefiniteIndex;
+
+  (* The index of e, the bare name of one of definiteNames, or -1 *)
+  PROCEDURE DefiniteBare(e: SyntaxTree.ExprNode): INTEGER;
+    VAR d: SyntaxTree.Designator;
+  BEGIN
+    IF ~(e IS SyntaxTree.DesignatorExprNode) OR e(SyntaxTree.DesignatorExprNode).hasParens THEN RETURN -1 END;
+    d := e(SyntaxTree.DesignatorExprNode).designator;
+    IF (d.qualifier # NIL) OR (d.selectors # NIL) THEN RETURN -1 END;
+    RETURN DefiniteIndex(d.name)
+  END DefiniteBare;
+
+  (* A use of name where the locals assigned are surely assigned *)
+  PROCEDURE DefiniteUse(name: Names.Name; assigned: SET);
+    VAR i: INTEGER;
+  BEGIN
+    i := DefiniteIndex(name);
+    IF (i >= 0) & ~(i IN assigned) THEN INCL(mustClear, i) END
+  END DefiniteUse;
+
+  (* e as an actual whose address is taken *)
+  PROCEDURE DefiniteAddressTaken(e: SyntaxTree.ExprNode);
+    VAR i: INTEGER;
+  BEGIN
+    i := DefiniteBare(e);
+    IF i >= 0 THEN INCL(mustClear, i) END
+  END DefiniteAddressTaken;
+
+  PROCEDURE ^ DefiniteExpr(e: SyntaxTree.ExprNode; assigned: SET);
+
+  PROCEDURE DefiniteExprs(e: SyntaxTree.ExprNode; assigned: SET);
+  BEGIN
+    WHILE e # NIL DO DefiniteExpr(e, assigned); e := e.next END
+  END DefiniteExprs;
+
+  PROCEDURE DefiniteSelectors(sel: SyntaxTree.Selector; assigned: SET);
+  BEGIN
+    WHILE sel # NIL DO
+      IF sel IS SyntaxTree.IndexSelector THEN DefiniteExprs(sel(SyntaxTree.IndexSelector).indices, assigned) END;
+      sel := sel.next
+    END
+  END DefiniteSelectors;
+
+  (* A call of d with args: SYSTEM.GET(a, v) assigns v, and after HALT no
+     path goes on. What d is matters only when an actual is the bare name
+     of one of definiteNames, or d may be HALT: else only the actuals are
+     read, and d is not looked up *)
+  PROCEDURE DefiniteCall(d: SyntaxTree.Designator; args: SyntaxTree.ExprNode; VAR assigned: SET);
+    VAR obj, m: SymbolTable.Object; t: Types.Type; p: Types.Param; a: SyntaxTree.ExprNode; i: INTEGER;
+        bare: BOOLEAN;
+  BEGIN
+    DefiniteUse(d.qualifier, assigned); DefiniteUse(d.name, assigned);
+    DefiniteSelectors(d.selectors, assigned);
+    bare := FALSE; a := args;
+    WHILE (a # NIL) & ~bare DO bare := DefiniteBare(a) >= 0; a := a.next END;
+    IF ~bare & ((d.qualifier # NIL) OR ~Names.Equals(d.name, "HALT")) THEN
+      DefiniteExprs(args, assigned); RETURN
+    END;
+    obj := NIL; t := NIL;
+    IF d.qualifier = NIL THEN obj := SymbolTable.Find(scope, d.name)
+    ELSE
+      m := SymbolTable.Find(scope, d.qualifier);
+      IF (m # NIL) & (m.class = SymbolTable.moduleClass) THEN obj := SymbolTable.FindLocal(m.moduleScope, d.name) END
+    END;
+    IF (obj # NIL) & (obj.class = SymbolTable.procClass) & (d.selectors = NIL) THEN t := obj.type
+    ELSIF (obj # NIL) & (obj.class = SymbolTable.varClass) THEN t := StaticType(d, obj) (* a procedure value's *)
+    END;
+    IF IsProcedureType(t) THEN
+      p := t(Types.ProcedureType).params; a := args;
+      WHILE a # NIL DO
+        IF (p # NIL) & (p.isVar OR p.isReadOnly) THEN DefiniteAddressTaken(a) END;
+        DefiniteExpr(a, assigned);
+        IF p # NIL THEN p := p.next END;
+        a := a.next
+      END
+    ELSIF (obj # NIL) & (obj.type = Types.PredeclaredProcedureType) THEN
+      i := -1;
+      IF (d.qualifier # NIL) & Names.Equals(d.name, "GET") & (args # NIL) & (args.next # NIL) THEN
+        i := DefiniteBare(args.next)
+      ELSIF (d.qualifier # NIL) & Names.Equals(d.name, "ADR") THEN
+        a := args;
+        WHILE a # NIL DO DefiniteAddressTaken(a); a := a.next END
+      END;
+      IF i >= 0 THEN DefiniteExpr(args, assigned); INCL(assigned, i)
+      ELSE DefiniteExprs(args, assigned)
+      END;
+      IF (d.qualifier = NIL) & Names.Equals(d.name, "HALT") THEN assigned := {0 .. maxDefinite - 1} END
+    ELSE
+      (* not known: as if every actual were a VAR one *)
+      a := args;
+      WHILE a # NIL DO DefiniteAddressTaken(a); a := a.next END;
+      DefiniteExprs(args, assigned)
+    END
+  END DefiniteCall;
+
+  PROCEDURE DefiniteExpr(e: SyntaxTree.ExprNode; assigned: SET);
+    VAR de: SyntaxTree.DesignatorExprNode; be: SyntaxTree.BinaryExprNode; el: SyntaxTree.SetElementNode;
+        le: SyntaxTree.LiteralElementNode;
+  BEGIN
+    IF e = NIL THEN
+    ELSIF e IS SyntaxTree.DesignatorExprNode THEN
+      de := e(SyntaxTree.DesignatorExprNode);
+      IF de.hasParens THEN DefiniteCall(de.designator, de.args, assigned)
+      ELSE
+        DefiniteUse(de.designator.qualifier, assigned); DefiniteUse(de.designator.name, assigned);
+        DefiniteSelectors(de.designator.selectors, assigned)
+      END
+    ELSIF e IS SyntaxTree.BinaryExprNode THEN
+      be := e(SyntaxTree.BinaryExprNode);
+      DefiniteExpr(be.left, assigned); DefiniteExpr(be.right, assigned)
+    ELSIF e IS SyntaxTree.UnaryExprNode THEN
+      DefiniteExpr(e(SyntaxTree.UnaryExprNode).operand, assigned)
+    ELSIF e IS SyntaxTree.SetExprNode THEN
+      el := e(SyntaxTree.SetExprNode).elements;
+      WHILE el # NIL DO DefiniteExpr(el.low, assigned); DefiniteExpr(el.high, assigned); el := el.next END
+    ELSIF e IS SyntaxTree.StructuredLiteralNode THEN
+      le := e(SyntaxTree.StructuredLiteralNode).elements;
+      WHILE le # NIL DO DefiniteExpr(le.value, assigned); DefiniteExpr(le.high, assigned); le := le.next END
+    END
+  END DefiniteExpr;
+
+  (* The statements s, assigned the locals surely assigned before them,
+     and after them *)
+  PROCEDURE DefiniteStatements(s: SyntaxTree.StatementNode; VAR assigned: SET);
+    VAR a: SyntaxTree.AssignStatementNode; call: SyntaxTree.CallStatementNode;
+        ifs: SyntaxTree.IfStatementNode; b: SyntaxTree.IfBranchNode;
+        cs: SyntaxTree.CaseStatementNode; c: SyntaxTree.CaseNode;
+        ws: SyntaxTree.WhileStatementNode; rs: SyntaxTree.RepeatStatementNode;
+        fs: SyntaxTree.ForStatementNode; with: SyntaxTree.WithStatementNode; g: SyntaxTree.WithGuardNode;
+        entry, branch, result: SET; i: INTEGER;
+  BEGIN
+    WHILE s # NIL DO
+      IF s IS SyntaxTree.AssignStatementNode THEN
+        a := s(SyntaxTree.AssignStatementNode);
+        DefiniteSelectors(a.target.selectors, assigned); DefiniteExpr(a.value, assigned);
+        i := -1;
+        IF (a.target.qualifier = NIL) & (a.target.selectors = NIL) THEN i := DefiniteIndex(a.target.name) END;
+        IF i >= 0 THEN INCL(assigned, i)
+        ELSE DefiniteUse(a.target.qualifier, assigned); DefiniteUse(a.target.name, assigned)
+        END
+      ELSIF s IS SyntaxTree.CallStatementNode THEN
+        call := s(SyntaxTree.CallStatementNode);
+        DefiniteCall(call.designator, call.args, assigned)
+      ELSIF s IS SyntaxTree.IfStatementNode THEN
+        ifs := s(SyntaxTree.IfStatementNode); b := ifs.branches;
+        entry := assigned; result := {0 .. maxDefinite - 1};
+        WHILE b # NIL DO
+          DefiniteExpr(b.condition, entry);
+          branch := entry; DefiniteStatements(b.body, branch); result := result * branch;
+          b := b.next
+        END;
+        branch := entry; DefiniteStatements(ifs.elseBody, branch);
+        assigned := result * branch
+      ELSIF s IS SyntaxTree.CaseStatementNode THEN
+        cs := s(SyntaxTree.CaseStatementNode);
+        DefiniteExpr(cs.selector, assigned);
+        entry := assigned; result := {0 .. maxDefinite - 1};
+        c := cs.cases;
+        WHILE c # NIL DO
+          branch := entry; DefiniteStatements(c.body, branch); result := result * branch;
+          c := c.next
+        END;
+        (* no ELSE traps, but taken as an empty one *)
+        branch := entry; DefiniteStatements(cs.elseBody, branch);
+        assigned := result * branch
+      ELSIF s IS SyntaxTree.WhileStatementNode THEN
+        ws := s(SyntaxTree.WhileStatementNode);
+        DefiniteExpr(ws.condition, assigned);
+        branch := assigned; DefiniteStatements(ws.body, branch)
+      ELSIF s IS SyntaxTree.RepeatStatementNode THEN
+        rs := s(SyntaxTree.RepeatStatementNode);
+        DefiniteStatements(rs.body, assigned); DefiniteExpr(rs.condition, assigned)
+      ELSIF s IS SyntaxTree.ForStatementNode THEN
+        fs := s(SyntaxTree.ForStatementNode);
+        DefiniteExpr(fs.start, assigned); DefiniteExpr(fs.stop, assigned); DefiniteExpr(fs.step, assigned);
+        branch := assigned; i := DefiniteIndex(fs.variable);
+        IF i >= 0 THEN INCL(branch, i) END;
+        DefiniteStatements(fs.body, branch)
+      ELSIF s IS SyntaxTree.LoopStatementNode THEN
+        branch := assigned; DefiniteStatements(s(SyntaxTree.LoopStatementNode).body, branch)
+      ELSIF s IS SyntaxTree.WithStatementNode THEN
+        with := s(SyntaxTree.WithStatementNode); g := with.guards;
+        entry := assigned; result := {0 .. maxDefinite - 1};
+        WHILE g # NIL DO
+          DefiniteUse(g.variableQualifier, entry); DefiniteUse(g.variableName, entry);
+          branch := entry; DefiniteStatements(g.body, branch); result := result * branch;
+          g := g.next
+        END;
+        branch := entry; DefiniteStatements(with.elseBody, branch);
+        assigned := result * branch
+      ELSIF s IS SyntaxTree.ExitStatementNode THEN
+        assigned := {0 .. maxDefinite - 1}
+      ELSIF s IS SyntaxTree.ReturnStatementNode THEN
+        DefiniteExpr(s(SyntaxTree.ReturnStatementNode).value, assigned);
+        assigned := {0 .. maxDefinite - 1}
+      END;
+      s := s.next
+    END
+  END DefiniteStatements;
+
+  (* Which of the declared locals of pd, a procedure being generated, the
+     entry clears (LocalDesc.clear): every one of a procedure with a
+     nested one, a pointer, record or array, or past the first
+     maxDefinite; else only one DefiniteStatements finds may be read or
+     have its address taken before it is surely assigned *)
+  PROCEDURE DefiniteAssignment(pd: SyntaxTree.ProcDeclNode);
+    VAR l: Local; t: Types.Type; i: INTEGER; assigned: SET;
+  BEGIN
+    IF (pd.declarations = NIL) OR (pd.declarations.procDecls # NIL) THEN RETURN END;
+    definiteCount := 0; mustClear := {};
+    l := locals;
+    WHILE l # NIL DO
+      t := l.obj.type;
+      IF (l.where = inFrame) & (l.copyFrom = 0) & (definiteCount < maxDefinite) & IsSliceScalar(t)
+         & ~(t IS Types.PointerType) & (t # Types.Ptr) THEN
+        definiteNames[definiteCount] := l.obj.name; INC(definiteCount)
+      END;
+      l := l.next
+    END;
+    IF definiteCount = 0 THEN RETURN END;
+    assigned := {};
+    DefiniteStatements(pd.statements, assigned);
+    l := locals;
+    WHILE l # NIL DO
+      IF (l.where = inFrame) & (l.copyFrom = 0) THEN
+        i := DefiniteIndex(l.obj.name);
+        IF (i >= 0) & ~(i IN mustClear) THEN l.clear := FALSE END
+      END;
+      l := l.next
+    END
+  END DefiniteAssignment;
+
+  (* The next longwords of the frame the entry clears, low..high-1 below
+     FP, from l on, which it leaves after them; FALSE when none is left.
+     They are those of every declared local DefiniteAssignment left to
+     clear, and of every temporary; a copied parameter is written after,
+     so its bytes, and any padding, need none. locals runs from the
+     lowest offset up, since NewLocal prepends each and the frame only
+     grows, so the ranges come in order, and those that meet or overlap
+     come as one; a local out of that order would only widen a range *)
+  PROCEDURE NextClearedRange(VAR l: Local; VAR low, high: LONGINT): BOOLEAN;
+    VAR lo, hi: LONGINT; found: BOOLEAN;
+  BEGIN
+    found := FALSE;
+    WHILE l # NIL DO
+      IF (l.where = inFrame) & (l.copyFrom = 0) & l.clear THEN
+        lo := l.offset DIV 4 * 4; hi := (l.offset + VaxTypes.Size(l.obj.type) + 3) DIV 4 * 4;
+        IF ~found THEN low := lo; high := hi; found := TRUE
+        ELSIF lo <= high THEN
+          IF lo < low THEN low := lo END;
+          IF hi > high THEN high := hi END
+        ELSE RETURN TRUE
+        END
+      END;
+      l := l.next
+    END;
+    RETURN found
+  END NextClearedRange;
+
   (* One procedure, appended to code: its entry - .ENTRY for an exported
      one, a local label and .WORD of the mask for a private or nested one
      (decided 2026-10-06, section 7) and always .ENTRY for a type-bound
@@ -6734,7 +7025,7 @@ MODULE VaxCodeGenerator;
         id: SyntaxTree.IdentDefNode; vd: SyntaxTree.VarDeclNode; pobj: SymbolTable.Object; l: Local;
         bodyFirst, bodyLast, symbolsFirst, symbolsLast: Instruction; i: INTEGER; off: LONGINT;
         text: ARRAY 600 OF CHAR; op: ARRAY 8 OF CHAR;
-        before: INTEGER;
+        before: INTEGER; low, high: LONGINT;
   BEGIN
     before := unsupportedCount;
     BeginBody;
@@ -6823,6 +7114,7 @@ MODULE VaxCodeGenerator;
       DescribeConstants(pd.declarations.constDecls, symbolsFirst, symbolsLast)
     END;
     localSize := (localSize + 3) DIV 4 * 4;
+    DefiniteAssignment(pd);
     StatementSeq(DeclarationInits(pd.declarations, pd.statements));
     VaxInstructions.SetPosition(pd.endLine, pd.endColumn);
     IF resultType # NIL THEN Trap(12, pd.endLine, pd.endColumn) ELSE Instruction0("RET") END;
@@ -6837,7 +7129,10 @@ MODULE VaxCodeGenerator;
     VaxInstructions.SetPosition(pd.line, pd.column);
     Add(VaxInstructions.RoutineBegin(path));
     IF symbolsFirst # NIL THEN last.next := symbolsFirst; last := symbolsLast END;
-    IF localSize > clearByCLR THEN used := used + {2 .. 5} END; (* MOVC5 *)
+    l := locals;
+    WHILE NextClearedRange(l, low, high) DO
+      IF high - low > clearByCLR THEN used := used + {2 .. 5} END (* MOVC5 *)
+    END;
     l := locals;
     WHILE l # NIL DO
       IF (l.copyFrom # 0) & ~IsSliceScalar(l.obj.type) THEN used := used + {2 .. 5} END; (* MOVC3 *)
@@ -6851,12 +7146,15 @@ MODULE VaxCodeGenerator;
     IF localSize + 4 * frameSlots > 0 THEN
       Instruction2("SUBL2", Literal(localSize + 4 * frameSlots), Reg(VaxInstructions.sp))
     END;
-    IF localSize > clearByCLR THEN
-      FillBytes(0, DeferredReg(VaxInstructions.sp), localSize, Displaced(-localSize, VaxInstructions.fp))
-    ELSE
-      off := -localSize;
-      WHILE off <= -8 DO Instruction1("CLRQ", Displaced(off, VaxInstructions.fp)); off := off + 8 END;
-      IF off < 0 THEN Instruction1("CLRL", Displaced(off, VaxInstructions.fp)) END
+    l := locals;
+    WHILE NextClearedRange(l, low, high) DO
+      IF high - low > clearByCLR THEN
+        FillBytes(0, DeferredReg(VaxInstructions.sp), high - low, Displaced(low, VaxInstructions.fp))
+      ELSE
+        off := low;
+        WHILE off <= high - 8 DO Instruction1("CLRQ", Displaced(off, VaxInstructions.fp)); off := off + 8 END;
+        IF off < high THEN Instruction1("CLRL", Displaced(off, VaxInstructions.fp)) END
+      END
     END;
     l := locals;
     WHILE l # NIL DO
