@@ -1653,8 +1653,24 @@ Those done while Phase 18 was current, 5-7, are in
       of every bit): `DIV 1` could be nothing, `MOD 1` a `CLRQ`.
     - The result goes to the dividend's register or a new one, never
       straight to the assignment's target, so a `MOVQ` may follow.
-    - Not yet measured: V1's PCA profile and guest timings after the
-      branch.
+
+    V1 on the guest at `971281fc` (2026-12-06, the same programs and
+    command file, two runs each, without the probe), against `37a882f1`:
+
+    | Program        | CPU before   | CPU after             | page faults                  | peak virtual pages |
+    |----------------|--------------|-----------------------|------------------------------|--------------------|
+    | hello          | 1.26, 1.33 s | 1.02, 0.62 s          | 3,114, 2,919 → 2,876, 3,358  | 8,290 → 8,288      |
+    | 400 functions  | 77.5, 76.6 s | 48.4, 46.0 s (-38%)   | 32,973, 34,006 → 34,139, 36,924 | 21,130 → 21,092 |
+    | 1000 functions | 216.4, 215.3 s | 139.2, 138.1 s (-36%) | 102,252, 103,288 → 107,744, 113,358 | 40,796 → 40,786 |
+
+    PCA, the 400-function program: 5,761 samples, not 9,087;
+    `POCRTL\POC_CMOD` (`DIVMOD`) 184 of them (3.2%), not 4,271 (47%);
+    `POCRTL` in all 465 (8.1%). `GarbageCollectedHeap` is now 65% (3,732
+    samples: `ChunkOf` 10.4%, `GetWord` 9.3%, `TakeFromFreeList` 6.3%,
+    `TraceBlock` 5.1%, `PutWord` 4.5%, `AllocateNow` 4.1%, `IsInUse`
+    3.7%, `MarkCandidate` 3.2%), then `VaxTypes.MultiplyByPrime` 3.2%,
+    nothing else over 3%. Hello's 44 samples are too few to rank. The
+    collector is next.
 
 ## Open design questions
 
