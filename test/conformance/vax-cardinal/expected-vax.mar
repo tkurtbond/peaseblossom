@@ -56,6 +56,20 @@
 ;;   G^ and their HUGEINT arguments as addresses of quadword copies;
 ;;   InStr.Done is read as a global byte (BLBS G^INSTR_DONE_...).
 ;;   Each module's key is the one its own expected file shows.
+;;
+;; Updated by Claude, 2026-12-06, for the user's review (PLAN.md,
+;; "Ongoing implementation enhancements", 21, candidate C; design
+;; section 8, "DIV and MOD"): a longword DIV or MOD by a constant power
+;; of two, 2^k, is in line, no longer DIVL3 and the floor correction.
+;; DIV is ASHL #-k, which rounds toward minus infinity as DIV does, and
+;; for a CARD32 also BICL2 of the k top bits the shift filled with the
+;; sign; MOD is BICL2 or BICL3 of the bits from k up, which leaves the
+;; low k bits, the floored remainder for a negative dividend too.
+;; Here the one change is Halve's CARD32 DIV 2 (line 37): ASHL #-1 and
+;; BICL2 #^X80000000 in place of the quadword shift (ASHQ #-1, since
+;; 971281fc, before which it was POC_HDIV), so the procedure no longer
+;; saves R2. The module's key (.IDENT), its line numbers and the rest
+;; are as reviewed before:
 ; cardinal, written by poc (doc/developer/vax-macro32-backend.md)
 	.TITLE	CARDINAL
 	.IDENT	/ef731fb7b7900f58/
@@ -374,14 +388,10 @@ L_5:
 	RET
 ; PROCEDURE Halve
 CARDINAL_HALVE_K9T67MJ3:
-	.WORD	^M<R2>
+	.WORD	^M<>
 ; line 37
-	MOVL	4(AP), R0
-	CLRL	R1
-	ASHQ	#-1, R0, R0
-	BICL2	#^X80000000, R1
-	MOVL	R0, R2
-	MOVL	R2, R0
+	ASHL	#-1, 4(AP), R0
+	BICL2	#^X80000000, R0
 	RET
 	PUSHL	#3
 	PUSHL	#38

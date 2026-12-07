@@ -256,6 +256,7 @@ test/conformance/vax-command-line/vax-command-line
 test/conformance/vax-platform/vax-platform
 test/conformance/vax-files/vax-files
 test/conformance/vax-collector/vax-collector
+test/conformance/vax-longword-divmod/vax-longword-divmod
 test/conformance/vax-widen-and-new/vax-widen-and-new
 test/conformance/llvm-real-constant-folding/llvm-real-constant-folding
 test/conformance/vax-shifts/vax-shifts

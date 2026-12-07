@@ -1,4 +1,4 @@
-! j = 0: i DIV j in line 22 (DIVW3, .mar line 92) gets the VAX's integer
+! j = 0: i DIV j in line 22 (DIVW3, .mar line 115) gets the VAX's integer
 ! divide-by-zero trap; i is 0 (-j) and l is 0
 DEPOSIT/WORD VAXINTEGERARITHMETIC\VAXINTEGERARITHMETIC_J_KQ3NBJDM = 0
 GO
