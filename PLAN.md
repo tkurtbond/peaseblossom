@@ -1739,7 +1739,7 @@ Those done while Phase 18 was current, 5-7, are in
       symbol kept in a table (`VaxTypes.MakeSymbol`, about 100 KB):
       about 90-95% of the hashing gone, perhaps 15-18% of poc's
       compile of itself on the guest. Done on the branch `hash-cache`
-      (2026-12-07; merged into `main` as `586ff564` and pushed):
+      (2026-12-07; merged into `main` as `586ff564` and pushed; rackhir and sadric, arm64, passed it):
       `RecordKey` takes the key already found for a path read (one poc
       has written is always hashed), and `MakeSymbol` keeps each symbol
       in a table of 1024 buckets; every key and mangled name unchanged.
@@ -1916,6 +1916,31 @@ Those done while Phase 18 was current, 5-7, are in
       `-opt 1` (at `-opt 2` it went only with the loop unrolled), and at
       `-opt 0`, 32-bit x86's default, every store stays. Decided (the
       user, 2026-12-06): H is done in the VAX back end only.
+
+    One candidate in the LLVM back end (added with the user,
+    2026-12-07):
+    - I: what a module does not export gets LLVM's `internal` linkage.
+      Now every procedure is a plain `define` (`EmitProcSignature`) and
+      every module variable a plain `global`, so each is a global
+      symbol of its object, where the VAX back end already makes a
+      private procedure a local label and a private variable a local
+      symbol. With `internal`, LLVM may inline a private procedure
+      into its callers and drop it, change its calling convention,
+      and drop a variable it can see is never read; in a `-fPIC`
+      object a call to it needs no PLT and cannot be interposed; and
+      the symbol tables and dynamic symbols of a shared library
+      shrink. Must stay global: a hidden type-bound procedure (an
+      extending module's type descriptor refers to it,
+      `llvm-type-descriptors-hidden-members-ir`), anything a module's
+      C part names (`GarbageCollectedHeap.c` calls the private
+      `GarbageCollectedHeap.AllocateFrom` by its name), so either
+      every symbol of a module with a C part stays global or only the
+      names its C part uses (perhaps `hidden` visibility rather than
+      `internal` there), and whatever the module table, the `-key`
+      and `-target` symbols, `_init` and the debugger need by name.
+      Check what `gdb` and `lldb` show for an internal procedure (the
+      `llvm-debug-info` fixture), and the size and speed of poc
+      itself and of the libraries, at `-opt 0` and 2.
 
     Planned next (the user, 2026-12-06), after the hash caches (done),
     A, B and D, and C (done): the run-wide interface cache (the "later, deeper"
