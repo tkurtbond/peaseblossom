@@ -1,0 +1,12 @@
+semantic OK, wrote LineOutput.mar
+semantic OK, wrote RealDigits.mar
+semantic OK, wrote FormattedText.mar
+semantic OK, wrote FormattedOutput.mar
+semantic OK, wrote Out.mar
+semantic OK, wrote longworddivmod.mar
+VAX MACRO-32 exit 0
+longworddivmod.mar matches expected-vax.mar
+LLVM build -O2 exit 0
+VAX build -O2 exit 0
+LLVM build -OC exit 0
+VAX build -OC exit 0

@@ -25,6 +25,20 @@
 ;;   it is the program's main module, the program's start,
 ;;   VAXINTEGERARITHMETIC_MAIN, which calls the initializer, returns
 ;;   SS$_NORMAL and is named by .END.
+;;
+;; Updated by Claude, 2026-12-06, for the user's review (PLAN.md,
+;; "Ongoing implementation enhancements", 21, candidate C; design
+;; section 8, "DIV and MOD"): a longword DIV or MOD by a constant power
+;; of two, 2^k, is in line, no longer DIVL3 and the floor correction.
+;; DIV is ASHL #-k, which rounds toward minus infinity as DIV does, and
+;; for a CARD32 also BICL2 of the k top bits the shift filled with the
+;; sign; MOD is BICL2 or BICL3 of the bits from k up, which leaves the
+;; low k bits, the floored remainder for a negative dividend too.
+;; Here the one change is l := l MOD 8, now BICL2 #^XFFFFFFF8 of the
+;; variable in place; the other DIVs and MODs divide by a variable or by
+;; a constant that is not a power of two, and keep the sequence above.
+;; The module's key (.IDENT), its line numbers and the rest are as
+;; reviewed before:
 ; VaxIntegerArithmetic, written by poc (doc/developer/vax-macro32-backend.md)
 	.TITLE	VAXINTEGERARITHMETIC
 	.IDENT	/d5b365c8e719dfed/
@@ -108,15 +122,7 @@ L_BODY:
 L_1:
 	MOVW	R0, VAXINTEGERARITHMETIC_I_KQ3NBJ03
 ; line 23
-	DIVL3	#8, VAXINTEGERARITHMETIC_L_KQ3NBK8S, R0
-	MULL3	R0, #8, R1
-	SUBL3	R1, VAXINTEGERARITHMETIC_L_KQ3NBK8S, R1
-	BEQL	L_2
-	XORL3	#8, R1, R0
-	BGEQ	L_2
-	ADDL2	#8, R1
-L_2:
-	MOVL	R1, VAXINTEGERARITHMETIC_L_KQ3NBK8S
+	BICL2	#^XFFFFFFF8, VAXINTEGERARITHMETIC_L_KQ3NBK8S
 	RET
 
 ; the module's key, which its importers refer to

@@ -3309,12 +3309,37 @@ MODULE VaxCodeGenerator;
     RETURN r
   END QuadDivModByPowerOfTwo;
 
+  (* a DIV 2^k or a MOD 2^k, a a longword of type t, floored, in one or two
+     instructions rather than DivMod's four and a branch (PLAN.md,
+     "Ongoing implementation enhancements", 21): DIV by ASHL #-k, which
+     rounds toward minus infinity as DIV does, and for an unsigned t the k
+     bits it filled with the sign cleared; MOD, a's low k bits for a signed
+     a too, by BICL3 of the bits above them *)
+  PROCEDURE LongDivModByPowerOfTwo(isDiv, unsigned: BOOLEAN; t: Types.Type; a, dest: Operand; k: INTEGER;
+                                   line, column: INTEGER): Operand;
+    VAR r: Operand;
+  BEGIN
+    r := Target(t, a, NIL, dest, line, column);
+    IF isDiv THEN
+      Instruction3("ASHL", Literal(-k), Specifier(a), Specifier(r));
+      IF unsigned & (k > 0) THEN Instruction2("BICL2", VaxInstructions.Hexadecimal({32 - k .. 31}), Specifier(r)) END
+    ELSIF Same(r, a) THEN
+      Instruction2("BICL2", VaxInstructions.Hexadecimal({k .. 31}), Specifier(r))
+    ELSE
+      Instruction3("BICL3", VaxInstructions.Hexadecimal({k .. 31}), Specifier(a), Specifier(r))
+    END;
+    Done(a, r);
+    r.type := t;
+    RETURN r
+  END LongDivModByPowerOfTwo;
+
   (* a DIV b or a MOD b of a CARD type t, a and b of it, unsigned, where
      truncation and flooring agree (section 20, proposal 3): a CARD8 or a
      CARD16 zero-extended to longwords, DIVL3, and the remainder by MULL3
      and SUBL3, the values being below 2^16 so that the signed divide is
-     the unsigned one; a CARD32 zero-extended to quadwords and divided by
-     POC_HDIV or POC_HMOD, exact for values below 2^32, its result the low
+     the unsigned one; a CARD32 by a power of two in place
+     (LongDivModByPowerOfTwo), by any other divisor zero-extended to
+     quadwords and divided by POC_HDIV or POC_HMOD, exact for values below 2^32, its result the low
      longword; a CARD64 by POC_CDIV or POC_CMOD. A zero divisor is the
      VAX's divide-by-zero trap, as for the signed types. *)
   PROCEDURE CardDivMod(isDiv: BOOLEAN; t: Types.Type; a, b: Operand; line, column: INTEGER): Operand;
@@ -3328,6 +3353,9 @@ MODULE VaxCodeGenerator;
       IF isDiv THEN RETURN QuadRuntime("POC_CDIV", t, a, b, line, column)
       ELSE RETURN QuadRuntime("POC_CMOD", t, a, b, line, column)
       END
+    ELSIF (Suffix(t) = "L") & (k >= 0) THEN
+      Release(b);
+      RETURN LongDivModByPowerOfTwo(isDiv, TRUE, t, a, NIL, k, line, column)
     ELSIF Suffix(t) = "L" THEN
       a := InRegister(Widen(a, Types.Card64, line, column), line, column);
       b := Widen(b, Types.Card64, line, column);
@@ -3761,6 +3789,9 @@ MODULE VaxCodeGenerator;
       ELSIF op = Lexer.plus THEN RETURN Arithmetic("ADD", TRUE, t, a, b, dest, e.line, e.column)
       ELSIF op = Lexer.minus THEN RETURN Arithmetic("SUB", FALSE, t, a, b, dest, e.line, e.column)
       ELSIF op = Lexer.times THEN RETURN Arithmetic("MUL", TRUE, t, a, b, dest, e.line, e.column)
+      ELSIF ((op = Lexer.divKeyword) OR (op = Lexer.modKeyword)) & (Suffix(t) = "L") & (PowerOfTwo(b) >= 0) THEN
+        k := PowerOfTwo(b); Release(b);
+        RETURN LongDivModByPowerOfTwo(op = Lexer.divKeyword, FALSE, t, a, dest, k, e.line, e.column)
       ELSIF op = Lexer.divKeyword THEN RETURN DivMod(TRUE, t, a, b, e.line, e.column)
       ELSIF op = Lexer.modKeyword THEN RETURN DivMod(FALSE, t, a, b, e.line, e.column)
       END

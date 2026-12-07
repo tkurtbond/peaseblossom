@@ -614,6 +614,12 @@ Proposals, by construct:
   in hardware** - "a divide-by-zero trap is forced after the execution of
   an integer ... division instruction that has a zero divisor" (MACRO
   8.4.1) - which matches poc's promise that `x DIV 0` ends the program.
+  By a constant power of two 2^k (since 2026-12-06; `PLAN.md`, "Ongoing
+  implementation enhancements", 21), a longword's or a quadword's `DIV`
+  is `ASHL #-k` or `ASHQ #-k`, which round toward minus infinity as
+  `DIV` does, and its `MOD`, the low k bits for a negative dividend too,
+  is `BICL3` of the bits above them; for a CARD the bits `DIV`'s shift
+  filled with the sign are cleared.
 - **Comparisons and `BOOLEAN`**: `CMPx` then a conditional branch; a
   `BOOLEAN` value is a byte 0 or 1. `&` and `OR` short-circuit with
   branches. Done (step 3), as a value: `CLRB` a register, `CMPx` (`TSTx`
@@ -4887,7 +4893,9 @@ follows this, as its own step (the plan agreed with the user,
      without its floor correction. The values are below 2^16, so the
      signed divide is the unsigned one; the result is of the CARD's own
      size.
-   - A `CARD32`: both zero-extended to quadwords and divided by
+   - A `CARD32` by a constant power of two: `ASHL` or `BICL3` in place,
+     as for the signed types (section 8, "`DIV` and `MOD`").
+   - Any other `CARD32`: both zero-extended to quadwords and divided by
      `POC_HDIV` or `POC_HMOD`, whose 64-bit signed division is exact for
      values below 2^32; the result is the low longword. `EDIV`, the only
      divide taking a quadword, is signed in its divisor and overflows
