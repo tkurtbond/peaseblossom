@@ -1,0 +1,46 @@
+RESULT HELLO-A-1 cpu=339 flt=2250 vpeak=7783 wspeak=2754 start= 8-DEC-2026 02:40:12.93 end= 8-DEC-2026 02:40:16.39 status=%X00000001
+RESULT BENCHS-A-1 cpu=2252 flt=12573 vpeak=12442 wspeak=7572 start= 8-DEC-2026 02:40:16.41 end= 8-DEC-2026 02:40:39.07 status=%X00000001
+RESULT BENCHO-A-1 cpu=8872 flt=65089 vpeak=29735 wspeak=22749 start= 8-DEC-2026 02:40:39.09 end= 8-DEC-2026 02:42:08.36 status=%X00000001
+RESULT HELLO-B-1 cpu=13 flt=4354 vpeak=8860 wspeak=2660 start= 8-DEC-2026 02:42:08.42 end= 8-DEC-2026 02:42:08.59 status=%X00000001
+RESULT BENCHS-B-1 cpu=402 flt=26232 vpeak=12148 wspeak=5845 start= 8-DEC-2026 02:42:08.60 end= 8-DEC-2026 02:42:12.97 status=%X00000001
+RESULT BENCHO-B-1 cpu=1623 flt=133946 vpeak=24051 wspeak=13613 start= 8-DEC-2026 02:42:12.99 end= 8-DEC-2026 02:42:29.76 status=%X00000001
+RESULT HELLO-B-2 cpu=33 flt=4339 vpeak=8860 wspeak=2449 start= 8-DEC-2026 02:42:30.00 end= 8-DEC-2026 02:42:30.48 status=%X00000001
+RESULT BENCHS-B-2 cpu=391 flt=27576 vpeak=12148 wspeak=5480 start= 8-DEC-2026 02:42:30.51 end= 8-DEC-2026 02:42:34.56 status=%X00000001
+RESULT BENCHO-B-2 cpu=1633 flt=138041 vpeak=24051 wspeak=13326 start= 8-DEC-2026 02:42:34.58 end= 8-DEC-2026 02:42:51.47 status=%X00000001
+RESULT HELLO-A-2 cpu=338 flt=2414 vpeak=7783 wspeak=2825 start= 8-DEC-2026 02:42:51.65 end= 8-DEC-2026 02:42:55.08 status=%X00000001
+RESULT BENCHS-A-2 cpu=2252 flt=12745 vpeak=12442 wspeak=7544 start= 8-DEC-2026 02:42:55.09 end= 8-DEC-2026 02:43:17.79 status=%X00000001
+RESULT BENCHO-A-2 cpu=8851 flt=56974 vpeak=29735 wspeak=22730 start= 8-DEC-2026 02:43:17.81 end= 8-DEC-2026 02:44:46.93 status=%X00000001
+RESULT HELLO-A-3 cpu=338 flt=2626 vpeak=7783 wspeak=2655 start= 8-DEC-2026 02:44:47.00 end= 8-DEC-2026 02:44:50.48 status=%X00000001
+RESULT BENCHS-A-3 cpu=2251 flt=12974 vpeak=12442 wspeak=7540 start= 8-DEC-2026 02:44:50.49 end= 8-DEC-2026 02:45:13.17 status=%X00000001
+RESULT BENCHO-A-3 cpu=8875 flt=66502 vpeak=29735 wspeak=22715 start= 8-DEC-2026 02:45:13.19 end= 8-DEC-2026 02:46:42.51 status=%X00000001
+RESULT HELLO-B-3 cpu=12 flt=4346 vpeak=8860 wspeak=2510 start= 8-DEC-2026 02:46:42.55 end= 8-DEC-2026 02:46:42.70 status=%X00000001
+RESULT BENCHS-B-3 cpu=409 flt=25465 vpeak=12148 wspeak=5597 start= 8-DEC-2026 02:46:42.71 end= 8-DEC-2026 02:46:47.10 status=%X00000001
+RESULT BENCHO-B-3 cpu=1626 flt=128678 vpeak=24051 wspeak=13585 start= 8-DEC-2026 02:46:47.12 end= 8-DEC-2026 02:47:04.04 status=%X00000001
+poc 0.17.0 (5927bcaa)
+target vax-dec-vms, size model -O2
+
+Directory DUA1:[USERS.POC]
+
+BRA.EXE;1               617
+
+Total of 1 file, 617 blocks.
+poc 0.17.0 (f2d9c448-dirty)
+target vax-dec-vms, size model -O2
+
+Directory DUA1:[USERS.POC]
+
+BRB.EXE;1               574
+
+Total of 1 file, 574 blocks.
+681074
+RESULT RUN-A-1 cpu=3717 flt=45 vpeak=4461 wspeak=941 start= 8-DEC-2026 02:48:55.59 end= 8-DEC-2026 02:49:32.76 status=%X00000001
+681074
+RESULT RUN-B-1 cpu=3501 flt=45 vpeak=4418 wspeak=898 start= 8-DEC-2026 02:49:32.77 end= 8-DEC-2026 02:50:07.80 status=%X00000001
+681074
+RESULT RUN-B-2 cpu=3504 flt=45 vpeak=4418 wspeak=898 start= 8-DEC-2026 02:50:07.82 end= 8-DEC-2026 02:50:42.86 status=%X00000001
+681074
+RESULT RUN-A-2 cpu=3657 flt=45 vpeak=4461 wspeak=941 start= 8-DEC-2026 02:50:42.88 end= 8-DEC-2026 02:51:19.45 status=%X00000001
+681074
+RESULT RUN-A-3 cpu=3668 flt=45 vpeak=4461 wspeak=941 start= 8-DEC-2026 02:51:19.46 end= 8-DEC-2026 02:51:56.14 status=%X00000001
+681074
+RESULT RUN-B-3 cpu=3502 flt=45 vpeak=4418 wspeak=898 start= 8-DEC-2026 02:51:56.16 end= 8-DEC-2026 02:52:31.18 status=%X00000001

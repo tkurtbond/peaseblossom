@@ -1,0 +1,191 @@
+config	kind	run	status	elapsed	cpu	maxrss_kb	output
+gcc -O0	hello	1	0	0.02	0.01	23888	
+gcc -O0	hello	2	0	0.0	0.0	23684	
+gcc -O0	hello	3	0	0.0	0.0	23936	
+gcc -O0	compile	1	0	0.36	0.35000000000000003	75684	
+gcc -O0	compile	2	0	0.37	0.35000000000000003	75744	
+gcc -O0	compile	3	0	0.37	0.35000000000000003	75960	
+gcc -O0	build	1	0	0.37	0.36000000000000004	75724	
+gcc -O0	run	1	1	6.62	6.6	1956	701074
+gcc -O0	run	2	1	6.62	6.61	1956	701074
+gcc -O0	run	3	1	6.66	6.64	1756	701074
+gcc -O2	hello	1	0	0.01	0.0	26996	
+gcc -O2	hello	2	0	0.0	0.0	26504	
+gcc -O2	hello	3	0	0.0	0.0	26812	
+gcc -O2	compile	1	0	3.24	3.2	150436	
+gcc -O2	compile	2	0	3.22	3.19	150288	
+gcc -O2	compile	3	0	3.19	3.17	150404	
+gcc -O2	build	1	0	3.58	3.54	191904	
+gcc -O2	run	1	1	3.0	2.99	1948	701074
+gcc -O2	run	2	1	2.97	2.97	2004	701074
+gcc -O2	run	3	1	2.96	2.96	1956	701074
+clang -O0	hello	1	0	0.01	0.0	80804	
+clang -O0	hello	2	0	0.01	0.0	80880	
+clang -O0	hello	3	0	0.01	0.0	80824	
+clang -O0	compile	1	0	0.06	0.04	91696	
+clang -O0	compile	2	0	0.05	0.04	91624	
+clang -O0	compile	3	0	0.05	0.04	91632	
+clang -O0	build	1	0	0.06	0.060000000000000005	90528	
+clang -O0	run	1	1	11.28	11.26	1956	701074
+clang -O0	run	2	1	11.21	11.19	1756	701074
+clang -O0	run	3	1	11.19	11.16	1948	701074
+clang -O2	hello	1	0	0.01	0.0	87768	
+clang -O2	hello	2	0	0.01	0.0	87652	
+clang -O2	hello	3	0	0.01	0.0	87748	
+clang -O2	compile	1	0	2.06	2.04	129028	
+clang -O2	compile	2	0	2.11	2.0799999999999996	128888	
+clang -O2	compile	3	0	2.07	2.05	128752	
+clang -O2	build	1	0	5.6	5.56	128808	
+clang -O2	run	1	1	4.25	4.24	1956	701074
+clang -O2	run	2	1	4.24	4.23	1956	701074
+clang -O2	run	3	1	4.22	4.2	1948	701074
+g++ -O0	hello	1	0	0.18	0.15	84752	
+g++ -O0	hello	2	0	0.15	0.14	85016	
+g++ -O0	hello	3	0	0.15	0.14	84768	
+g++ -O0	compile	1	0	0.55	0.52	138048	
+g++ -O0	compile	2	0	0.54	0.52	138300	
+g++ -O0	compile	3	0	0.54	0.52	138320	
+g++ -O0	build	1	0	0.56	0.54	138072	
+g++ -O0	run	1	0	6.71	6.69	3940	701074
+g++ -O0	run	2	0	6.65	6.63	3944	701074
+g++ -O0	run	3	0	6.59	6.57	3872	701074
+g++ -O2	hello	1	0	0.15	0.13999999999999999	86824	
+g++ -O2	hello	2	0	0.15	0.14	86964	
+g++ -O2	hello	3	0	0.15	0.13999999999999999	87100	
+g++ -O2	compile	1	0	3.42	3.38	214392	
+g++ -O2	compile	2	0	3.46	3.43	214308	
+g++ -O2	compile	3	0	3.44	3.4099999999999997	214240	
+g++ -O2	build	1	0	3.76	3.73	255548	
+g++ -O2	run	1	0	2.92	2.91	3880	701074
+g++ -O2	run	2	0	2.91	2.9	3880	701074
+g++ -O2	run	3	0	2.9	2.89	3880	701074
+clang++ -O0	hello	1	0	0.1	0.09	103520	
+clang++ -O0	hello	2	0	0.1	0.09	103552	
+clang++ -O0	hello	3	0	0.1	0.09	103484	
+clang++ -O0	compile	1	0	0.15	0.13	112484	
+clang++ -O0	compile	2	0	0.15	0.13	112556	
+clang++ -O0	compile	3	0	0.15	0.13	112496	
+clang++ -O0	build	1	0	0.18	0.16	111984	
+clang++ -O0	run	1	0	11.2	11.17	3772	701074
+clang++ -O0	run	2	0	11.12	11.09	3880	701074
+clang++ -O0	run	3	0	11.15	11.13	3776	701074
+clang++ -O2	hello	1	0	0.1	0.09	110664	
+clang++ -O2	hello	2	0	0.1	0.09	110596	
+clang++ -O2	hello	3	0	0.1	0.09	110440	
+clang++ -O2	compile	1	0	4.29	4.26	138504	
+clang++ -O2	compile	2	0	4.28	4.25	138508	
+clang++ -O2	compile	3	0	4.29	4.26	138512	
+clang++ -O2	build	1	0	5.71	5.67	138248	
+clang++ -O2	run	1	0	4.13	4.11	3840	701074
+clang++ -O2	run	2	0	4.12	4.11	3788	701074
+clang++ -O2	run	3	0	4.11	4.09	3908	701074
+GNAT -O0	hello	1	0	0.04	0.02	36860	
+GNAT -O0	hello	2	0	0.01	0.01	37192	
+GNAT -O0	hello	3	0	0.01	0.01	37444	
+GNAT -O0	compile	1	0	0.69	0.68	135700	
+GNAT -O0	compile	2	0	0.7	0.68	135708	
+GNAT -O0	compile	3	0	0.7	0.68	135644	
+GNAT -O0	build	1	0	0.77	0.7200000000000001	138712	
+GNAT -O0	run	1	0	12.47	12.42	1952	701074
+GNAT -O0	run	2	0	12.35	12.3	1976	701074
+GNAT -O0	run	3	0	12.31	12.26	1952	701074
+GNAT -O2	hello	1	0	0.02	0.01	39160	
+GNAT -O2	hello	2	0	0.01	0.0	39160	
+GNAT -O2	hello	3	0	0.01	0.01	39444	
+GNAT -O2	compile	1	0	4.08	4.04	224796	
+GNAT -O2	compile	2	0	4.09	4.05	224740	
+GNAT -O2	compile	3	0	4.08	4.04	224680	
+GNAT -O2	build	1	0	4.15	4.11	226348	
+GNAT -O2	run	1	0	3.26	3.25	1948	701074
+GNAT -O2	run	2	0	3.25	3.24	1984	701074
+GNAT -O2	run	3	0	3.28	3.27	1956	701074
+GNAT -O2 -gnatp	hello	1	0	0.01	0.01	38868	
+GNAT -O2 -gnatp	hello	2	0	0.01	0.01	38580	
+GNAT -O2 -gnatp	hello	3	0	0.01	0.01	38896	
+GNAT -O2 -gnatp	compile	1	0	3.77	3.73	229928	
+GNAT -O2 -gnatp	compile	2	0	3.7	3.66	230244	
+GNAT -O2 -gnatp	compile	3	0	3.69	3.6599999999999997	230208	
+GNAT -O2 -gnatp	build	1	0	3.81	3.78	235620	
+GNAT -O2 -gnatp	run	1	0	3.04	3.03	1956	701074
+GNAT -O2 -gnatp	run	2	0	3.01	3.0	1952	701074
+GNAT -O2 -gnatp	run	3	0	3.03	3.02	1952	701074
+gm2 -O0	hello	1	0	0.03	0.01	24764	
+gm2 -O0	hello	2	0	0.0	0.0	24532	
+gm2 -O0	hello	3	0	0.0	0.0	24452	
+gm2 -O0	compile	1	0	3.11	3.09	255072	
+gm2 -O0	compile	2	0	3.1	3.08	254880	
+gm2 -O0	compile	3	0	3.08	3.06	257608	
+gm2 -O0	build	1	0	3.61	3.56	279592	
+gm2 -O0	run	1	0	7.57	7.55	4928	701074
+gm2 -O0	run	2	0	7.56	7.54	4868	701074
+gm2 -O0	run	3	0	7.6	7.57	5140	701074
+gm2 -O2	hello	1	0	0.01	0.0	27396	
+gm2 -O2	hello	2	0	0.01	0.0	27100	
+gm2 -O2	hello	3	0	0.01	0.0	27356	
+gm2 -O2	compile	1	0	6.28	6.23	460232	
+gm2 -O2	compile	2	0	6.23	6.18	459828	
+gm2 -O2	compile	3	0	6.23	6.19	460436	
+gm2 -O2	build	1	0	6.81	6.760000000000001	501372	
+gm2 -O2	run	1	0	3.49	3.48	4964	701074
+gm2 -O2	run	2	0	3.48	3.47	4956	701074
+gm2 -O2	run	3	0	3.49	3.48	4888	701074
+gfortran -O0	hello	1	0	0.03	0.0	28424	
+gfortran -O0	hello	2	0	0.0	0.0	29012	
+gfortran -O0	hello	3	0	0.0	0.0	28544	
+gfortran -O0	compile	1	0	0.51	0.5	97560	
+gfortran -O0	compile	2	0	0.52	0.51	97220	
+gfortran -O0	compile	3	0	0.52	0.5	97220	
+gfortran -O0	build	1	0	0.55	0.53	97224	
+gfortran -O0	run	1	0	7.0	6.98	2500	701074
+gfortran -O0	run	2	0	7.0	6.98	2732	701074
+gfortran -O0	run	3	0	6.99	6.97	2732	701074
+gfortran -O2	hello	1	0	0.01	0.0	30904	
+gfortran -O2	hello	2	0	0.0	0.0	30860	
+gfortran -O2	hello	3	0	0.0	0.0	31220	
+gfortran -O2	compile	1	0	3.55	3.51	184816	
+gfortran -O2	compile	2	0	3.52	3.4899999999999998	184516	
+gfortran -O2	compile	3	0	3.49	3.4499999999999997	184904	
+gfortran -O2	build	1	0	3.52	3.48	185936	
+gfortran -O2	run	1	0	3.02	3.01	2832	701074
+gfortran -O2	run	2	0	3.03	3.02	2772	701074
+gfortran -O2	run	3	0	3.03	3.02	2764	701074
+lfortran	hello	1	0	0.02	0.0	38196	
+lfortran	hello	2	0	0.0	0.0	38424	
+lfortran	hello	3	0	0.0	0.0	39096	
+lfortran	compile	1	0	1.54	1.51	102772	
+lfortran	compile	2	0	1.55	1.54	102504	
+lfortran	compile	3	0	1.56	1.54	102460	
+lfortran	build	1	0	1.62	1.59	102320	
+lfortran	run	1	0	12.69	12.65	2824	701074
+lfortran	run	2	0	12.49	12.45	3064	701074
+lfortran	run	3	0	12.57	12.52	2812	701074
+lfortran --fast	hello	1	0	0.0	0.0	41264	
+lfortran --fast	hello	2	0	0.0	0.0	41476	
+lfortran --fast	hello	3	0	0.0	0.0	41284	
+lfortran --fast	compile	1	0	3.83	3.7899999999999996	131888	
+lfortran --fast	compile	2	0	3.81	3.78	132020	
+lfortran --fast	compile	3	0	3.87	3.84	131812	
+lfortran --fast	build	1	0	3.98	3.95	132004	
+lfortran --fast	run	1	0	4.69	4.68	2564	701074
+lfortran --fast	run	2	0	4.68	4.67	2504	701074
+lfortran --fast	run	3	0	4.71	4.69	2884	701074
+poc -opt 0	hello	1	0	0.03	0.02	68700	
+poc -opt 0	hello	2	0	0.02	0.01	68780	
+poc -opt 0	hello	3	0	0.02	0.01	68708	
+poc -opt 0	compile	1	0	0.33	0.32	96052	
+poc -opt 0	compile	2	0	0.34	0.32	96052	
+poc -opt 0	compile	3	0	0.34	0.33	96040	
+poc -opt 0	build	1	0	0.34	0.31999999999999995	98152	
+poc -opt 0	run	1	0	22.41	22.36	2180	701074
+poc -opt 0	run	2	0	22.44	22.39	2168	701074
+poc -opt 0	run	3	0	22.29	22.25	2160	701074
+poc -opt 2	hello	1	0	0.02	0.01	76080	
+poc -opt 2	hello	2	0	0.02	0.01	76136	
+poc -opt 2	hello	3	0	0.02	0.01	76308	
+poc -opt 2	compile	1	0	1.96	1.93	114648	
+poc -opt 2	compile	2	0	1.99	1.96	114640	
+poc -opt 2	compile	3	0	1.96	1.94	114644	
+poc -opt 2	build	1	0	1.95	1.93	114080	
+poc -opt 2	run	1	0	5.56	5.54	1956	701074
+poc -opt 2	run	2	0	5.57	5.55	2280	701074
+poc -opt 2	run	3	0	5.66	5.64	2188	701074

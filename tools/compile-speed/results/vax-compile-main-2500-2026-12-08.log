@@ -1,0 +1,107 @@
+%TYPE-W-SEARCHFAIL, error searching for DUA1:[USERS.POC]BENCHO.COM;
+-RMS-E-FNF, file not found
+%DCL-E-OPENIN, error opening DUA1:[USERS.POC]BENCHO.COM; as input
+-RMS-E-FNF, file not found
+
+Directory DUA1:[USERS.POC]
+
+BENCHO.MOD;1        
+
+Total of 1 file.
+OUT POC
+%DCL-W-ACTIMAGE, error activating image BENCHO
+-CLI-E-IMAGEFNF, image file not found DUA1:[USERS.POC]BENCHO.EXE;
+%DELETE-W-SEARCHFAIL, error searching for DUA1:[USERS.POC]BENCHO.OBJ;*
+-RMS-E-FNF, file not found
+%DELETE-W-SEARCHFAIL, error searching for DUA1:[USERS.POC]BENCHO.SYM;*
+-RMS-E-FNF, file not found
+%DELETE-W-SEARCHFAIL, error searching for DUA1:[USERS.POC]BENCHO.EXE;*
+-RMS-E-FNF, file not found
+%DELETE-W-SEARCHFAIL, error searching for DUA1:[USERS.POC]BENCHO.COM;*
+-RMS-E-FNF, file not found
+RESULT HELLO-POC-1 cpu=82 flt=4512 vpeak=8860 wspeak=2898 start= 8-DEC-2026 02:23:32.37 end= 8-DEC-2026 02:23:33.42 status=%X00000001
+RESULT HELLO-CC-1 cpu=5 flt=488 vpeak=5917 wspeak=1630 start= 8-DEC-2026 02:23:33.44 end= 8-DEC-2026 02:23:33.49 status=%X10B90001
+RESULT HELLO-CCNOOPT-1 cpu=2 flt=385 vpeak=5866 wspeak=1696 start= 8-DEC-2026 02:23:33.51 end= 8-DEC-2026 02:23:33.55 status=%X10B90001
+RESULT HELLO-FORTRAN-1 cpu=0 flt=255 vpeak=5038 wspeak=1200 start= 8-DEC-2026 02:23:33.58 end= 8-DEC-2026 02:23:33.61 status=%X106A0001
+RESULT HELLO-FORTRANNOOPT-1 cpu=1 flt=253 vpeak=5038 wspeak=1199 start= 8-DEC-2026 02:23:33.63 end= 8-DEC-2026 02:23:33.67 status=%X106A0001
+RESULT HELLO-BASIC-1 cpu=3 flt=227 vpeak=6811 wspeak=1483 start= 8-DEC-2026 02:23:33.69 end= 8-DEC-2026 02:23:33.73 status=%X10898009
+RESULT BENCH-POC-1 cpu=387 flt=27302 vpeak=12148 wspeak=5501 start= 8-DEC-2026 02:23:33.75 end= 8-DEC-2026 02:23:37.80 status=%X00000001
+RESULT BENCH-CC-1 cpu=205 flt=10925 vpeak=10653 wspeak=3560 start= 8-DEC-2026 02:23:37.82 end= 8-DEC-2026 02:23:39.92 status=%X10B90001
+RESULT BENCH-CCNOOPT-1 cpu=130 flt=5249 vpeak=8443 wspeak=3110 start= 8-DEC-2026 02:23:39.94 end= 8-DEC-2026 02:23:41.32 status=%X10B90001
+RESULT BENCH-FORTRAN-1 cpu=91 flt=416 vpeak=5202 wspeak=1420 start= 8-DEC-2026 02:23:41.34 end= 8-DEC-2026 02:23:42.30 status=%X106A0001
+RESULT BENCH-FORTRANNOOPT-1 cpu=96 flt=418 vpeak=5202 wspeak=1420 start= 8-DEC-2026 02:23:42.32 end= 8-DEC-2026 02:23:43.37 status=%X106A0001
+RESULT BENCH-BASIC-1 cpu=123 flt=843 vpeak=7293 wspeak=1985 start= 8-DEC-2026 02:23:43.39 end= 8-DEC-2026 02:23:44.65 status=%X10898009
+RESULT HELLO-POC-2 cpu=20 flt=4245 vpeak=8860 wspeak=2510 start= 8-DEC-2026 02:23:44.67 end= 8-DEC-2026 02:23:44.92 status=%X00000001
+RESULT HELLO-CC-2 cpu=5 flt=487 vpeak=5917 wspeak=1705 start= 8-DEC-2026 02:23:44.94 end= 8-DEC-2026 02:23:44.99 status=%X10B90001
+RESULT HELLO-CCNOOPT-2 cpu=2 flt=385 vpeak=5866 wspeak=1696 start= 8-DEC-2026 02:23:45.01 end= 8-DEC-2026 02:23:45.05 status=%X10B90001
+RESULT HELLO-FORTRAN-2 cpu=0 flt=255 vpeak=5038 wspeak=1200 start= 8-DEC-2026 02:23:45.08 end= 8-DEC-2026 02:23:45.11 status=%X106A0001
+RESULT HELLO-FORTRANNOOPT-2 cpu=2 flt=253 vpeak=5038 wspeak=1199 start= 8-DEC-2026 02:23:45.13 end= 8-DEC-2026 02:23:45.17 status=%X106A0001
+RESULT HELLO-BASIC-2 cpu=2 flt=227 vpeak=6811 wspeak=1483 start= 8-DEC-2026 02:23:45.19 end= 8-DEC-2026 02:23:45.23 status=%X10898009
+RESULT BENCH-POC-2 cpu=423 flt=27394 vpeak=12148 wspeak=5454 start= 8-DEC-2026 02:23:45.25 end= 8-DEC-2026 02:23:49.66 status=%X00000001
+RESULT BENCH-CC-2 cpu=204 flt=11388 vpeak=10653 wspeak=3560 start= 8-DEC-2026 02:23:49.67 end= 8-DEC-2026 02:23:51.78 status=%X10B90001
+RESULT BENCH-CCNOOPT-2 cpu=128 flt=5585 vpeak=8443 wspeak=2960 start= 8-DEC-2026 02:23:51.80 end= 8-DEC-2026 02:23:53.15 status=%X10B90001
+RESULT BENCH-FORTRAN-2 cpu=99 flt=416 vpeak=5202 wspeak=1420 start= 8-DEC-2026 02:23:53.17 end= 8-DEC-2026 02:23:54.23 status=%X106A0001
+RESULT BENCH-FORTRANNOOPT-2 cpu=94 flt=418 vpeak=5202 wspeak=1420 start= 8-DEC-2026 02:23:54.26 end= 8-DEC-2026 02:23:55.24 status=%X106A0001
+RESULT BENCH-BASIC-2 cpu=130 flt=846 vpeak=7293 wspeak=1971 start= 8-DEC-2026 02:23:55.27 end= 8-DEC-2026 02:23:56.60 status=%X10898009
+RESULT HELLO-POC-3 cpu=20 flt=4952 vpeak=8860 wspeak=2360 start= 8-DEC-2026 02:23:56.62 end= 8-DEC-2026 02:23:56.86 status=%X00000001
+RESULT HELLO-CC-3 cpu=2 flt=485 vpeak=5917 wspeak=1724 start= 8-DEC-2026 02:23:56.88 end= 8-DEC-2026 02:23:56.92 status=%X10B90001
+RESULT HELLO-CCNOOPT-3 cpu=3 flt=385 vpeak=5866 wspeak=1696 start= 8-DEC-2026 02:23:56.94 end= 8-DEC-2026 02:23:56.99 status=%X10B90001
+RESULT HELLO-FORTRAN-3 cpu=1 flt=255 vpeak=5038 wspeak=1200 start= 8-DEC-2026 02:23:57.01 end= 8-DEC-2026 02:23:57.04 status=%X106A0001
+RESULT HELLO-FORTRANNOOPT-3 cpu=1 flt=253 vpeak=5038 wspeak=1199 start= 8-DEC-2026 02:23:57.06 end= 8-DEC-2026 02:23:57.09 status=%X106A0001
+RESULT HELLO-BASIC-3 cpu=3 flt=227 vpeak=6811 wspeak=1483 start= 8-DEC-2026 02:23:57.11 end= 8-DEC-2026 02:23:57.14 status=%X10898009
+RESULT BENCH-POC-3 cpu=424 flt=23503 vpeak=12148 wspeak=5749 start= 8-DEC-2026 02:23:57.16 end= 8-DEC-2026 02:24:01.53 status=%X00000001
+RESULT BENCH-CC-3 cpu=205 flt=11534 vpeak=10653 wspeak=3560 start= 8-DEC-2026 02:24:01.55 end= 8-DEC-2026 02:24:03.66 status=%X10B90001
+RESULT BENCH-CCNOOPT-3 cpu=122 flt=5854 vpeak=8443 wspeak=2829 start= 8-DEC-2026 02:24:03.68 end= 8-DEC-2026 02:24:04.99 status=%X10B90001
+RESULT BENCH-FORTRAN-3 cpu=105 flt=416 vpeak=5202 wspeak=1420 start= 8-DEC-2026 02:24:05.01 end= 8-DEC-2026 02:24:06.15 status=%X106A0001
+RESULT BENCH-FORTRANNOOPT-3 cpu=86 flt=418 vpeak=5202 wspeak=1420 start= 8-DEC-2026 02:24:06.18 end= 8-DEC-2026 02:24:07.12 status=%X106A0001
+RESULT BENCH-BASIC-3 cpu=127 flt=849 vpeak=7293 wspeak=1964 start= 8-DEC-2026 02:24:07.15 end= 8-DEC-2026 02:24:08.50 status=%X10898009
+
+Directory DUA1:[USERS.POC]
+
+BENCHB.BAS;1            138
+BENCHB.OBJ;3            197
+BENCHB.OBJ;2            197
+BENCHB.OBJ;1            197
+BENCHC.C;1              109
+BENCHC.OBJ;6             76
+BENCHC.OBJ;5             60
+BENCHC.OBJ;4             76
+BENCHF.FOR;1            152
+BENCHF.OBJ;6            120
+BENCHF.OBJ;5            115
+BENCHF.OBJ;4            120
+BENCHO.MOD;1            104
+BENCHO.OBJ;3            137
+BENCHO.OBJ;2            137
+BENCHO.OBJ;1            137
+BENCHO.SYM;3              1
+BENCHO.SYM;2              1
+BENCHO.SYM;1              1
+HELLOB.BAS;1              1
+HELLOB.OBJ;3              2
+HELLOB.OBJ;2              2
+HELLOB.OBJ;1              2
+HELLOC.C;1                1
+HELLOC.OBJ;6              1
+HELLOC.OBJ;5              1
+HELLOC.OBJ;4              1
+HELLOF.FOR;1              1
+HELLOF.OBJ;6              1
+HELLOF.OBJ;5              1
+HELLOF.OBJ;4              1
+HELLOO.MOD;1              1
+HELLOO.OBJ;3              2
+HELLOO.OBJ;2              2
+HELLOO.OBJ;1              2
+HELLOO.SYM;3              1
+HELLOO.SYM;2              1
+HELLOO.SYM;1              1
+
+Total of 38 files, 2100 blocks.
+
+Directory DUA1:[USERS.POC]
+
+BENCHB.BAS;1        BENCHC.C;1          BENCHF.FOR;1        BENCHO.MOD;1       
+HELLOB.BAS;1        HELLOC.C;1          HELLOF.FOR;1        HELLOO.MOD;1       
+
+Total of 8 files.

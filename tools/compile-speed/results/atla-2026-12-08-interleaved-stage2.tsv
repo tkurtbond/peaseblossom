@@ -1,0 +1,36 @@
+A	1	hello -opt 2	0.020	76092
+A	1	bench -emit-llvm-ir	0.140	52248
+A	1	bench -opt 0	0.330	96080
+A	1	bench -opt 2	1.980	114372
+A	1	run -opt 0	22.840	701074
+A	1	run -opt 2	5.750	701074
+B	1	hello -opt 2	0.010	76128
+B	1	bench -emit-llvm-ir	0.130	51980
+B	1	bench -opt 0	0.290	95572
+B	1	bench -opt 2	20.060	131100
+B	1	run -opt 0	22.640	701074
+B	1	run -opt 2	4.950	701074
+B	2	hello -opt 2	0.020	76120
+B	2	bench -emit-llvm-ir	0.150	51932
+B	2	bench -opt 0	0.300	95544
+B	2	bench -opt 2	19.330	131184
+B	2	run -opt 0	22.440	701074
+B	2	run -opt 2	4.790	701074
+A	2	hello -opt 2	0.020	76084
+A	2	bench -emit-llvm-ir	0.150	51988
+A	2	bench -opt 0	0.330	96080
+A	2	bench -opt 2	1.970	114380
+A	2	run -opt 0	22.540	701074
+A	2	run -opt 2	5.730	701074
+A	3	hello -opt 2	0.010	76096
+A	3	bench -emit-llvm-ir	0.150	51988
+A	3	bench -opt 0	0.330	96048
+A	3	bench -opt 2	1.960	114408
+A	3	run -opt 0	22.520	701074
+A	3	run -opt 2	5.700	701074
+B	3	hello -opt 2	0.010	76128
+B	3	bench -emit-llvm-ir	0.130	52024
+B	3	bench -opt 0	0.290	95576
+B	3	bench -opt 2	19.150	134064
+B	3	run -opt 0	22.610	701074
+B	3	run -opt 2	5.080	701074

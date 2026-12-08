@@ -54,7 +54,12 @@ installed poc (`DUA1:[POC]SETUP`).
     ./vax-bench.sh run [REPS]   # VAXRUN.COM: run time (default REPS 1000)
 
 The logs go to `results/vax-<what>-<date>.log`; `vax-summary.py LOG...`
-turns their `RESULT` lines into a table of medians.
+turns their `RESULT` lines into a table of medians. Three variables
+change what is run (the script's comment says more):
+`VAX_BENCH_SETUP` names another poc's `SETUP.COM` on the guest, such as
+one built from `make vax-kit`'s base kit in a directory of `POC`'s,
+`VAX_BENCH_TAG` adds a tag to the logs' names, and `VAX_BENCH_FUNCTIONS`
+sets N for `compile` and `verify` (100 is the 2,500-line version).
 
 - `TIMEIT.COM` runs the global symbol `CMD` in a spawned subprocess and
   writes a `RESULT` line with its CPU time (10 ms units), page faults,

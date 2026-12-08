@@ -1,0 +1,260 @@
+%ACS-I-CL_LIBCRE, Library DUA1:[USERS.POC.BENCHADALIB] created
+%ACS-I-CL_LIBIS, Current program library is DUA1:[USERS.POC.BENCHADALIB]
+   "ADA$LIB" = "DUA1:[USERS.POC.BENCHADALIB]" (LNM$PROCESS_TABLE)
+RESULT HELLO-ADA-1 cpu=23 flt=2335 vpeak=10858 wspeak=2020 start= 8-DEC-2026 02:24:09.36 end= 8-DEC-2026 02:24:10.33 status=%X00000001
+RESULT HELLO-ADANOOPT-1 cpu=14 flt=2348 vpeak=10858 wspeak=1809 start= 8-DEC-2026 02:24:10.41 end= 8-DEC-2026 02:24:11.00 status=%X00000001
+RESULT BENCH-ADA-1 cpu=332 flt=7683 vpeak=14571 wspeak=4229 start= 8-DEC-2026 02:24:11.06 end= 8-DEC-2026 02:24:14.63 status=%X00000001
+RESULT BENCH-ADANOOPT-1 cpu=217 flt=8340 vpeak=14763 wspeak=3644 start= 8-DEC-2026 02:24:14.65 end= 8-DEC-2026 02:24:17.12 status=%X00000001
+RESULT HELLO-ADA-2 cpu=3 flt=2450 vpeak=10858 wspeak=1760 start= 8-DEC-2026 02:24:17.14 end= 8-DEC-2026 02:24:17.24 status=%X00000001
+RESULT HELLO-ADANOOPT-2 cpu=3 flt=2355 vpeak=10858 wspeak=1760 start= 8-DEC-2026 02:24:17.26 end= 8-DEC-2026 02:24:17.36 status=%X00000001
+RESULT BENCH-ADA-2 cpu=332 flt=8261 vpeak=14699 wspeak=4304 start= 8-DEC-2026 02:24:17.41 end= 8-DEC-2026 02:24:20.97 status=%X00000001
+RESULT BENCH-ADANOOPT-2 cpu=233 flt=8523 vpeak=14763 wspeak=3606 start= 8-DEC-2026 02:24:20.99 end= 8-DEC-2026 02:24:23.86 status=%X00000001
+RESULT HELLO-ADA-3 cpu=11 flt=2374 vpeak=10858 wspeak=2012 start= 8-DEC-2026 02:24:23.88 end= 8-DEC-2026 02:24:24.23 status=%X00000001
+RESULT HELLO-ADANOOPT-3 cpu=10 flt=2317 vpeak=10858 wspeak=1868 start= 8-DEC-2026 02:24:24.26 end= 8-DEC-2026 02:24:24.66 status=%X00000001
+RESULT BENCH-ADA-3 cpu=261 flt=8568 vpeak=14699 wspeak=3917 start= 8-DEC-2026 02:24:24.70 end= 8-DEC-2026 02:24:27.59 status=%X00000001
+RESULT BENCH-ADANOOPT-3 cpu=227 flt=8577 vpeak=14763 wspeak=3733 start= 8-DEC-2026 02:24:27.61 end= 8-DEC-2026 02:24:30.19 status=%X00000001
+%ACS-I-CL_LINKING, Invoking the VMS Linker for VAX_VMS target
+OUT ADA
+ 172994
+$STANDARD
+    package specification          17-FEB-1983 00:00:00.00    <entered>
+
+ASSERT
+    package instantiation           2-FEB-1993 10:33:33.00    <entered>
+
+ASSERT_EXCEPTIONS
+    package specification           2-FEB-1993 10:32:37.83    <entered>
+
+ASSERT_GENERIC
+    generic package                 2-FEB-1993 10:32:55.68    <entered>
+    generic package body            2-FEB-1993 10:33:13.09    <entered>
+
+AUX_IO_EXCEPTIONS
+    package specification           2-FEB-1993 09:58:08.41    <entered>
+
+BENCHA
+    procedure body                  8-DEC-2026 02:24:30.21    <main>
+
+CALENDAR
+    package specification           2-FEB-1993 10:11:09.73    <entered>
+    package body                    2-FEB-1993 10:11:45.11    <entered>
+
+CDD_TYPES
+    package specification           2-FEB-1993 10:12:13.18    <entered>
+
+CLI
+    package specification           2-FEB-1993 10:20:38.17    <entered>
+
+CONDITION_HANDLING
+    package specification           2-FEB-1993 10:04:47.29    <entered>
+    package body                    2-FEB-1993 10:10:49.20    <entered>
+
+CONTROL_C_INTERCEPTION
+    package specification           2-FEB-1993 10:12:49.91    <entered>
+    package body                    2-FEB-1993 10:13:03.04    <entered>
+
+C_TYPES
+    package specification           2-FEB-1993 10:09:36.59    <entered>
+    package body                    2-FEB-1993 10:09:54.25    <entered>
+
+DIRECT_IO
+    generic package                 2-FEB-1993 09:58:44.73    <entered>
+    generic package body            2-FEB-1993 09:58:56.75    <entered>
+
+DIRECT_MIXED_IO
+    package specification           2-FEB-1993 10:02:00.83    <entered>
+    package body                    2-FEB-1993 10:02:11.21    <entered>
+
+DTK
+    package specification           2-FEB-1993 10:20:53.45    <entered>
+
+FLOAT_MATH_LIB
+    package instantiation           2-FEB-1993 10:14:42.18    <entered>
+
+FLOAT_TEXT_IO
+    package instantiation           2-FEB-1993 10:00:18.60    <entered>
+
+GET_TASK_INFO
+    package specification           2-FEB-1993 10:33:53.90    <entered>
+    package body                    2-FEB-1993 10:34:11.37    <entered>
+
+HEAP_SORT
+    generic procedure               2-FEB-1993 10:34:21.96    <entered>
+    generic procedure body          2-FEB-1993 10:34:31.94    <entered>
+
+HELLOA
+    procedure body                  8-DEC-2026 02:24:24.28    <main>
+
+INDEXED_IO
+    generic package                 2-FEB-1993 10:01:16.90    <entered>
+    generic package body            2-FEB-1993 10:01:27.05    <entered>
+
+INDEXED_MIXED_IO
+    package specification           2-FEB-1993 10:03:32.87    <entered>
+    package body                    2-FEB-1993 10:03:58.24    <entered>
+
+INTEGER_TEXT_IO
+    package instantiation           2-FEB-1993 09:59:43.77    <entered>
+
+IO_EXCEPTIONS
+    package specification           2-FEB-1993 09:57:54.89    <entered>
+
+LBR
+    package specification           2-FEB-1993 10:21:53.23    <entered>
+
+LIB
+    package specification           2-FEB-1993 10:22:49.58    <entered>
+
+LONG_FLOAT_MATH_LIB
+    package instantiation           2-FEB-1993 10:15:06.28    <entered>
+
+LONG_FLOAT_TEXT_IO
+    package instantiation           2-FEB-1993 10:00:30.46    <entered>
+
+LONG_LONG_FLOAT_MATH_LIB
+    package instantiation           2-FEB-1993 10:15:29.09    <entered>
+
+LONG_LONG_FLOAT_TEXT_IO
+    package instantiation           2-FEB-1993 10:00:44.05    <entered>
+
+MATH_LIB
+    generic package                 2-FEB-1993 10:14:07.10    <entered>
+    generic package body            2-FEB-1993 10:14:23.72    <entered>
+
+MTH
+    package specification           2-FEB-1993 10:24:00.02    <entered>
+
+NCS
+    package specification           2-FEB-1993 10:24:18.10    <entered>
+
+OTS
+    package specification           2-FEB-1993 10:24:32.50    <entered>
+
+PPL
+    package specification           2-FEB-1993 10:25:24.14    <entered>
+
+RELATIVE_IO
+    generic package                 2-FEB-1993 10:00:54.72    <entered>
+    generic package body            2-FEB-1993 10:01:05.74    <entered>
+
+RELATIVE_MIXED_IO
+    package specification           2-FEB-1993 10:02:35.65    <entered>
+    package body                    2-FEB-1993 10:03:03.46    <entered>
+
+RMS_ASYNCH_OPERATIONS
+    package specification           2-FEB-1993 10:15:51.70    <entered>
+    package body                    2-FEB-1993 10:17:06.22    <entered>
+
+SEQUENTIAL_IO
+    generic package                 2-FEB-1993 09:58:17.72    <entered>
+    generic package body            2-FEB-1993 09:58:30.64    <entered>
+
+SEQUENTIAL_MIXED_IO
+    package specification           2-FEB-1993 10:01:38.13    <entered>
+    package body                    2-FEB-1993 10:01:48.74    <entered>
+
+SHORT_INTEGER_TEXT_IO
+    package instantiation           2-FEB-1993 09:59:55.17    <entered>
+
+SHORT_SHORT_INTEGER_TEXT_IO
+    package instantiation           2-FEB-1993 10:00:06.51    <entered>
+
+SMG
+    package specification           2-FEB-1993 10:26:23.91    <entered>
+
+SOR
+    package specification           2-FEB-1993 10:27:53.46    <entered>
+
+STARLET
+    package specification           2-FEB-1993 10:05:13.54    <entered>
+
+STR
+    package specification           2-FEB-1993 10:28:44.97    <entered>
+
+SYNCHRONIZE_NONREENTRANT_ACCESS
+    package specification           2-FEB-1993 10:10:18.39    <entered>
+
+SYSTEM
+    package specification          17-FEB-1983 00:00:00.00    <entered>
+
+SYSTEM_RUNTIME_TUNING
+    package specification           2-FEB-1993 10:04:25.51    <entered>
+
+TASKING_SERVICES
+    package specification           2-FEB-1993 10:18:11.63    <entered>
+    package body                    5-MAR-1993 16:20:02.87    <entered>
+
+TEXT_IO
+    package specification           2-FEB-1993 09:59:09.42    <entered>
+    package body                    2-FEB-1993 09:59:30.57    <entered>
+
+UNCHECKED_CONVERSION
+    generic function               17-FEB-1983 00:00:00.00    <entered>
+
+UNCHECKED_DEALLOCATION
+    generic procedure              17-FEB-1983 00:00:00.00    <entered>
+
+VAXELN_SERVICES
+    package specification           2-FEB-1993 10:29:32.22    <entered>
+    package body                    2-FEB-1993 10:31:55.93    <entered>
+
+Total of 74 units.
+
+BENCHA
+ 8-DEC-2026 02:24:34.16
+
+Program library DUA1:[USERS.POC.BENCHADALIB]
+
+Created:           8-DEC-2026 02:24:09.13, by DEC Ada V3.0A-9 
+Last reorganized: <No reorganization date>
+
+Default path in its original form:
+
+    DUA1:[USERS.POC.BENCHADALIB]
+
+Default path evaluates to:
+
+    DUA1:[USERS.POC.BENCHADALIB]
+
+Pragmas that affect STANDARD and SYSTEM:
+
+    pragma FLOAT_REPRESENTATION(VAX_FLOAT)
+    pragma LONG_FLOAT(G_FLOAT)
+    pragma MEMORY_SIZE(2147483647)
+    pragma SYSTEM_NAME(VAX_VMS)
+
+
+The closure of the specified units is:
+
+BENCHA
+    Procedure body
+	Compiled:	 8-DEC-2026 02:24:30.21
+	Source file:	 8-DEC-2026 02:24:08.90  DUA1:[USERS.POC]BENCHA.ADA;1
+	With list:	TEXT_IO
+
+IO_EXCEPTIONS
+    Package specification
+	Compiled:	 2-FEB-1993 09:57:54.89
+	Entered from:	ADA$PREDEFINED_ROOT:[ADALIB]
+
+SYSTEM
+    Builtin package
+
+TEXT_IO
+    Package specification
+	Compiled:	 2-FEB-1993 09:59:09.42
+	Entered from:	ADA$PREDEFINED_ROOT:[ADALIB]
+	With list:	IO_EXCEPTIONS
+
+    Package body
+	Compiled:	 2-FEB-1993 09:59:30.57
+	Entered from:	ADA$PREDEFINED_ROOT:[ADALIB]
+	With list:	SYSTEM
+
+%ACS-I-CL_LIBDEL, Library DUA1:[USERS.POC.BENCHADALIB] deleted
+
+Directory DUA1:[USERS.POC]
+
+BENCHA.ADA;1        HELLOA.ADA;1        
+
+Total of 2 files.

@@ -1,0 +1,21 @@
+config	kind	run	status	elapsed	cpu	maxrss_kb	output
+poc -opt 0	hello	1	0	0.02	0.02	68660	
+poc -opt 0	hello	2	0	0.02	0.01	68704	
+poc -opt 0	hello	3	0	0.01	0.01	68728	
+poc -opt 0	compile	1	0	0.3	0.29000000000000004	95572	
+poc -opt 0	compile	2	0	0.3	0.30000000000000004	95564	
+poc -opt 0	compile	3	0	0.31	0.30000000000000004	95572	
+poc -opt 0	build	1	0	0.33	0.31	95612	
+poc -opt 0	run	1	0	22.63	22.59	2184	701074
+poc -opt 0	run	2	0	22.51	22.47	2232	701074
+poc -opt 0	run	3	0	22.47	22.43	2224	701074
+poc -opt 2	hello	1	0	0.02	0.01	76128	
+poc -opt 2	hello	2	0	0.02	0.01	76192	
+poc -opt 2	hello	3	0	0.02	0.01	76160	
+poc -opt 2	compile	1	0	18.99	18.93	132952	
+poc -opt 2	compile	2	0	20.05	19.99	132828	
+poc -opt 2	compile	3	0	19.77	19.700000000000003	130888	
+poc -opt 2	build	1	0	3.07	3.04	136236	
+poc -opt 2	run	1	0	4.81	4.8	1952	701074
+poc -opt 2	run	2	0	4.79	4.78	1956	701074
+poc -opt 2	run	3	0	4.76	4.74	2180	701074
