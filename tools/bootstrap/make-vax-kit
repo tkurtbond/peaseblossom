@@ -123,7 +123,11 @@ for model in O2 OC; do
   done
   # every file of the directory went to one kit (copy refuses a second)
   inDirectory=$(ls "$libs" | wc -l)
-  inKits=$(ls "$KIT/base/LIB/POC/VAX-DEC-VMS/$model" "$KIT/vms/LIB/POC/VAX-DEC-VMS/$model" | grep -c '\.')
+  # each directory listed alone: given two, ls prints a "<dir>:" header
+  # before each (PLAN.md bug 46)
+  inBase=$(ls "$KIT/base/LIB/POC/VAX-DEC-VMS/$model" | wc -l)
+  inVms=$(ls "$KIT/vms/LIB/POC/VAX-DEC-VMS/$model" | wc -l)
+  inKits=$((inBase + inVms))
   if [ "$inDirectory" -ne "$inKits" ]; then
     echo "make-vax-kit: -$model: $inDirectory library files, $inKits of them in a kit" >&2
     exit 1

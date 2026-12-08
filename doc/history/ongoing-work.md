@@ -1031,6 +1031,21 @@ were current are in those phases' records, `doc/history/phases/`.
     `llvm-type-bound-ir`), reviewed by the user, gains `noinline` on such
     calls and nothing else.
 
+46. **[fixed] `make vax-kit` fails in a checkout whose path has a `.`
+    in it.** In a `mktemp -d` directory, for example: "make-vax-kit:
+    -O2: 878 library files, 880 of them in a kit". Found 2026-12-08 by
+    the benchmarks session, at e9be0761, in a fresh clone under
+    `/usr/local/sw/tmp`. The check that every library file went into a
+    kit (`tools/bootstrap/make-vax-kit`) counted `ls <base dir> <vms
+    dir> | grep -c '\.'`, and with two directories `ls` prints a
+    `<dir>:` header before each, which the `grep` counts too when the
+    path has a dot.
+
+    Fixed 2026-12-08: each directory is listed and counted alone
+    (`ls <dir> | wc -l`, as the library directory itself is), and the
+    two counts added. `make-vax-kit` with `VAX_KIT_DIR` under a
+    `mktemp -d` directory with a `.` in its name now makes both kits.
+
 ## Ongoing library enhancements
 
 3.  OutStr should have versions of the appropriate procedures that

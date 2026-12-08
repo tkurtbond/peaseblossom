@@ -903,6 +903,9 @@ Those fixed while Phase 18 was current, 8-10, are in
     became ten times slower with item 21's candidate I [fixed]:
     `doc/history/ongoing-work.md`.
 
+46. `make vax-kit` fails in a checkout whose path has a `.` in it
+    [fixed]: `doc/history/ongoing-work.md`.
+
 ## Ongoing library enhancements
 
 Additions to the runtime library (`rtl/llvm`) that using poc on other
@@ -973,6 +976,41 @@ Those done while Phase 17 was current, 3, are in
 5.  Predeclared unsigned types [done]: `doc/history/ongoing-work.md`.
 
 6.  Indexing a string constant [done]: `doc/history/ongoing-work.md`.
+
+7.  `["INLINE"]` and `["NOINLINE"]` on a procedure (possible; raised by
+    the user 2026-12-08, after bug 45, not yet decided): `PROCEDURE
+    ["INLINE"] P(...); ... END P;`, a procedure with a body, asking that
+    calls of it be inlined, or never be. Estimated with the user:
+    - **Front end, small.** `[...]` after `PROCEDURE` now always means an
+      external procedure with no body (`Parser.ParseProcedureInDeclSeq`);
+      it would take `"INLINE"`/`"NOINLINE"` and parse the body, the flag
+      kept on `ProcDeclNode` and the procedure's object beside
+      `externalConvention`. Errors: either on an external or one that a
+      forward declaration disagrees with, both on one procedure, and
+      either under `-strict`. No `.sym` change: the attribute matters
+      only where the body is compiled.
+    - **LLVM, small.** One attribute on the `define`: `alwaysinline` (or
+      `inlinehint`) and `noinline`; LLVM does the rest, and under `-lto`
+      across modules too. To check: whether `alwaysinline` beats the
+      call-site `noinline` bug 45 puts on a module body's run-once calls
+      (so an explicit `INLINE` would win).
+    - **VAX, trivial or large.** The back end has no inliner: accepting
+      both and ignoring `INLINE` is trivial (`NOINLINE` already holds);
+      a real inliner (parameters substituted, the callee's locals in the
+      caller's frame, `RETURN` in an expression, traceback and `-g` line
+      records kept right) is large.
+    To decide: force (`alwaysinline`, where a recursive procedure cannot
+    be wholly inlined) or hint (`inlinehint`, nearly invisible at `-opt
+    2`); within a module only, across modules only with `-lto` (inlining
+    an imported body without it means writing bodies to `.sym` and poc
+    inlining them itself, large); the VAX ignoring `INLINE`; allowed on a
+    type-bound procedure, affecting only calls LLVM can resolve to it.
+    Suggested: `alwaysinline`, within a module or with `-lto`, ignored on
+    the VAX, allowed on type-bound procedures; documented in
+    `doc/developer/language-extensions.md` and the guides, with an IR
+    fixture and rejection fixtures. Other Oberons spell such marks
+    differently (Active Oberon's `{...}`, voc's `PROCEDURE -Name` for C
+    macros); the brackets match `["C"]` and `["VMS"]`.
 
 ## Ongoing implementation enhancements
 
