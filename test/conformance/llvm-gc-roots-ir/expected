@@ -23,10 +23,10 @@ declare void @ModuleTable_init()
 @ModuleTable.-key.O2.2903ec223cceaff5 = external global i8
 @roots.-imports = internal constant [1 x ptr] [ptr @ModuleTable.-key.O2.2903ec223cceaff5]
 @llvm.used = appending global [1 x ptr] [ptr @roots.-imports], section "llvm.metadata"
-@roots.single = global ptr zeroinitializer
-@roots.plain = global i16 zeroinitializer
-@roots.several = global [2 x ptr] zeroinitializer
-@roots.pair = global %roots.Pair zeroinitializer
+@roots.single = internal global ptr zeroinitializer
+@roots.plain = internal global i16 zeroinitializer
+@roots.several = internal global [2 x ptr] zeroinitializer
+@roots.pair = internal global %roots.Pair zeroinitializer
 @roots.NodeDesc.tdesc = constant { [0 x ptr], i32, i32, i32, [1 x ptr], [1 x i32] } {
   [0 x ptr] [],
   i32 8,
@@ -114,10 +114,10 @@ declare void @ModuleTable_init()
 @ModuleTable.-key.O2.2903ec223cceaff5 = external global i8
 @roots.-imports = internal constant [1 x ptr] [ptr @ModuleTable.-key.O2.2903ec223cceaff5]
 @llvm.used = appending global [1 x ptr] [ptr @roots.-imports], section "llvm.metadata"
-@roots.single = global ptr zeroinitializer
-@roots.plain = global i16 zeroinitializer
-@roots.several = global [2 x ptr] zeroinitializer
-@roots.pair = global %roots.Pair zeroinitializer
+@roots.single = internal global ptr zeroinitializer
+@roots.plain = internal global i16 zeroinitializer
+@roots.several = internal global [2 x ptr] zeroinitializer
+@roots.pair = internal global %roots.Pair zeroinitializer
 @roots.NodeDesc.tdesc = constant { [0 x ptr], i64, i64, i64, [1 x ptr], [1 x i64] } {
   [0 x ptr] [],
   i64 16,

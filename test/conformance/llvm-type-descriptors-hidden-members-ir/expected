@@ -51,7 +51,7 @@ declare void @third_init()
 @lib.-imports = internal constant [1 x ptr] [ptr @third.-key.O2.2ee91d7abe38e91c]
 @llvm.used = appending global [1 x ptr] [ptr @lib.-imports], section "llvm.metadata"
 @lib.keep = global ptr zeroinitializer
-@lib.ignore = global %lib.Unrelated zeroinitializer
+@lib.ignore = internal global %lib.Unrelated zeroinitializer
 @lib.Deep.tdesc = constant { [0 x ptr], i32, i32, i32, [1 x ptr], [0 x i32] } {
   [0 x ptr] [],
   i32 4,
@@ -339,7 +339,7 @@ declare void @third_init()
 @lib.-imports = internal constant [1 x ptr] [ptr @third.-key.O2.2ee91d7abe38e91c]
 @llvm.used = appending global [1 x ptr] [ptr @lib.-imports], section "llvm.metadata"
 @lib.keep = global ptr zeroinitializer
-@lib.ignore = global %lib.Unrelated zeroinitializer
+@lib.ignore = internal global %lib.Unrelated zeroinitializer
 @lib.Deep.tdesc = constant { [0 x ptr], i64, i64, i64, [1 x ptr], [0 x i64] } {
   [0 x ptr] [],
   i64 4,

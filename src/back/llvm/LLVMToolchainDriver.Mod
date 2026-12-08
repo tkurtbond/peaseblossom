@@ -188,23 +188,27 @@ MODULE LLVMToolchainDriver;
     Directories.MakePath(outputDir, name, path)
   END ModuleFilePath;
 
+  PROCEDURE ^ CompanionSource(m: ModuleLists.ModuleList; VAR path: ARRAY OF CHAR; VAR cxx: BOOLEAN): BOOLEAN;
+
   (* Writes one module's IR, LLVMCodeGenerator.GenerateModule's, to
      <outputDir>/<moduleName>.ll (ModuleFilePath). The struct type
      definitions come first, and only the end of generating tells which
      there are, so the rest goes to <moduleName>.ll.body first and is
-     copied after them. *)
+     copied after them. A module with a C or C++ part (CompanionSource)
+     keeps every symbol global, since the part may use any. *)
   PROCEDURE EmitModuleIR(modules, target: ModuleLists.ModuleList; triple, outputDir: ARRAY OF CHAR);
     VAR
-      name, bodyName: ARRAY pathBufferLength OF CHAR;
-      f, bodyFile: Files.File; w, body: Files.Rider; deleteResult: INTEGER;
+      name, bodyName, partPath: ARRAY pathBufferLength OF CHAR;
+      f, bodyFile: Files.File; w, body: Files.Rider; deleteResult: INTEGER; cxx, foreignPart: BOOLEAN;
   BEGIN
+    foreignPart := CompanionSource(target, partPath, cxx);
     ModuleFilePath(outputDir, target.module.name^, ".ll", name);
     COPY(name, bodyName); Strcat(bodyName, ".body");
     f := Files.New(name);
     Files.Set(w, f, 0);
     bodyFile := Files.New(bodyName);
     Files.Set(body, bodyFile, 0);
-    LLVMCodeGenerator.GenerateModule(modules, target, triple, w, body);
+    LLVMCodeGenerator.GenerateModule(modules, target, triple, foreignPart, w, body);
     Files.Register(bodyFile); Files.Close(bodyFile);
     deleteResult := Platform.Unlink(bodyName);
     Files.Register(f); Files.Close(f)

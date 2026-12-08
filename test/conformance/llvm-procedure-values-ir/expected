@@ -2,12 +2,12 @@
 @procir.-initialized = internal global i1 false
 @procir.-key.O2.fe8d08aa45250c09 = constant i8 0
 @procir.-target.i686-unknown-linux-gnu = constant i8 0
-@procir.f = global ptr zeroinitializer
-@procir.ins = global ptr zeroinitializer
-@procir.act = global ptr zeroinitializer
-@procir.shape = global %procir.Shape zeroinitializer
-@procir.data = global [3 x i16] zeroinitializer
-@procir.n = global i16 zeroinitializer
+@procir.f = internal global ptr zeroinitializer
+@procir.ins = internal global ptr zeroinitializer
+@procir.act = internal global ptr zeroinitializer
+@procir.shape = internal global %procir.Shape zeroinitializer
+@procir.data = internal global [3 x i16] zeroinitializer
+@procir.n = internal global i16 zeroinitializer
 @procir.Shape.tdesc = constant { [0 x ptr], i32, i32, i32, [1 x ptr], [0 x i32] } {
   [0 x ptr] [],
   i32 2,
@@ -19,7 +19,7 @@
 @procir.Shape.tag = alias ptr, getelementptr inbounds (i8, ptr @procir.Shape.tdesc, i32 0)
 @.trap.indexrange = private unnamed_addr constant [20 x i8] c"index out of range\0A\00"
 @.trap.nocaselabel = private unnamed_addr constant [24 x i8] c"no matching CASE label\0A\00"
-define i16 @procir.Add(i16 %p.a, i16 %p.b) {
+define internal i16 @procir.Add(i16 %p.a, i16 %p.b) {
 entry:
   %tN = alloca i16
   store i16 %p.a, ptr %tN
@@ -34,7 +34,7 @@ LN:
   call void @exit(i32 12)
   unreachable
 }
-define i16 @procir.Inspect(ptr %p.s, ptr %p.s.tag, ptr %p.a, i32 %p.a.len0) {
+define internal i16 @procir.Inspect(ptr %p.s, ptr %p.s.tag, ptr %p.a, i32 %p.a.len0) {
 entry:
   %tN = getelementptr %procir.Shape, ptr %p.s, i32 0, i32 0
   %tN = load i16, ptr %tN
@@ -46,11 +46,11 @@ LN:
   call void @exit(i32 12)
   unreachable
 }
-define void @procir.Nothing() {
+define internal void @procir.Nothing() {
 entry:
   ret void
 }
-define i16 @procir.Apply(ptr %p.op, i16 %p.x) {
+define internal i16 @procir.Apply(ptr %p.op, i16 %p.x) {
 entry:
   %tN = alloca ptr
   store ptr %p.op, ptr %tN
@@ -131,12 +131,12 @@ clang accepted i686-unknown-linux-gnu
 @procir.-initialized = internal global i1 false
 @procir.-key.O2.fe8d08aa45250c09 = constant i8 0
 @procir.-target.x86_64-unknown-linux-gnu = constant i8 0
-@procir.f = global ptr zeroinitializer
-@procir.ins = global ptr zeroinitializer
-@procir.act = global ptr zeroinitializer
-@procir.shape = global %procir.Shape zeroinitializer
-@procir.data = global [3 x i16] zeroinitializer
-@procir.n = global i16 zeroinitializer
+@procir.f = internal global ptr zeroinitializer
+@procir.ins = internal global ptr zeroinitializer
+@procir.act = internal global ptr zeroinitializer
+@procir.shape = internal global %procir.Shape zeroinitializer
+@procir.data = internal global [3 x i16] zeroinitializer
+@procir.n = internal global i16 zeroinitializer
 @procir.Shape.tdesc = constant { [0 x ptr], i64, i64, i64, [1 x ptr], [0 x i64] } {
   [0 x ptr] [],
   i64 2,
@@ -148,7 +148,7 @@ clang accepted i686-unknown-linux-gnu
 @procir.Shape.tag = alias ptr, getelementptr inbounds (i8, ptr @procir.Shape.tdesc, i32 0)
 @.trap.indexrange = private unnamed_addr constant [20 x i8] c"index out of range\0A\00"
 @.trap.nocaselabel = private unnamed_addr constant [24 x i8] c"no matching CASE label\0A\00"
-define i16 @procir.Add(i16 %p.a, i16 %p.b) {
+define internal i16 @procir.Add(i16 %p.a, i16 %p.b) {
 entry:
   %tN = alloca i16
   store i16 %p.a, ptr %tN
@@ -163,7 +163,7 @@ LN:
   call void @exit(i32 12)
   unreachable
 }
-define i16 @procir.Inspect(ptr %p.s, ptr %p.s.tag, ptr %p.a, i64 %p.a.len0) {
+define internal i16 @procir.Inspect(ptr %p.s, ptr %p.s.tag, ptr %p.a, i64 %p.a.len0) {
 entry:
   %tN = getelementptr %procir.Shape, ptr %p.s, i32 0, i32 0
   %tN = load i16, ptr %tN
@@ -176,11 +176,11 @@ LN:
   call void @exit(i32 12)
   unreachable
 }
-define void @procir.Nothing() {
+define internal void @procir.Nothing() {
 entry:
   ret void
 }
-define i16 @procir.Apply(ptr %p.op, i16 %p.x) {
+define internal i16 @procir.Apply(ptr %p.op, i16 %p.x) {
 entry:
   %tN = alloca ptr
   store ptr %p.op, ptr %tN
