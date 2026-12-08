@@ -823,6 +823,10 @@ virtual memory, for 1% more CPU, and leaves less room before the next
 collection. The CPU cost is smaller than the design's estimate, which
 counted collections at the peak only. Chosen with the user: 1.5, as
 `growthDivisor` in `rtl/vax/GarbageCollectedHeap.Mod`; `rtl/llvm` keeps 2.
+On 2026-12-08 the VAX went back to 2, as `rtl/llvm`: with poc needing
+less memory by then, 2 cost poc compiling itself only 5.5% more peak
+virtual memory, for 4% less CPU (`PLAN.md`, "Ongoing implementation
+enhancements", 21, candidate F).
 
 With it in the tree, `vax-stages -to v2` gives 791 s of CPU, a peak
 virtual memory of 31,791 pages, a peak working set of 26,924 and 52,507

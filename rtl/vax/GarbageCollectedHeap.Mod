@@ -98,10 +98,10 @@ MODULE GarbageCollectedHeap;
      THE POLICY. A collection runs when neither the free list nor a bump
      pointer can supply a request. If it leaves less than a third of the
      block area free, the heap grows by one chunk big enough to make the
-     block area half as big again as the live data (GrowAfterCollection,
-     growthDivisor), or, when the ceiling (SetHeapLimit) or $EXPREG
-     refuses that, by as much as they allow (GrowBy); if the request is
-     still unsatisfied, by a chunk that holds it. At the ceiling, a
+     block area twice the live data (GrowAfterCollection), or, when the
+     ceiling (SetHeapLimit) or $EXPREG refuses that, by as much as they
+     allow (GrowBy); if the request is still unsatisfied, by a chunk that
+     holds it. At the ceiling, a
      collection that leaves under 2% of the block area free is futile,
      and the fifth in a row gives up (SetFutileCollectionLimit):
      otherwise a program whose live data nearly fills the ceiling would
@@ -122,14 +122,15 @@ MODULE GarbageCollectedHeap;
      poc compiling itself, 69% of their time spent tracing. Nothing moves,
      and chunks are never given back.
 
-     rtl/llvm's twin grows the block area to twice the live data: hosts
-     have the memory, and their CPU is what poc's tests wait for. Here it
-     is 1.5 times (2026-10-23, doc/developer/vms-memory.md, "Step 7,
+     Twice the live data, as rtl/llvm's twin. From 2026-10-23 to
+     2026-12-08 it was 1.5 times (doc/developer/vms-memory.md, "Step 7,
      item 1"), because a VAX has little memory and the process's paging
-     file quota bounds the heap: for poc compiling itself on the guest it
-     cut the peak virtual memory by 22% and the page faults by 36%, for 4%
-     more CPU time. 1.25 saved only 7% more, with less room left before
-     the next collection.
+     file quota bounds the heap: for poc compiling itself on the guest
+     that then cut the peak virtual memory by 22%, for 4% more CPU time.
+     Once poc itself needed less, 2 cost it only 5.5% more peak virtual
+     memory, for 4% less CPU time, and 6-14% less for the 400- and
+     1000-function programs, at 15-33% more (PLAN.md, "Ongoing
+     implementation enhancements", 21, candidate F).
 
      FINDING A CHUNK. Every word the marker looks at - each conservative
      stack word and each pointer a traced block holds - needs the chunk it
@@ -204,9 +205,6 @@ MODULE GarbageCollectedHeap;
        BBS *)
     markBit = 0;
     inUseBit = 1;
-    (* after a collection the block area grows to the live data plus the
-       live data DIV growthDivisor (THE POLICY) *)
-    growthDivisor = 2;
     maxObjectSize = 134217728; (* 2^27; keeps size * sizeUnit inside a signed 32-bit word *)
     defaultChunkBytes = 262144;
     (* SetFutileCollectionLimit's defaults: podoc's measurement, PLAN.md,
@@ -1088,15 +1086,14 @@ MODULE GarbageCollectedHeap;
   END GrowBy;
 
   (* After a collection: if less than a third of the block area is free,
-     enough chunks to make the block area 1.5 times the live data
-     (growthDivisor), or as near it as the ceiling and $EXPREG allow
+     enough chunks to make the block area twice the live data (THE
+     POLICY), or as near it as the ceiling and $EXPREG allow
      (GrowBy). Nothing if every chunk is refused: the collection may
      still have freed enough. *)
   PROCEDURE GrowAfterCollection;
     VAR target: SYSTEM.ADDRESS;
   BEGIN
-    target := liveBytesAtLastCollection + liveBytesAtLastCollection DIV growthDivisor
-      - blockAreaBytes;
+    target := 2 * liveBytesAtLastCollection - blockAreaBytes;
     IF target > 0 THEN GrowBy(target) END
   END GrowAfterCollection;
 
