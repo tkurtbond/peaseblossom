@@ -25,7 +25,7 @@
 %global __provides_exclude_from ^%{_prefix}/lib/poc/.*$
 
 Name:           peaseblossom
-Version:        0.17.0
+Version:        0.18.0
 Release:        1%{?dist}
 Summary:        Oberon-2 compiler (poc) using LLVM
 
@@ -112,6 +112,18 @@ test/install/check-vax.sh %{buildroot}%{_bindir}/poc %{_builddir}/check-install-
 %{_docdir}/%{name}-vax/
 
 %changelog
+* Tue Dec 08 2026 T. Kurt Bond <tkurtbond@gmail.com> - 0.18.0-1
+- Update to 0.18.0: poc compiles much faster, most of all on VAX/VMS:
+  on the SIMH MicroVAX 3900 "hello" takes 0.21 s of CPU, not 3.3 s, a
+  10,000-line program 16.4 s, not 88.9 s, and poc itself 100 s, not
+  773 s. poc reads each imported interface once a run. The VAX back end
+  writes faster code for IN, ODD, IS, HUGEINT comparisons and DIV and
+  MOD by a power of two, and its collector grows the heap to twice the
+  live data. In the LLVM back end what a module does not export gets
+  internal linkage. -strict -compile and -strict -library report every
+  extension, as -strict does for a program. Libraries from an older
+  poc must be rebuilt.
+
 * Thu Dec 03 2026 T. Kurt Bond <tkurtbond@gmail.com> - 0.17.0-1
 - Update to 0.17.0: poc -show-module <module> prints a module's
   interface by its name, as voc's showdef does, from a library on the

@@ -1,3 +1,18 @@
+peaseblossom (0.18.0-1) unstable; urgency=medium
+
+  * Update to 0.18.0: poc compiles much faster, most of all on VAX/VMS:
+    on the SIMH MicroVAX 3900 "hello" takes 0.21 s of CPU, not 3.3 s, a
+    10,000-line program 16.4 s, not 88.9 s, and poc itself 100 s, not
+    773 s. poc reads each imported interface once a run. The VAX back end
+    writes faster code for IN, ODD, IS, HUGEINT comparisons and DIV and
+    MOD by a power of two, and its collector grows the heap to twice the
+    live data. In the LLVM back end what a module does not export gets
+    internal linkage. -strict -compile and -strict -library report every
+    extension, as -strict does for a program. Libraries from an older
+    poc must be rebuilt.
+
+ -- T. Kurt Bond <tkurtbond@gmail.com>  Tue, 08 Dec 2026 16:52:53 -0500
+
 peaseblossom (0.17.0-1) unstable; urgency=medium
 
   * Update to 0.17.0: poc -show-module <module> prints a module's
