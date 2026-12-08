@@ -229,3 +229,10 @@ Not on the listings looked at so far, so the location is unknown:
   supported with 5.5-2 (the SPD will say which).
 - Anything the 5.5-2 SPD names as required for a self-hosted build that the
   base kit lacks.
+- **VAX BASIC** manuals, for the benchmark suite (`~/Repos/Oberon/benchmarks`,
+  PLAN.md "VAX FORTRAN and VAX BASIC"): the *VAX BASIC Reference Manual*
+  and the *VAX BASIC User Manual* for the VAX BASIC version installed on
+  the guest (version 3.x or 4.x, of VMS 5.5-2's time). The benchmarks
+  need the data types (`LONG`, `GFLOAT` and `OPTION SIZE`), `COMMON`,
+  external functions and calling `LIB$GET_FOREIGN`, recursion, `PRINT
+  USING`, and the compiler's qualifiers. None is held locally.
