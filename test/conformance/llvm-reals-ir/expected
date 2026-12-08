@@ -173,7 +173,7 @@ L18:
   %t87 = load float, ptr @realsir.fx
   %t88 = load double, ptr @realsir.dx
   %t89 = sext i8 2 to i16
-  %t90 = call double @realsir.Forms(float %t87, double %t88, i16 %t89)
+  %t90 = call double @realsir.Forms(float %t87, double %t88, i16 %t89) noinline
   store double %t90, ptr @realsir.dx
   ret void
 }
@@ -361,7 +361,7 @@ L18:
   %t87 = load float, ptr @realsir.fx
   %t88 = load double, ptr @realsir.dx
   %t89 = sext i8 2 to i16
-  %t90 = call double @realsir.Forms(float %t87, double %t88, i16 %t89)
+  %t90 = call double @realsir.Forms(float %t87, double %t88, i16 %t89) noinline
   store double %t90, ptr @realsir.dx
   ret void
 }

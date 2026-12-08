@@ -981,6 +981,56 @@ were current are in those phases' records, `doc/history/phases/`.
     each module's source and its imports' `.sym` files read once, not
     twice.
 
+45. **[fixed] `poc -opt 2 -compile` of a module body that calls many
+    procedures became ten times slower with item 21's candidate I.**
+    Since item 21's candidate I (13aa6620, internal linkage), `poc -opt
+    2 -compile` of `tools/compile-speed`'s 400-function program takes
+    19.0 s of CPU on atla, not 0.17.0's 1.9 s (found 2026-12-08, writing
+    `doc/developer/performance-comparisons-after.md`; `-opt 0` is
+    unchanged). poc's own part is unchanged; the time is clang's: with
+    every procedure internal, LLVM inlines them all into the module
+    body, which calls each with a constant, and `IndVarSimplifyPass`
+    then takes 16 s of the 19 on that one function (`-ftime-report`).
+    clang on the same program in C, its functions `static`, inlines
+    them alike and takes 2 s, with `-fwrapv` too. Taking out the index
+    checks, or the FOR loop's second exit, changes nothing; making the
+    floor `DIV`/`MOD`'s two `select`s truncating brings it to 4.5 s, so
+    the floor sequence (`sdiv`, `srem`, the sign test, two `select`s) is
+    what IndVarSimplify finds costly in so large a function. It grows
+    faster than the program: 0.28, 0.75, 2.83 and 19.6 s for 50, 100,
+    200 and 400 functions. The program runs faster for I (5.55 to 4.65
+    s), so the fix is more likely a floor `DIV`/`MOD` LLVM's SCEV
+    handles better than undoing I; testing only the remainder's sign (as
+    a positive constant divisor allows) was tried by editing the IR and
+    did not help (18.9 s); a power of two as a shift or a mask is
+    untried. Tried 2026-12-08 by editing main's IR of the compile
+    program (clang `-O2`, CPU of three runs) and of the run program
+    (REPS=50000, three runs each, interleaved, all printing 701074):
+    as is 19.7 s, run 4.9 s; floor by the remainder's sign only 19.8 s,
+    run 5.0 s; by a mask (`r + (r >> 31 & y)`, no `select`) 21.8 s, run
+    4.9 s; truncating (wrong, a reference) 4.6 s, run 4.5 s; as is but
+    `-mllvm -inline-threshold=-1000` 1.6 s, run 4.2 s; the module body
+    marked `cold` 19.5 s, run 4.9 s. So no floor form avoids it, and
+    I's gain is the internal linkage, not the inlining: run without
+    inlining is the fastest of all. `perf` puts 74% of the 19.7 s in
+    `ScalarEvolution::visitAndClearUsers` (SCEV forgetting values as
+    IndVarSimplify rewrites, quadratic in one huge function). A fix
+    would limit inlining into a module body (it runs once): e.g. calls
+    from it marked `noinline` at the call site, or the body's
+    statements kept out of line when it is large.
+
+    Fixed 2026-12-08 (`src/back/llvm/LLVMCodeGenerator.Mod`), as the user
+    chose: a direct call among the module body's statements outside any
+    `WHILE`, `REPEAT`, `FOR` or `LOOP` is marked `noinline` at the call
+    site. It runs once, when the module is initialized, so inlining it
+    saves nothing, and a call in a loop is still inlined. The 400-function
+    program now compiles in 2.4 s of CPU on atla (0.17.0 1.9 s, main
+    19.7 s), and the run program still takes 5.0 s. The expected IR of
+    six fixtures (`llvm-open-array-ir`, `llvm-procedures-ir`,
+    `llvm-procedure-values-ir`, `llvm-reals-ir`, `llvm-system-ir`,
+    `llvm-type-bound-ir`), reviewed by the user, gains `noinline` on such
+    calls and nothing else.
+
 ## Ongoing library enhancements
 
 3.  OutStr should have versions of the appropriate procedures that

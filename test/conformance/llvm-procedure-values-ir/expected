@@ -120,7 +120,7 @@ LN:
 LN:
   call void %tN()
   %tN = sext i8 4 to i16
-  %tN = call i16 @procir.Apply(ptr @procir.Add, i16 %tN)
+  %tN = call i16 @procir.Apply(ptr @procir.Add, i16 %tN) noinline
   store i16 %tN, ptr @procir.n
   ret void
 }
@@ -250,7 +250,7 @@ LN:
 LN:
   call void %tN()
   %tN = sext i8 4 to i16
-  %tN = call i16 @procir.Apply(ptr @procir.Add, i16 %tN)
+  %tN = call i16 @procir.Apply(ptr @procir.Add, i16 %tN) noinline
   store i16 %tN, ptr @procir.n
   ret void
 }

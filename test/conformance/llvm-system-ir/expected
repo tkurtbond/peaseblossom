@@ -192,7 +192,7 @@ L15:
   br label %L13
 L13:
   %t48 = load i32, ptr @system.addr
-  call void @system.Bump(i32 %t48)
+  call void @system.Bump(i32 %t48) noinline
   %t49 = load i16, ptr @system.i
   %t50 = sext i8 100 to i16
   %t51 = icmp ne i16 %t49, %t50
@@ -207,7 +207,7 @@ L17:
 L18:
   br label %L16
 L16:
-  %t56 = call i32 @system.AddressOf(ptr @system.j)
+  %t56 = call i32 @system.AddressOf(ptr @system.j) noinline
   %t57 = ptrtoint ptr @system.j to i32
   %t58 = icmp ne i32 %t56, %t57
   %t59 = zext i1 %t58 to i8
@@ -1509,7 +1509,7 @@ L15:
   br label %L13
 L13:
   %t48 = load i64, ptr @system.addr
-  call void @system.Bump(i64 %t48)
+  call void @system.Bump(i64 %t48) noinline
   %t49 = load i16, ptr @system.i
   %t50 = sext i8 100 to i16
   %t51 = icmp ne i16 %t49, %t50
@@ -1524,7 +1524,7 @@ L17:
 L18:
   br label %L16
 L16:
-  %t56 = call i64 @system.AddressOf(ptr @system.j)
+  %t56 = call i64 @system.AddressOf(ptr @system.j) noinline
   %t57 = ptrtoint ptr @system.j to i64
   %t58 = icmp ne i64 %t56, %t57
   %t59 = zext i1 %t58 to i8
