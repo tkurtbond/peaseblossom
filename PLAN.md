@@ -1893,6 +1893,22 @@ Those done while Phase 18 was current, 5-7, are in
       4% of CPU for 22% more peak memory on 2026-10-23, more now that
       the collector's share is bigger; a memory trade, so only to be
       measured again.
+      Done on the branch `heap-growth` (2026-12-08; merged into `main`
+      as `657fc6ec` and pushed): `GrowAfterCollection` makes the block
+      area twice the live data, and `growthDivisor` is gone. The gate
+      passed on cymoril, artos and alerik (569 fixtures each) and on
+      atla but for `vax-tasks-terminal`, the busy guest's flake, which
+      passed twice alone, and `make check-opt2`. On the guest, F's V1
+      and E's alternating in one run (E F, F E, E F, F E for the
+      programs, E F F E for the self-compile): the 400-function
+      program 17.49 to 16.39 s of CPU (-6%), peak virtual memory
+      18,076 to 24,051 pages (+33%); the 1000-function one 50.22 to
+      43.04 s (-14%), 37,565 to 43,304 pages (+15%); poc compiling
+      itself 105.0 to 100.6 s (-4%), 26,981 to 28,470 pages (+5.5%,
+      13.2 to 13.9 MB). Page faults rose 56% and 47% on the two
+      programs, the larger heap's new pages, and 2% on the
+      self-compile. Kept (the user, 2026-12-08): poc itself now needs
+      far less than in October, so the memory costs it little.
     - C, in the compiler: a longword `DIV` or `MOD` by a constant power
       of two in-line (`ASHL #-k` is already the floor `DIV`, `BICL3`
       the floor `MOD`), as `971281fc` did for quadwords; every program
@@ -2086,7 +2102,7 @@ Those done while Phase 18 was current, 5-7, are in
     Planned next (the user, 2026-12-06), after the hash caches (done),
     A, B and D (done), and C (done): the run-wide interface cache (the "later, deeper"
     candidate above; done), then G (done), then H (done), then I
-    (done), then E (done).
+    (done), then E (done), then F (done).
 
 ## Open design questions
 
