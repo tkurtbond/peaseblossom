@@ -44,7 +44,8 @@ faster; poc compiling itself takes the same time at `-opt 2` and 3% less
 at `-opt 0`. But **`-opt 2` compiles of this program got 10× slower**, 1.9 s
 to 19 s: candidate I's internal linkage lets LLVM inline all 400
 functions into the module body, where one of its passes then takes most
-of the time. This is `PLAN.md` bug 45, not fixed yet (section 3.2).
+of the time. This was `PLAN.md` bug 45, since fixed: the `-opt 2`
+compile now takes 2.4 s (section 3.2).
 
 ## 1. poc 0.17.0
 
@@ -392,6 +393,10 @@ Each of main's three runs on the guest wrote the same 44 objects and
    body calling many small private procedures is the case to fix. poc
    compiling itself, whose module bodies call little, got no slower
    (section 2.5: 25.60 s against 25.53). `PLAN.md` has the details.
+   Fixed after these measurements (`e9be0761`, 2026-12-08): a call in a
+   module body outside any loop, which runs once, is marked `noinline`,
+   and the `-opt 2` compile takes 2.4 s of CPU while the program still
+   runs in 5.0 s.
 3. **`-opt 0` compiles are 6–12% faster** (0.33 against 0.29 s
    interleaved), poc's own part being faster and clang `-O0` taking the
    same 0.11 s on either IR. A first measurement of main used the tree's
@@ -444,7 +449,8 @@ or little there. The reading changes (1–4) gained on both.
 
 ## 4. What changed between 0.17.0 and main
 
-`PLAN.md`'s "Ongoing implementation enhancements", item 21, has the full
+`PLAN.md`'s "Ongoing implementation enhancements", item 21 (closed
+2026-12-08; its record is in `doc/history/ongoing-work.md`), has the full
 account of each change, with its measurements at the time. In the order
 they were made (2026-12-05 to 2026-12-08):
 
