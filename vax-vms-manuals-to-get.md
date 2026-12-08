@@ -235,4 +235,11 @@ Not on the listings looked at so far, so the location is unknown:
   the guest (version 3.x or 4.x, of VMS 5.5-2's time). The benchmarks
   need the data types (`LONG`, `GFLOAT` and `OPTION SIZE`), `COMMON`,
   external functions and calling `LIB$GET_FOREIGN`, recursion, `PRINT
-  USING`, and the compiler's qualifiers. None is held locally.
+  USING`, and the compiler's qualifiers. **Fetched 2026-12-08** from
+  `https://www.bitsavers.org/pdf/dec/vax/lang/basic/`, both for VAX BASIC
+  3.4 on VMS 5.0 or higher: `AA-HY15B-TE_VAX_BASIC_User_Manual_Feb90.pdf`
+  and `AA-HY16B-TE_VAX_BASIC_Reference_Manual_Feb90.pdf`. They are scans
+  without a text layer, so beside each is a tesseract `-ocr.text` (300 dpi,
+  a form feed before each page). bitsavers also has the 3.3 Reference
+  Manual (`AA-HY16A`, July 1988). Still to check: which version the guest
+  has.
