@@ -642,6 +642,10 @@ MODULE LLVMCodeGenerator;
       lateRecords: TypeDescEntry;
       arrayDescCount, anonymousRecordCount: INTEGER;
       heapPresent: BOOLEAN;
+      (* PLAN.md item 21, I: what the module does not export is
+         "internal" (its symbols local to the object), unless the module
+         has a part in C or C++, which may name any of them *)
+      privateInternal: BOOLEAN;
       (* Phase 11 D17: the records whose initialization procedures to
          define, and a counter for naming those of anonymous records *)
       initRecords: InitRecordEntry;
@@ -6987,7 +6991,10 @@ MODULE LLVMCodeGenerator;
           IF obj.externalName = NIL THEN
             LLVMTypes.TypeString(obj.type, cg.sizeModel, llvmType);
             WriteStr(w, "@"); WriteStr(w, cg.moduleName); WriteStr(w, "."); WriteStr(w, nm.name^);
-            WriteStr(w, " = global "); WriteStr(w, llvmType); WriteStr(w, " zeroinitializer");
+            IF cg.privateInternal & (nm.exportMark = SyntaxTree.exportNone) THEN WriteStr(w, " = internal global ")
+            ELSE WriteStr(w, " = global ")
+            END;
+            WriteStr(w, llvmType); WriteStr(w, " zeroinitializer");
             WriteDebugGlobal(w, obj); WriteLn(w)
           ELSIF Names.Equals(obj.externalConvention, "VMS") THEN
             (* as an external ["VMS"] procedure is (EmitExternalDeclares) *)
@@ -7732,9 +7739,11 @@ MODULE LLVMCodeGenerator;
      each>) {" plus the mandatory opening "entry:" label - mirrors
      EmitExternalDeclares' own signature-writing loop exactly (same
      ParamLLVMType-driven VAR/open-CHAR-array-as-"ptr" convention), just
-     "define ... { entry:" instead of "declare ...;". *)
+     "define ... { entry:" instead of "declare ...;". internal: the
+     function is "define internal", local to the object (PLAN.md item 21,
+     I). *)
   PROCEDURE EmitProcSignature(VAR w: Files.Rider; VAR cg: Codegen; pt: Types.ProcedureType; fnSymbol: ARRAY OF CHAR;
-                              receiver: SyntaxTree.ReceiverNode; needs: NestedProcedures.Need);
+                              receiver: SyntaxTree.ReceiverNode; needs: NestedProcedures.Need; internal: BOOLEAN);
     VAR retType, paramType: LongText; wordInt, hiddenName, argName, dimText: ValueText; p: Types.Param; first: BOOLEAN;
         dim, k: INTEGER; need: NestedProcedures.Need;
   BEGIN
@@ -7742,7 +7751,8 @@ MODULE LLVMCodeGenerator;
     IF pt.resultType = NIL THEN COPY("void", retType)
     ELSE LLVMTypes.TypeString(pt.resultType, cg.sizeModel, retType)
     END;
-    WriteStr(w, "define "); WriteStr(w, retType); WriteStr(w, " "); WriteStr(w, fnSymbol); WriteStr(w, "(");
+    IF internal THEN WriteStr(w, "define internal ") ELSE WriteStr(w, "define ") END;
+    WriteStr(w, retType); WriteStr(w, " "); WriteStr(w, fnSymbol); WriteStr(w, "(");
     first := TRUE;
     IF receiver # NIL THEN
       (* the receiver is always the first parameter, a bare "ptr": the
@@ -8006,7 +8016,7 @@ MODULE LLVMCodeGenerator;
      procedure (or "_init", once every procedure is done) starts clean. *)
   PROCEDURE GenerateFunction(VAR w: Files.Rider; VAR cg: Codegen; bodyScope: SymbolTable.Scope;
                              pd: SyntaxTree.ProcDeclNode; pt: Types.ProcedureType; fnSymbol: ARRAY OF CHAR;
-                             needs: NestedProcedures.Need);
+                             needs: NestedProcedures.Need; internal: BOOLEAN);
     VAR savedScope: SymbolTable.Scope; i: INTEGER;
   BEGIN
     i := 0; (* the symbol without its "@": "List.Insert", "List.Insert.Find" *)
@@ -8016,7 +8026,7 @@ MODULE LLVMCodeGenerator;
       BeginDebugFunction(cg.currentProc, cg.currentFile, pd.line, pd.column);
       debugLine := 0 (* the prologue: see WriteLn *)
     END;
-    EmitProcSignature(w, cg, pt, fnSymbol, pd.receiver, needs);
+    EmitProcSignature(w, cg, pt, fnSymbol, pd.receiver, needs, internal);
     savedScope := cg.scope;
     cg.scope := bodyScope; cg.locals := NIL; cg.currentProcResultType := pt.resultType;
     IF pd.receiver # NIL THEN
@@ -8053,9 +8063,12 @@ MODULE LLVMCodeGenerator;
      it passes the caller's own bindings of the same Objects. The body scopes come from
      NestedProcedures, which opened them: bindings are keyed by Object
      identity, so the code for a nested procedure must use the very scope the
-     analysis did. *)
+     analysis did. internal: the procedure's own function is "define
+     internal"; a nested one is whenever the module's private symbols are
+     (cg.privateInternal). *)
   PROCEDURE GenerateProcedureBody(VAR w: Files.Rider; VAR cg: Codegen; bodyScope: SymbolTable.Scope;
-                                  pd: SyntaxTree.ProcDeclNode; pt: Types.ProcedureType; fnSymbol: ARRAY OF CHAR);
+                                  pd: SyntaxTree.ProcDeclNode; pt: Types.ProcedureType; fnSymbol: ARRAY OF CHAR;
+                                  internal: BOOLEAN);
     VAR root, np: NestedProcedures.NestedProc; symbol: ValueText;
   BEGIN
     root := NestedProcedures.Analyze(pd, bodyScope);
@@ -8063,10 +8076,10 @@ MODULE LLVMCodeGenerator;
     np := root.following;
     WHILE np # NIL DO
       NestedFunctionSymbol(cg, np, symbol);
-      GenerateFunction(w, cg, np.scope, np.decl, np.procType, symbol, np.needs);
+      GenerateFunction(w, cg, np.scope, np.decl, np.procType, symbol, np.needs, cg.privateInternal);
       np := np.following
     END;
-    GenerateFunction(w, cg, bodyScope, pd, pt, fnSymbol, NIL);
+    GenerateFunction(w, cg, bodyScope, pd, pt, fnSymbol, NIL, internal);
     cg.nestedRoot := NIL
   END GenerateProcedureBody;
 
@@ -8077,7 +8090,8 @@ MODULE LLVMCodeGenerator;
     obj := SymbolTable.FindLocal(moduleScope, pd.name.name);
     ModuleQualifiedName(cg, obj.name^, fnSymbol);
     pt := obj.type(Types.ProcedureType);
-    GenerateProcedureBody(w, cg, SemanticActions.OpenProcedureBodyScope(pd, moduleScope, NIL, pt), pd, pt, fnSymbol)
+    GenerateProcedureBody(w, cg, SemanticActions.OpenProcedureBodyScope(pd, moduleScope, NIL, pt), pd, pt, fnSymbol,
+                          cg.privateInternal & (pd.name.exportMark = SyntaxTree.exportNone))
   END GenerateProcedureDecl;
 
   (* One type-bound procedure's own "define": the receiver's declared
@@ -8086,7 +8100,9 @@ MODULE LLVMCodeGenerator;
      the Types.Method carrying the resolved signature. Named
      "@<Module>.<Record>.<Procedure>", exactly the symbol every ProcTab
      entry (EmitProcTabEntries) and every statically resolved call
-     already refers to. *)
+     already refers to. It is never "internal", even when hidden: the
+     type descriptor of a type that extends the record in another module
+     refers to it. *)
   PROCEDURE GenerateMethodDecl(VAR w: Files.Rider; VAR cg: Codegen; moduleScope: SymbolTable.Scope;
                                pd: SyntaxTree.ProcDeclNode);
     VAR
@@ -8097,7 +8113,7 @@ MODULE LLVMCodeGenerator;
     method := Types.FindOwnMethod(owner, pd.name.name);
     MethodSymbol(owner, method.name^, sym);
     GenerateProcedureBody(w, cg, SemanticActions.OpenProcedureBodyScope(pd, moduleScope, typeObj.type, method.procType),
-                          pd, method.procType, sym)
+                          pd, method.procType, sym, FALSE)
   END GenerateMethodDecl;
 
   (* The whole-program driver (PLAN.md Phase 8 step 12), generalizing
@@ -8873,9 +8889,14 @@ MODULE LLVMCodeGenerator;
      module calls first. main sets up the runtime (Modules.Init,
      GarbageCollectedHeap.SetStackBase), calls the _init of the runtime
      modules the generated code uses without an IMPORT (ModuleTable,
-     GarbageCollectedHeap), then the main module's. unsupportedCount is the
-     caller's to reset, once per program. *)
-  PROCEDURE GenerateModule*(program, target: ModuleLists.ModuleList; triple: ARRAY OF CHAR; VAR w, body: Files.Rider);
+     GarbageCollectedHeap), then the main module's. What target does not
+     export is "internal" (PLAN.md item 21, I), but for its type-bound
+     procedures, unless foreignPart: the module has a part in C or C++
+     (<M>.c, <M>.cpp), which may call or use any of its names, as
+     GarbageCollectedHeap.c calls the hidden AllocateFrom. unsupportedCount
+     is the caller's to reset, once per program. *)
+  PROCEDURE GenerateModule*(program, target: ModuleLists.ModuleList; triple: ARRAY OF CHAR; foreignPart: BOOLEAN;
+                            VAR w, body: Files.Rider);
     VAR
       cg: Codegen; m: ModuleLists.ModuleList; pd: SyntaxTree.ProcDeclNode; withRootTables, withHeap, withArguments, realign: BOOLEAN;
       isMain: BOOLEAN; td: SyntaxTree.TypeDeclNode; typeObj: SymbolTable.Object; import: SyntaxTree.ImportNode;
@@ -8904,6 +8925,7 @@ MODULE LLVMCodeGenerator;
     cg.initRecords := NIL; cg.anonymousInitCount := 0; cg.declaredRecords := NIL;
     cg.literalTemps := NIL; cg.structuredConsts := NIL; cg.structuredConstCount := 0; cg.collectingTemps := FALSE;
     cg.heapPresent := Names.Equals(target.module.name, "GarbageCollectedHeap");
+    cg.privateInternal := ~foreignPart;
     IF LLVMTypes.DataLayout(triple, layout) THEN
       WriteStr(w, 'target datalayout = "'); WriteStr(w, layout); WriteStr(w, '"'); WriteLn(w)
     END;

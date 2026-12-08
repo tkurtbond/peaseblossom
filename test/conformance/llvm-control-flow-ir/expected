@@ -6,16 +6,16 @@ target triple = "x86_64-unknown-linux-gnu"
 @ctrl.-initialized = internal global i1 false
 @ctrl.-key.O2.b782cfda16aa2a71 = constant i8 0
 @ctrl.-target.x86_64-unknown-linux-gnu = constant i8 0
-@ctrl.ifResult = global i16 zeroinitializer
-@ctrl.caseResult1 = global i16 zeroinitializer
-@ctrl.caseResult2 = global i16 zeroinitializer
-@ctrl.caseResult3 = global i16 zeroinitializer
-@ctrl.whileSum = global i16 zeroinitializer
-@ctrl.repeatSum = global i16 zeroinitializer
-@ctrl.forSum = global i16 zeroinitializer
-@ctrl.loopCount = global i16 zeroinitializer
-@ctrl.i = global i16 zeroinitializer
-@ctrl.ch = global i8 zeroinitializer
+@ctrl.ifResult = internal global i16 zeroinitializer
+@ctrl.caseResult1 = internal global i16 zeroinitializer
+@ctrl.caseResult2 = internal global i16 zeroinitializer
+@ctrl.caseResult3 = internal global i16 zeroinitializer
+@ctrl.whileSum = internal global i16 zeroinitializer
+@ctrl.repeatSum = internal global i16 zeroinitializer
+@ctrl.forSum = internal global i16 zeroinitializer
+@ctrl.loopCount = internal global i16 zeroinitializer
+@ctrl.i = internal global i16 zeroinitializer
+@ctrl.ch = internal global i8 zeroinitializer
 declare void @write(i32, ptr, i64)
 declare void @exit(i32)
 @.trap.indexrange = private unnamed_addr constant [20 x i8] c"index out of range\0A\00"

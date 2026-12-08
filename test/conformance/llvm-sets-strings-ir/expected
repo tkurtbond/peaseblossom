@@ -6,13 +6,13 @@ target triple = "i686-unknown-linux-gnu"
 @setsstrings.-initialized = internal global i1 false
 @setsstrings.-key.O2.e21e1eb773548fbb = constant i8 0
 @setsstrings.-target.i686-unknown-linux-gnu = constant i8 0
-@setsstrings.s = global i32 zeroinitializer
-@setsstrings.small = global i8 zeroinitializer
-@setsstrings.wide = global i64 zeroinitializer
-@setsstrings.ok = global i8 zeroinitializer
-@setsstrings.buf = global [8 x i8] zeroinitializer
-@setsstrings.other = global [8 x i8] zeroinitializer
-@setsstrings.ch = global i8 zeroinitializer
+@setsstrings.s = internal global i32 zeroinitializer
+@setsstrings.small = internal global i8 zeroinitializer
+@setsstrings.wide = internal global i64 zeroinitializer
+@setsstrings.ok = internal global i8 zeroinitializer
+@setsstrings.buf = internal global [8 x i8] zeroinitializer
+@setsstrings.other = internal global [8 x i8] zeroinitializer
+@setsstrings.ch = internal global i8 zeroinitializer
 declare void @write(i32, ptr, i64)
 declare void @exit(i32)
 @.trap.indexrange = private unnamed_addr constant [20 x i8] c"index out of range\0A\00"
@@ -196,13 +196,13 @@ target triple = "x86_64-unknown-linux-gnu"
 @setsstrings.-initialized = internal global i1 false
 @setsstrings.-key.O2.e21e1eb773548fbb = constant i8 0
 @setsstrings.-target.x86_64-unknown-linux-gnu = constant i8 0
-@setsstrings.s = global i32 zeroinitializer
-@setsstrings.small = global i8 zeroinitializer
-@setsstrings.wide = global i64 zeroinitializer
-@setsstrings.ok = global i8 zeroinitializer
-@setsstrings.buf = global [8 x i8] zeroinitializer
-@setsstrings.other = global [8 x i8] zeroinitializer
-@setsstrings.ch = global i8 zeroinitializer
+@setsstrings.s = internal global i32 zeroinitializer
+@setsstrings.small = internal global i8 zeroinitializer
+@setsstrings.wide = internal global i64 zeroinitializer
+@setsstrings.ok = internal global i8 zeroinitializer
+@setsstrings.buf = internal global [8 x i8] zeroinitializer
+@setsstrings.other = internal global [8 x i8] zeroinitializer
+@setsstrings.ch = internal global i8 zeroinitializer
 declare void @write(i32, ptr, i64)
 declare void @exit(i32)
 @.trap.indexrange = private unnamed_addr constant [20 x i8] c"index out of range\0A\00"

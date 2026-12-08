@@ -2,9 +2,9 @@
 @ptrir.-initialized = internal global i1 false
 @ptrir.-key.O2.2d4b00be252aa5b7 = constant i8 0
 @ptrir.-target.i686-unknown-linux-gnu = constant i8 0
-@ptrir.head = global ptr zeroinitializer
-@ptrir.table = global ptr zeroinitializer
-@ptrir.bytes = global ptr zeroinitializer
+@ptrir.head = internal global ptr zeroinitializer
+@ptrir.table = internal global ptr zeroinitializer
+@ptrir.bytes = internal global ptr zeroinitializer
 @ptrir.NodeDesc.tdesc = constant { [0 x ptr], i32, i32, i32, [1 x ptr], [1 x i32] } {
   [0 x ptr] [],
   i32 8,
@@ -25,7 +25,7 @@
 @ptrir.WideDesc.tag = alias ptr, getelementptr inbounds (i8, ptr @ptrir.WideDesc.tdesc, i32 0)
 @.trap.indexrange = private unnamed_addr constant [20 x i8] c"index out of range\0A\00"
 @.trap.nocaselabel = private unnamed_addr constant [24 x i8] c"no matching CASE label\0A\00"
-define i16 @ptrir.Fill(ptr %p.n, ptr %p.w) {
+define internal i16 @ptrir.Fill(ptr %p.n, ptr %p.w) {
 entry:
   %tN = alloca ptr
   store ptr %p.n, ptr %tN
@@ -256,9 +256,9 @@ clang accepted i686-unknown-linux-gnu
 @ptrir.-initialized = internal global i1 false
 @ptrir.-key.O2.2d4b00be252aa5b7 = constant i8 0
 @ptrir.-target.x86_64-unknown-linux-gnu = constant i8 0
-@ptrir.head = global ptr zeroinitializer
-@ptrir.table = global ptr zeroinitializer
-@ptrir.bytes = global ptr zeroinitializer
+@ptrir.head = internal global ptr zeroinitializer
+@ptrir.table = internal global ptr zeroinitializer
+@ptrir.bytes = internal global ptr zeroinitializer
 @ptrir.NodeDesc.tdesc = constant { [0 x ptr], i64, i64, i64, [1 x ptr], [1 x i64] } {
   [0 x ptr] [],
   i64 16,
@@ -279,7 +279,7 @@ clang accepted i686-unknown-linux-gnu
 @ptrir.WideDesc.tag = alias ptr, getelementptr inbounds (i8, ptr @ptrir.WideDesc.tdesc, i32 0)
 @.trap.indexrange = private unnamed_addr constant [20 x i8] c"index out of range\0A\00"
 @.trap.nocaselabel = private unnamed_addr constant [24 x i8] c"no matching CASE label\0A\00"
-define i16 @ptrir.Fill(ptr %p.n, ptr %p.w) {
+define internal i16 @ptrir.Fill(ptr %p.n, ptr %p.w) {
 entry:
   %tN = alloca ptr
   store ptr %p.n, ptr %tN

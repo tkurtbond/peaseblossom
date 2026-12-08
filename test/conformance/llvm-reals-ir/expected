@@ -6,15 +6,15 @@ target triple = "i686-unknown-linux-gnu"
 @realsir.-initialized = internal global i1 false
 @realsir.-key.O2.90a2da4192fc85d1 = constant i8 0
 @realsir.-target.i686-unknown-linux-gnu = constant i8 0
-@realsir.fx = global float zeroinitializer
-@realsir.dx = global double zeroinitializer
-@realsir.lx = global i32 zeroinitializer
+@realsir.fx = internal global float zeroinitializer
+@realsir.dx = internal global double zeroinitializer
+@realsir.lx = internal global i32 zeroinitializer
 declare void @write(i32, ptr, i64)
 declare void @exit(i32)
 @.trap.indexrange = private unnamed_addr constant [20 x i8] c"index out of range\0A\00"
 @.trap.nocaselabel = private unnamed_addr constant [24 x i8] c"no matching CASE label\0A\00"
 
-define double @realsir.Forms(float %p.a, double %p.b, i16 %p.n) {
+define internal double @realsir.Forms(float %p.a, double %p.b, i16 %p.n) {
 entry:
   %t1 = alloca float
   store float %p.a, ptr %t1
@@ -194,15 +194,15 @@ target triple = "x86_64-unknown-linux-gnu"
 @realsir.-initialized = internal global i1 false
 @realsir.-key.O2.90a2da4192fc85d1 = constant i8 0
 @realsir.-target.x86_64-unknown-linux-gnu = constant i8 0
-@realsir.fx = global float zeroinitializer
-@realsir.dx = global double zeroinitializer
-@realsir.lx = global i32 zeroinitializer
+@realsir.fx = internal global float zeroinitializer
+@realsir.dx = internal global double zeroinitializer
+@realsir.lx = internal global i32 zeroinitializer
 declare void @write(i32, ptr, i64)
 declare void @exit(i32)
 @.trap.indexrange = private unnamed_addr constant [20 x i8] c"index out of range\0A\00"
 @.trap.nocaselabel = private unnamed_addr constant [24 x i8] c"no matching CASE label\0A\00"
 
-define double @realsir.Forms(float %p.a, double %p.b, i16 %p.n) {
+define internal double @realsir.Forms(float %p.a, double %p.b, i16 %p.n) {
 entry:
   %t1 = alloca float
   store float %p.a, ptr %t1

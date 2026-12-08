@@ -8,27 +8,27 @@ target triple = "i686-unknown-linux-gnu"
 @system.-initialized = internal global i1 false
 @system.-key.O2.eaab1b6afd4e1d98 = constant i8 0
 @system.-target.i686-unknown-linux-gnu = constant i8 0
-@system.addr = global i32 zeroinitializer
-@system.other = global i32 zeroinitializer
-@system.i = global i16 zeroinitializer
-@system.j = global i16 zeroinitializer
-@system.k = global i16 zeroinitializer
-@system.l = global i32 zeroinitializer
-@system.m = global i32 zeroinitializer
-@system.h = global i64 zeroinitializer
-@system.c = global i8 zeroinitializer
-@system.d = global i8 zeroinitializer
-@system.r = global float zeroinitializer
-@system.r2 = global float zeroinitializer
-@system.x = global double zeroinitializer
-@system.y = global double zeroinitializer
-@system.s = global i32 zeroinitializer
-@system.t = global i32 zeroinitializer
-@system.flag = global i8 zeroinitializer
-@system.buf = global [16 x i8] zeroinitializer
-@system.ints = global [8 x i16] zeroinitializer
-@system.more = global [8 x i16] zeroinitializer
-@system.pair = global %system.Pair zeroinitializer
+@system.addr = internal global i32 zeroinitializer
+@system.other = internal global i32 zeroinitializer
+@system.i = internal global i16 zeroinitializer
+@system.j = internal global i16 zeroinitializer
+@system.k = internal global i16 zeroinitializer
+@system.l = internal global i32 zeroinitializer
+@system.m = internal global i32 zeroinitializer
+@system.h = internal global i64 zeroinitializer
+@system.c = internal global i8 zeroinitializer
+@system.d = internal global i8 zeroinitializer
+@system.r = internal global float zeroinitializer
+@system.r2 = internal global float zeroinitializer
+@system.x = internal global double zeroinitializer
+@system.y = internal global double zeroinitializer
+@system.s = internal global i32 zeroinitializer
+@system.t = internal global i32 zeroinitializer
+@system.flag = internal global i8 zeroinitializer
+@system.buf = internal global [16 x i8] zeroinitializer
+@system.ints = internal global [8 x i16] zeroinitializer
+@system.more = internal global [8 x i16] zeroinitializer
+@system.pair = internal global %system.Pair zeroinitializer
 declare void @write(i32, ptr, i64)
 @system.Pair.tdesc = constant { [0 x ptr], i32, i32, i32, [1 x ptr], [0 x i32] } {
   [0 x ptr] [],
@@ -85,7 +85,7 @@ declare void @exit(i32)
 @.str.system.L130.C29 = private unnamed_addr constant [9 x i8] c"FAIL 34 \00"
 @.str.system.L131.C15 = private unnamed_addr constant [3 x i8] c"OK\00"
 
-define i32 @system.AddressOf(ptr %p.v) {
+define internal i32 @system.AddressOf(ptr %p.v) {
 entry:
   %t1 = ptrtoint ptr %p.v to i32
   ret i32 %t1
@@ -95,7 +95,7 @@ L1:
   unreachable
 }
 
-define void @system.Bump(i32 %p.a) {
+define internal void @system.Bump(i32 %p.a) {
 entry:
   %t2 = alloca i32
   store i32 %p.a, ptr %t2
@@ -1325,27 +1325,27 @@ target triple = "x86_64-unknown-linux-gnu"
 @system.-initialized = internal global i1 false
 @system.-key.O2.eaab1b6afd4e1d98 = constant i8 0
 @system.-target.x86_64-unknown-linux-gnu = constant i8 0
-@system.addr = global i64 zeroinitializer
-@system.other = global i64 zeroinitializer
-@system.i = global i16 zeroinitializer
-@system.j = global i16 zeroinitializer
-@system.k = global i16 zeroinitializer
-@system.l = global i32 zeroinitializer
-@system.m = global i32 zeroinitializer
-@system.h = global i64 zeroinitializer
-@system.c = global i8 zeroinitializer
-@system.d = global i8 zeroinitializer
-@system.r = global float zeroinitializer
-@system.r2 = global float zeroinitializer
-@system.x = global double zeroinitializer
-@system.y = global double zeroinitializer
-@system.s = global i32 zeroinitializer
-@system.t = global i32 zeroinitializer
-@system.flag = global i8 zeroinitializer
-@system.buf = global [16 x i8] zeroinitializer
-@system.ints = global [8 x i16] zeroinitializer
-@system.more = global [8 x i16] zeroinitializer
-@system.pair = global %system.Pair zeroinitializer
+@system.addr = internal global i64 zeroinitializer
+@system.other = internal global i64 zeroinitializer
+@system.i = internal global i16 zeroinitializer
+@system.j = internal global i16 zeroinitializer
+@system.k = internal global i16 zeroinitializer
+@system.l = internal global i32 zeroinitializer
+@system.m = internal global i32 zeroinitializer
+@system.h = internal global i64 zeroinitializer
+@system.c = internal global i8 zeroinitializer
+@system.d = internal global i8 zeroinitializer
+@system.r = internal global float zeroinitializer
+@system.r2 = internal global float zeroinitializer
+@system.x = internal global double zeroinitializer
+@system.y = internal global double zeroinitializer
+@system.s = internal global i32 zeroinitializer
+@system.t = internal global i32 zeroinitializer
+@system.flag = internal global i8 zeroinitializer
+@system.buf = internal global [16 x i8] zeroinitializer
+@system.ints = internal global [8 x i16] zeroinitializer
+@system.more = internal global [8 x i16] zeroinitializer
+@system.pair = internal global %system.Pair zeroinitializer
 declare void @write(i32, ptr, i64)
 @system.Pair.tdesc = constant { [0 x ptr], i64, i64, i64, [1 x ptr], [0 x i64] } {
   [0 x ptr] [],
@@ -1402,7 +1402,7 @@ declare void @exit(i32)
 @.str.system.L130.C29 = private unnamed_addr constant [9 x i8] c"FAIL 34 \00"
 @.str.system.L131.C15 = private unnamed_addr constant [3 x i8] c"OK\00"
 
-define i64 @system.AddressOf(ptr %p.v) {
+define internal i64 @system.AddressOf(ptr %p.v) {
 entry:
   %t1 = ptrtoint ptr %p.v to i64
   ret i64 %t1
@@ -1412,7 +1412,7 @@ L1:
   unreachable
 }
 
-define void @system.Bump(i64 %p.a) {
+define internal void @system.Bump(i64 %p.a) {
 entry:
   %t2 = alloca i64
   store i64 %p.a, ptr %t2

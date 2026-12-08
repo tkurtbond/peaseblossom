@@ -8,4 +8,4 @@
  PtrSize* = 8;  RecSize* = 16;  LongMax* = 9223372036854775807;  SetMax* = 31; 
 whole-program: lib.sym regenerated:
  PtrSize* = 8;  RecSize* = 16;  LongMax* = 2147483647;  SetMax* = 31; 
-@client.a = global [8 x i8] zeroinitializer
+@client.a = internal global [8 x i8] zeroinitializer

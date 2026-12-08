@@ -2,10 +2,10 @@
 @openir.-initialized = internal global i1 false
 @openir.-key.O2.edac851727b3c679 = constant i8 0
 @openir.-target.i686-unknown-linux-gnu = constant i8 0
-@openir.vector = global ptr zeroinitializer
-@openir.matrix = global ptr zeroinitializer
-@openir.nodes = global ptr zeroinitializer
-@openir.fixed = global [4 x i16] zeroinitializer
+@openir.vector = internal global ptr zeroinitializer
+@openir.matrix = internal global ptr zeroinitializer
+@openir.nodes = internal global ptr zeroinitializer
+@openir.fixed = internal global [4 x i16] zeroinitializer
 @openir.NodeDesc.tdesc = constant { [0 x ptr], i32, i32, i32, [1 x ptr], [1 x i32] } {
   [0 x ptr] [],
   i32 4,
@@ -17,7 +17,7 @@
 @openir.NodeDesc.tag = alias ptr, getelementptr inbounds (i8, ptr @openir.NodeDesc.tdesc, i32 0)
 @.trap.indexrange = private unnamed_addr constant [20 x i8] c"index out of range\0A\00"
 @.trap.nocaselabel = private unnamed_addr constant [24 x i8] c"no matching CASE label\0A\00"
-define i32 @openir.Total(ptr %p.a, i32 %p.a.len0) {
+define internal i32 @openir.Total(ptr %p.a, i32 %p.a.len0) {
 entry:
   %tN = alloca i16
   store i16 zeroinitializer, ptr %tN
@@ -69,7 +69,7 @@ LN:
   call void @exit(i32 12)
   unreachable
 }
-define i16 @openir.Scratch(ptr %p.a, i32 %p.a.len0) {
+define internal i16 @openir.Scratch(ptr %p.a, i32 %p.a.len0) {
 entry:
   %tN = mul i32 2, %p.a.len0
   %tN = alloca i8, i32 %tN, align 8
@@ -101,7 +101,7 @@ LN:
   call void @exit(i32 12)
   unreachable
 }
-define i16 @openir.Cell(ptr %p.m, i32 %p.m.len0, i32 %p.m.len1, i16 %p.i, i16 %p.j) {
+define internal i16 @openir.Cell(ptr %p.m, i32 %p.m.len0, i32 %p.m.len1, i16 %p.i, i16 %p.j) {
 entry:
   %tN = alloca i16
   store i16 %p.i, ptr %tN
@@ -137,7 +137,7 @@ LN:
   call void @exit(i32 12)
   unreachable
 }
-define i32 @openir.Pass(ptr %p.a, i32 %p.a.len0) {
+define internal i32 @openir.Pass(ptr %p.a, i32 %p.a.len0) {
 entry:
   %tN = call i32 @openir.Total(ptr %p.a, i32 %p.a.len0)
   ret i32 %tN
@@ -350,10 +350,10 @@ clang accepted i686-unknown-linux-gnu
 @openir.-initialized = internal global i1 false
 @openir.-key.O2.edac851727b3c679 = constant i8 0
 @openir.-target.x86_64-unknown-linux-gnu = constant i8 0
-@openir.vector = global ptr zeroinitializer
-@openir.matrix = global ptr zeroinitializer
-@openir.nodes = global ptr zeroinitializer
-@openir.fixed = global [4 x i16] zeroinitializer
+@openir.vector = internal global ptr zeroinitializer
+@openir.matrix = internal global ptr zeroinitializer
+@openir.nodes = internal global ptr zeroinitializer
+@openir.fixed = internal global [4 x i16] zeroinitializer
 @openir.NodeDesc.tdesc = constant { [0 x ptr], i64, i64, i64, [1 x ptr], [1 x i64] } {
   [0 x ptr] [],
   i64 8,
@@ -365,7 +365,7 @@ clang accepted i686-unknown-linux-gnu
 @openir.NodeDesc.tag = alias ptr, getelementptr inbounds (i8, ptr @openir.NodeDesc.tdesc, i32 0)
 @.trap.indexrange = private unnamed_addr constant [20 x i8] c"index out of range\0A\00"
 @.trap.nocaselabel = private unnamed_addr constant [24 x i8] c"no matching CASE label\0A\00"
-define i32 @openir.Total(ptr %p.a, i64 %p.a.len0) {
+define internal i32 @openir.Total(ptr %p.a, i64 %p.a.len0) {
 entry:
   %tN = alloca i16
   store i16 zeroinitializer, ptr %tN
@@ -418,7 +418,7 @@ LN:
   call void @exit(i32 12)
   unreachable
 }
-define i16 @openir.Scratch(ptr %p.a, i64 %p.a.len0) {
+define internal i16 @openir.Scratch(ptr %p.a, i64 %p.a.len0) {
 entry:
   %tN = mul i64 2, %p.a.len0
   %tN = alloca i8, i64 %tN, align 8
@@ -450,7 +450,7 @@ LN:
   call void @exit(i32 12)
   unreachable
 }
-define i16 @openir.Cell(ptr %p.m, i64 %p.m.len0, i64 %p.m.len1, i16 %p.i, i16 %p.j) {
+define internal i16 @openir.Cell(ptr %p.m, i64 %p.m.len0, i64 %p.m.len1, i16 %p.i, i16 %p.j) {
 entry:
   %tN = alloca i16
   store i16 %p.i, ptr %tN
@@ -486,7 +486,7 @@ LN:
   call void @exit(i32 12)
   unreachable
 }
-define i32 @openir.Pass(ptr %p.a, i64 %p.a.len0) {
+define internal i32 @openir.Pass(ptr %p.a, i64 %p.a.len0) {
 entry:
   %tN = call i32 @openir.Total(ptr %p.a, i64 %p.a.len0)
   ret i32 %tN

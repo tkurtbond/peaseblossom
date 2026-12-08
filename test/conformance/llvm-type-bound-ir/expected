@@ -2,11 +2,11 @@
 @boundir.-initialized = internal global i1 false
 @boundir.-key.O2.02e620413e4a86e7 = constant i8 0
 @boundir.-target.i686-unknown-linux-gnu = constant i8 0
-@boundir.s = global ptr zeroinitializer
-@boundir.c = global ptr zeroinitializer
-@boundir.pt = global %boundir.Point zeroinitializer
-@boundir.p3 = global %boundir.Point3 zeroinitializer
-@boundir.result = global i16 zeroinitializer
+@boundir.s = internal global ptr zeroinitializer
+@boundir.c = internal global ptr zeroinitializer
+@boundir.pt = internal global %boundir.Point zeroinitializer
+@boundir.p3 = internal global %boundir.Point3 zeroinitializer
+@boundir.result = internal global i16 zeroinitializer
 @boundir.ShapeDesc.tdesc = constant { [1 x ptr], i32, i32, i32, [1 x ptr], [0 x i32] } {
   [1 x ptr] [ptr @boundir.ShapeDesc.Area],
   i32 2,
@@ -117,7 +117,7 @@ LN:
   call void @exit(i32 12)
   unreachable
 }
-define i16 @boundir.Relay(ptr %p.p, ptr %p.p.tag) {
+define internal i16 @boundir.Relay(ptr %p.p, ptr %p.p.tag) {
 entry:
   %tN = alloca i16
   store i16 zeroinitializer, ptr %tN
@@ -251,11 +251,11 @@ clang accepted i686-unknown-linux-gnu
 @boundir.-initialized = internal global i1 false
 @boundir.-key.O2.02e620413e4a86e7 = constant i8 0
 @boundir.-target.x86_64-unknown-linux-gnu = constant i8 0
-@boundir.s = global ptr zeroinitializer
-@boundir.c = global ptr zeroinitializer
-@boundir.pt = global %boundir.Point zeroinitializer
-@boundir.p3 = global %boundir.Point3 zeroinitializer
-@boundir.result = global i16 zeroinitializer
+@boundir.s = internal global ptr zeroinitializer
+@boundir.c = internal global ptr zeroinitializer
+@boundir.pt = internal global %boundir.Point zeroinitializer
+@boundir.p3 = internal global %boundir.Point3 zeroinitializer
+@boundir.result = internal global i16 zeroinitializer
 @boundir.ShapeDesc.tdesc = constant { [1 x ptr], i64, i64, i64, [1 x ptr], [0 x i64] } {
   [1 x ptr] [ptr @boundir.ShapeDesc.Area],
   i64 2,
@@ -366,7 +366,7 @@ LN:
   call void @exit(i32 12)
   unreachable
 }
-define i16 @boundir.Relay(ptr %p.p, ptr %p.p.tag) {
+define internal i16 @boundir.Relay(ptr %p.p, ptr %p.p.tag) {
 entry:
   %tN = alloca i16
   store i16 zeroinitializer, ptr %tN

@@ -9,16 +9,16 @@ target triple = "x86_64-unknown-linux-gnu"
 @arrrec.-initialized = internal global i1 false
 @arrrec.-key.O2.92254a90cf13eb11 = constant i8 0
 @arrrec.-target.x86_64-unknown-linux-gnu = constant i8 0
-@arrrec.v = global [3 x i16] zeroinitializer
-@arrrec.v2 = global [3 x i16] zeroinitializer
-@arrrec.g = global [2 x [3 x i16]] zeroinitializer
-@arrrec.p = global %arrrec.Point zeroinitializer
-@arrrec.p2 = global %arrrec.Point zeroinitializer
-@arrrec.ln = global %arrrec.Line zeroinitializer
-@arrrec.pa = global [3 x %arrrec.Point] zeroinitializer
-@arrrec.sum = global i16 zeroinitializer
-@arrrec.i = global i16 zeroinitializer
-@arrrec.j = global i16 zeroinitializer
+@arrrec.v = internal global [3 x i16] zeroinitializer
+@arrrec.v2 = internal global [3 x i16] zeroinitializer
+@arrrec.g = internal global [2 x [3 x i16]] zeroinitializer
+@arrrec.p = internal global %arrrec.Point zeroinitializer
+@arrrec.p2 = internal global %arrrec.Point zeroinitializer
+@arrrec.ln = internal global %arrrec.Line zeroinitializer
+@arrrec.pa = internal global [3 x %arrrec.Point] zeroinitializer
+@arrrec.sum = internal global i16 zeroinitializer
+@arrrec.i = internal global i16 zeroinitializer
+@arrrec.j = internal global i16 zeroinitializer
 @arrrec.Point.tdesc = constant { [0 x ptr], i64, i64, i64, [1 x ptr], [0 x i64] } {
   [0 x ptr] [],
   i64 4,

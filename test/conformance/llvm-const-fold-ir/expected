@@ -7,12 +7,12 @@ target triple = "x86_64-unknown-linux-gnu"
 @constir.-initialized = internal global i1 false
 @constir.-key.O2.ed608818c5843159 = constant i8 0
 @constir.-target.x86_64-unknown-linux-gnu = constant i8 0
-@constir.s = global i8 zeroinitializer
-@constir.i = global i16 zeroinitializer
-@constir.l = global i32 zeroinitializer
-@constir.h = global i64 zeroinitializer
-@constir.r = global float zeroinitializer
-@constir.d = global double zeroinitializer
+@constir.s = internal global i8 zeroinitializer
+@constir.i = internal global i16 zeroinitializer
+@constir.l = internal global i32 zeroinitializer
+@constir.h = internal global i64 zeroinitializer
+@constir.r = internal global float zeroinitializer
+@constir.d = internal global double zeroinitializer
 declare void @write(i32, ptr, i64)
 declare void @exit(i32)
 @.trap.indexrange = private unnamed_addr constant [20 x i8] c"index out of range\0A\00"
@@ -57,12 +57,12 @@ target triple = "x86_64-unknown-linux-gnu"
 @constir.-initialized = internal global i1 false
 @constir.-key.OC.ed608818c5843159 = constant i8 0
 @constir.-target.x86_64-unknown-linux-gnu = constant i8 0
-@constir.s = global i16 zeroinitializer
-@constir.i = global i32 zeroinitializer
-@constir.l = global i64 zeroinitializer
-@constir.h = global i64 zeroinitializer
-@constir.r = global float zeroinitializer
-@constir.d = global double zeroinitializer
+@constir.s = internal global i16 zeroinitializer
+@constir.i = internal global i32 zeroinitializer
+@constir.l = internal global i64 zeroinitializer
+@constir.h = internal global i64 zeroinitializer
+@constir.r = internal global float zeroinitializer
+@constir.d = internal global double zeroinitializer
 declare void @write(i32, ptr, i64)
 declare void @exit(i32)
 @.trap.indexrange = private unnamed_addr constant [20 x i8] c"index out of range\0A\00"
