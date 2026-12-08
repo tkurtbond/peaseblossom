@@ -1868,6 +1868,19 @@ Those done while Phase 18 was current, 5-7, are in
     - D: a `SET` of the non-empty size classes, so one test passes the
       empty ones.
     - E: `ChunkOf` tries the last chunk it found first.
+      Done on the branch `chunkof` (2026-12-07; merged into `main` as
+      `2bb6e574` and pushed): `ChunkOf`, and its copy in line in
+      `MarkCandidate`, keep the chunk they last found, its first block
+      and the length of its block area, which never change, so a word
+      inside that block area skips the search; the bump pointer is
+      read each time, since the sweep may lower it (`EndRun`). The
+      gate passed on atla, cymoril, artos and alerik (569 fixtures
+      each). On the guest, V1 against main's (`a0afa3a4`), two runs
+      each: the 400-function program 23.16 to 18.31 s of CPU (-21%),
+      the 1000-function one 66.49 to 52.79 s (-21%), poc compiling
+      itself 131.67 to 111.08 s (-16%); peak virtual memory unchanged
+      (+0.3% for the self-compile), but page faults up 43% and 18% on
+      the two programs (2% on the self-compile), not yet explained.
     - F: the block area 2 times the live data, as on LLVM, not 1.5:
       4% of CPU for 22% more peak memory on 2026-10-23, more now that
       the collector's share is bigger; a memory trade, so only to be
@@ -2065,7 +2078,7 @@ Those done while Phase 18 was current, 5-7, are in
     Planned next (the user, 2026-12-06), after the hash caches (done),
     A, B and D (done), and C (done): the run-wide interface cache (the "later, deeper"
     candidate above; done), then G (done), then H (done), then I
-    (done).
+    (done), then E (done).
 
 ## Open design questions
 
