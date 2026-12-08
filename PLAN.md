@@ -2038,8 +2038,8 @@ Those done while Phase 18 was current, 5-7, are in
       `llvm-debug-info` fixture), and the size and speed of poc
       itself and of the libraries, at `-opt 0` and 2.
       Done on the branch `llvm-internal` (2026-12-07; merged into
-      `main` as `13aa6620` and pushed): a procedure, nested ones
-      included, and a module variable that is not exported are `define
+      `main` as `13aa6620` and pushed; rackhir and sadric, arm64,
+      passed it): a procedure, nested ones included, and a module variable that is not exported are `define
       internal` and `internal global`. A type-bound procedure stays
       global even when hidden, and a module with a C or C++ part
       (`LLVMToolchainDriver.CompanionSource`) keeps every symbol global,
