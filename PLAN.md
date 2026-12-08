@@ -1984,7 +1984,8 @@ Those done while Phase 18 was current, 5-7, are in
       `-opt 0`, 32-bit x86's default, every store stays. Decided (the
       user, 2026-12-06): H is done in the VAX back end only.
       Done on the branch `vax-definite` (2026-12-07; merged into `main`
-      as `98278eea` and pushed): `DefiniteAssignment` runs over each
+      as `98278eea` and pushed; rackhir and sadric, arm64, passed
+      it): `DefiniteAssignment` runs over each
       body, variable initializers first, for up to 32 scalar,
       non-pointer locals of a procedure with no nested one; `SYSTEM.GET`
       assigns, no path goes on after `HALT`, and a bare actual of a
