@@ -122,6 +122,11 @@ data; now it grows it to 1.5 times (`growthDivisor` in
 `rtl/vax/GarbageCollectedHeap.Mod`). The host runtime keeps 2. Host
 (scratch build, item 5's tree): 18.6 to 14.8 MB. Guest, in the tree:
 virtual memory -19%, working set -22%, page faults -32%, CPU +3%.
+On 2026-12-08 the VAX went back to 2, as the host runtime: for poc
+compiling itself on the guest, by then smaller, peak virtual memory +5.5%,
+CPU -4%; for 400- and 1000-function programs CPU -6% and -14%, peak
+virtual memory +33% and +15% (`PLAN.md`, "Ongoing implementation
+enhancements", 21, candidate F).
 
 Factors 2, 1.5 and 1.25 were tried on the guest:
 
