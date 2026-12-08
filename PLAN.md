@@ -1875,12 +1875,20 @@ Those done while Phase 18 was current, 5-7, are in
       inside that block area skips the search; the bump pointer is
       read each time, since the sweep may lower it (`EndRun`). The
       gate passed on atla, cymoril, artos and alerik (569 fixtures
-      each). On the guest, V1 against main's (`a0afa3a4`), two runs
-      each: the 400-function program 23.16 to 18.31 s of CPU (-21%),
-      the 1000-function one 66.49 to 52.79 s (-21%), poc compiling
-      itself 131.67 to 111.08 s (-16%); peak virtual memory unchanged
-      (+0.3% for the self-compile), but page faults up 43% and 18% on
-      the two programs (2% on the self-compile), not yet explained.
+      each). On the guest, E's V1 and main's (`a0afa3a4`) alternating
+      in one run, four times each for the programs (B E, E B, B E, E
+      B) and twice for the self-compile (B E E B): the 400-function
+      program 19.72 to 18.48 s of CPU (-6%), the 1000-function one
+      58.58 to 52.84 s (-10%), poc compiling itself 113.23 to 107.07 s
+      (-5.4%); page faults and peak virtual memory the same within
+      the runs' spread (the faults vary by about 5% from run to run
+      and drift up over a session). The figures first recorded here
+      and in `b80cb21e`'s message (-21%, -21% and -16%, and page
+      faults up 43% and 18%) came from timing main's V1 and then E's,
+      one after the other: main's runs were about 15% slow, since the
+      guest's CPU time follows the host's load, and their faults
+      happened to be low. Guest timings now alternate the two images
+      in one run.
     - F: the block area 2 times the live data, as on LLVM, not 1.5:
       4% of CPU for 22% more peak memory on 2026-10-23, more now that
       the collector's share is bigger; a memory trade, so only to be
