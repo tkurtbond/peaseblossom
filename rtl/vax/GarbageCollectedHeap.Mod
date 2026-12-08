@@ -243,6 +243,10 @@ MODULE GarbageCollectedHeap;
     (* the keys of the lowest first block and of the highest block-area end
        of all chunks (equal, an empty range, while there are none) *)
     heapLowestKey, heapHighestKey: SYSTEM.ADDRESS;
+    (* the chunk ChunkOf (or MarkCandidate) last found, its first block
+       and the length of its block area, which never change; all 0 until
+       one is found (LAST CHUNK FIRST below) *)
+    lastChunk, lastFirst, lastSpan: SYSTEM.ADDRESS;
     (* the free lists: freeLists[c] heads the list of blocks of c granules
        (1 <= c <= smallClasses), bigFreeHead that of every bigger block *)
     freeLists: ARRAY smallClasses + 1 OF SYSTEM.ADDRESS;
@@ -417,12 +421,26 @@ MODULE GarbageCollectedHeap;
      flags as bits of a SET; the accessors remain for the rest, where
      calls are rare. Until 2026-12-06 one MarkCandidate of a live pointer
      made about 18 calls, and AllocateNow cleared an object with one
-     PutWord call a longword. *)
+     PutWord call a longword.
+
+     LAST CHUNK FIRST (PLAN.md, "Ongoing implementation enhancements",
+     21, candidate E). The words the marker looks at in a row mostly lie
+     in one chunk, so ChunkOf and MarkCandidate first try the chunk found
+     last (lastChunk), whose first block and block-area length are kept
+     beside it; only a word outside that block area goes to the search,
+     which then makes the chunk it finds the last one. The chunk's bump
+     pointer is read each time, since the sweep may lower it (EndRun). *)
   PROCEDURE ChunkOf(address: SYSTEM.ADDRESS): SYSTEM.ADDRESS;
     VAR key, low, high, middle, chunkKey, chunk, first, bump, offset: SYSTEM.ADDRESS;
   BEGIN
     key := address + orderBias;
     IF (key < heapLowestKey) OR (key >= heapHighestKey) THEN RETURN 0 END;
+    offset := address - lastFirst;
+    IF (offset >= 0) & (offset < lastSpan) THEN
+      SYSTEM.GET(lastChunk + chunkBump * word, bump);
+      IF offset < bump - lastFirst THEN RETURN lastChunk END;
+      RETURN 0
+    END;
     low := 0; high := chunkTableCount; (* the answer's index is below high *)
     WHILE high - low > 1 DO
       middle := (low + high) DIV 2;
@@ -435,7 +453,12 @@ MODULE GarbageCollectedHeap;
     SYSTEM.GET(chunk + chunkFirstBlock * word, first);
     SYSTEM.GET(chunk + chunkBump * word, bump);
     offset := address - first;
-    IF (offset >= 0) & (offset < bump - first) THEN RETURN chunk END;
+    IF (offset >= 0) & (offset < bump - first) THEN
+      lastChunk := chunk; lastFirst := first;
+      SYSTEM.GET(chunk + chunkLimit * word, lastSpan);
+      lastSpan := lastSpan - first;
+      RETURN chunk
+    END;
     RETURN 0
   END ChunkOf;
 
@@ -642,19 +665,29 @@ MODULE GarbageCollectedHeap;
     key := candidate + orderBias;
     IF (key < heapLowestKey) OR (key >= heapHighestKey) THEN RETURN END;
     (* ChunkOf *)
-    low := 0; high := chunkTableCount;
-    WHILE high - low > 1 DO
-      middle := (low + high) DIV 2;
-      SYSTEM.GET(chunkTable + middle * word, chunkKey);
-      IF chunkKey <= key THEN low := middle ELSE high := middle END
+    offset := candidate - lastFirst;
+    IF (offset >= 0) & (offset < lastSpan) THEN
+      chunk := lastChunk; first := lastFirst;
+      SYSTEM.GET(chunk + chunkBump * word, bump);
+      IF offset >= bump - first THEN RETURN END
+    ELSE
+      low := 0; high := chunkTableCount;
+      WHILE high - low > 1 DO
+        middle := (low + high) DIV 2;
+        SYSTEM.GET(chunkTable + middle * word, chunkKey);
+        IF chunkKey <= key THEN low := middle ELSE high := middle END
+      END;
+      SYSTEM.GET(chunkTable + low * word, chunkKey);
+      IF chunkKey > key THEN RETURN END;
+      chunk := chunkKey - orderBias;
+      SYSTEM.GET(chunk + chunkFirstBlock * word, first);
+      SYSTEM.GET(chunk + chunkBump * word, bump);
+      offset := candidate - first;
+      IF (offset < 0) OR (offset >= bump - first) THEN RETURN END;
+      lastChunk := chunk; lastFirst := first;
+      SYSTEM.GET(chunk + chunkLimit * word, lastSpan);
+      lastSpan := lastSpan - first
     END;
-    SYSTEM.GET(chunkTable + low * word, chunkKey);
-    IF chunkKey > key THEN RETURN END;
-    chunk := chunkKey - orderBias;
-    SYSTEM.GET(chunk + chunkFirstBlock * word, first);
-    SYSTEM.GET(chunk + chunkBump * word, bump);
-    offset := candidate - first;
-    IF (offset < 0) OR (offset >= bump - first) THEN RETURN END;
     (* FindBlock *)
     SYSTEM.GET(chunk + chunkStartMap * word, map);
     index := offset DIV granule;
