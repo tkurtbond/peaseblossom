@@ -236,8 +236,8 @@ LN:
   %tN = call i16 @boundir.Point3.Sum(ptr @boundir.p3, ptr @boundir.Point3.tag)
   %tN = add i16 %tN, %tN
   store i16 %tN, ptr @boundir.result
-  %tN = call i16 @boundir.Relay(ptr @boundir.pt, ptr @boundir.Point.tag)
-  %tN = call i16 @boundir.Relay(ptr @boundir.p3, ptr @boundir.Point3.tag)
+  %tN = call i16 @boundir.Relay(ptr @boundir.pt, ptr @boundir.Point.tag) noinline
+  %tN = call i16 @boundir.Relay(ptr @boundir.p3, ptr @boundir.Point3.tag) noinline
   %tN = add i16 %tN, %tN
   store i16 %tN, ptr @boundir.result
   ret void
@@ -485,8 +485,8 @@ LN:
   %tN = call i16 @boundir.Point3.Sum(ptr @boundir.p3, ptr @boundir.Point3.tag)
   %tN = add i16 %tN, %tN
   store i16 %tN, ptr @boundir.result
-  %tN = call i16 @boundir.Relay(ptr @boundir.pt, ptr @boundir.Point.tag)
-  %tN = call i16 @boundir.Relay(ptr @boundir.p3, ptr @boundir.Point3.tag)
+  %tN = call i16 @boundir.Relay(ptr @boundir.pt, ptr @boundir.Point.tag) noinline
+  %tN = call i16 @boundir.Relay(ptr @boundir.p3, ptr @boundir.Point3.tag) noinline
   %tN = add i16 %tN, %tN
   store i16 %tN, ptr @boundir.result
   ret void

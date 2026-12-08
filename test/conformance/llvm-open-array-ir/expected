@@ -286,8 +286,8 @@ LN:
 LN:
   %tN = load i32, ptr %tN
   %tN = getelementptr i8, ptr %tN, i32 4
-  %tN = call i16 @openir.Scratch(ptr %tN, i32 %tN)
-  %tN = call i32 @openir.Total(ptr @openir.fixed, i32 4)
+  %tN = call i16 @openir.Scratch(ptr %tN, i32 %tN) noinline
+  %tN = call i32 @openir.Total(ptr @openir.fixed, i32 4) noinline
   %tN = load ptr, ptr @openir.vector
   %tN = icmp eq ptr %tN, null
   br i1 %tN, label %LN, label %LN
@@ -298,7 +298,7 @@ LN:
 LN:
   %tN = load i32, ptr %tN
   %tN = getelementptr i8, ptr %tN, i32 4
-  %tN = call i32 @openir.Pass(ptr %tN, i32 %tN)
+  %tN = call i32 @openir.Pass(ptr %tN, i32 %tN) noinline
   %tN = add i32 %tN, %tN
   %tN = load ptr, ptr @openir.matrix
   %tN = icmp eq ptr %tN, null
@@ -327,7 +327,7 @@ LN:
   %tN = getelementptr i8, ptr %tN, i32 8
   %tN = sext i8 1 to i16
   %tN = sext i8 2 to i16
-  %tN = call i16 @openir.Cell(ptr %tN, i32 %tN, i32 %tN, i16 %tN, i16 %tN)
+  %tN = call i16 @openir.Cell(ptr %tN, i32 %tN, i32 %tN, i16 %tN, i16 %tN) noinline
   %tN = sext i16 %tN to i32
   %tN = add i32 %tN, %tN
   %tN = trunc i32 %tN to i16
@@ -622,8 +622,8 @@ LN:
 LN:
   %tN = load i64, ptr %tN
   %tN = getelementptr i8, ptr %tN, i64 8
-  %tN = call i16 @openir.Scratch(ptr %tN, i64 %tN)
-  %tN = call i32 @openir.Total(ptr @openir.fixed, i64 4)
+  %tN = call i16 @openir.Scratch(ptr %tN, i64 %tN) noinline
+  %tN = call i32 @openir.Total(ptr @openir.fixed, i64 4) noinline
   %tN = load ptr, ptr @openir.vector
   %tN = icmp eq ptr %tN, null
   br i1 %tN, label %LN, label %LN
@@ -634,7 +634,7 @@ LN:
 LN:
   %tN = load i64, ptr %tN
   %tN = getelementptr i8, ptr %tN, i64 8
-  %tN = call i32 @openir.Pass(ptr %tN, i64 %tN)
+  %tN = call i32 @openir.Pass(ptr %tN, i64 %tN) noinline
   %tN = add i32 %tN, %tN
   %tN = load ptr, ptr @openir.matrix
   %tN = icmp eq ptr %tN, null
@@ -664,7 +664,7 @@ LN:
   %tN = getelementptr i8, ptr %tN, i64 16
   %tN = sext i8 1 to i16
   %tN = sext i8 2 to i16
-  %tN = call i16 @openir.Cell(ptr %tN, i64 %tN, i64 %tN, i16 %tN, i16 %tN)
+  %tN = call i16 @openir.Cell(ptr %tN, i64 %tN, i64 %tN, i16 %tN, i16 %tN) noinline
   %tN = sext i16 %tN to i32
   %tN = add i32 %tN, %tN
   %tN = trunc i32 %tN to i16

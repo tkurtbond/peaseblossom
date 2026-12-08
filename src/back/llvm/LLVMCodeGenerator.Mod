@@ -588,6 +588,14 @@ MODULE LLVMCodeGenerator;
          without needing one - LOOP nesting is already a tree via the
          AST's own recursion. *)
       loopExitLabel: ValueText;
+      (* PLAN.md bug 45: TRUE while the module body's statements outside
+         any loop are generated - the calls a program makes once, when
+         the module is initialized. GenerateDirectCall marks each such
+         call noinline: inlining one saves nothing, and with every
+         unexported procedure internal (item 21, candidate I) LLVM would
+         otherwise inline them all into the one body function, where a
+         body of a few hundred calls cost clang 10 times the time. *)
+      callsRunOnce: BOOLEAN;
       (* PLAN.md Phase 8 step 10: NIL at module level (and reset to NIL
          between procedures) - GenerateReturnStatement consults this to
          decide "ret void" vs. "ret <type> <value>" (a function
@@ -4579,7 +4587,9 @@ MODULE LLVMCodeGenerator;
       GenerateCallArgList(w, cg, pt.params, args, TRUE, argsText);
       AppendHiddenArguments(cg, hidden, argsText);
       WriteStr(w, "  call void "); WriteStr(w, fnSymbol); WriteStr(w, "(");
-      WriteStr(w, argsText^); WriteStr(w, ")"); WriteLn(w);
+      WriteStr(w, argsText^); WriteStr(w, ")");
+      IF cg.callsRunOnce THEN WriteStr(w, " noinline") END;
+      WriteLn(w);
       result.oberonType := Types.Undefined; COPY("void", result.llvmType); result.text[0] := 0X
     ELSE
       GenerateCallArgList(w, cg, pt.params, args, TRUE, argsText);
@@ -4588,7 +4598,9 @@ MODULE LLVMCodeGenerator;
       NewTemp(cg, destTemp);
       WriteStr(w, "  "); WriteStr(w, destTemp); WriteStr(w, " = call "); WriteStr(w, retType);
       WriteStr(w, " "); WriteStr(w, fnSymbol); WriteStr(w, "(");
-      WriteStr(w, argsText^); WriteStr(w, ")"); WriteLn(w);
+      WriteStr(w, argsText^); WriteStr(w, ")");
+      IF cg.callsRunOnce THEN WriteStr(w, " noinline") END;
+      WriteLn(w);
       result.text := destTemp; COPY(retType, result.llvmType); result.oberonType := pt.resultType
     END
   END GenerateDirectCall;
@@ -6885,7 +6897,14 @@ MODULE LLVMCodeGenerator;
   END GenerateWithStatement;
 
   PROCEDURE GenerateStatement(VAR w: Files.Rider; VAR cg: Codegen; s: SyntaxTree.StatementNode);
+    VAR savedRunOnce: BOOLEAN;
   BEGIN
+    (* a loop's calls may run many times, in a module body too *)
+    savedRunOnce := cg.callsRunOnce;
+    IF (s IS SyntaxTree.WhileStatementNode) OR (s IS SyntaxTree.RepeatStatementNode)
+       OR (s IS SyntaxTree.ForStatementNode) OR (s IS SyntaxTree.LoopStatementNode) THEN
+      cg.callsRunOnce := FALSE
+    END;
     cg.currentLine := s.line; cg.currentColumn := s.column;
     cg.statementLine := s.line; cg.statementColumn := s.column;
     IF s.line > 0 THEN debugLine := s.line; debugColumn := s.column END;
@@ -6902,7 +6921,8 @@ MODULE LLVMCodeGenerator;
     | s: SyntaxTree.ReturnStatementNode DO GenerateReturnStatement(w, cg, s)
     ELSE (* WithStatementNode only, by elimination *)
       GenerateWithStatement(w, cg, s(SyntaxTree.WithStatementNode))
-    END
+    END;
+    cg.callsRunOnce := savedRunOnce
   END GenerateStatement;
 
   PROCEDURE GenerateStatementSeq(VAR w: Files.Rider; VAR cg: Codegen; s: SyntaxTree.StatementNode);
@@ -8909,7 +8929,7 @@ MODULE LLVMCodeGenerator;
     isMain := (target.next = NIL) & ~buildingLibrary;
     cg.currentLine := 0; cg.currentColumn := 0;
     cg.nextTemp := 0; cg.nextLabel := 0; cg.sizeModel := ConstantEvaluator.sizeModel;
-    cg.loopExitLabel[0] := 0X; cg.currentProcResultType := NIL; cg.locals := NIL; cg.nestedRoot := NIL;
+    cg.loopExitLabel[0] := 0X; cg.callsRunOnce := FALSE; cg.currentProcResultType := NIL; cg.locals := NIL; cg.nestedRoot := NIL;
     cg.declaredExternals := NIL; cg.tdescs := NIL;
     cg.needCharCompare := FALSE; cg.needCharCopy := FALSE; cg.pendingStrings := NIL;
     cg.needMemmove := FALSE; cg.needMemset := FALSE;
@@ -9030,7 +9050,9 @@ MODULE LLVMCodeGenerator;
     END;
     EmitRootTableRegistration(body, cg, m.module);
     IF withArguments THEN EmitModuleRegistration(body, m.module) END;
+    cg.callsRunOnce := TRUE;
     GenerateStatementSeq(body, cg, GenerateDeclarationInits(body, cg, m.module.declarations, m.module.statements));
+    cg.callsRunOnce := FALSE;
     WriteStr(body, "  ret void"); WriteLn(body);
     WriteStr(body, "}"); WriteLn(body);
     debugScope := -1; cg.literalTemps := NIL;
