@@ -2037,10 +2037,34 @@ Those done while Phase 18 was current, 5-7, are in
       Check what `gdb` and `lldb` show for an internal procedure (the
       `llvm-debug-info` fixture), and the size and speed of poc
       itself and of the libraries, at `-opt 0` and 2.
+      Done on the branch `llvm-internal` (2026-12-07; merged into
+      `main` as `13aa6620` and pushed): a procedure, nested ones
+      included, and a module variable that is not exported are `define
+      internal` and `internal global`. A type-bound procedure stays
+      global even when hidden, and a module with a C or C++ part
+      (`LLVMToolchainDriver.CompanionSource`) keeps every symbol global,
+      the simpler of the two choices above; exported names, `_init`
+      and the `-key` and `-target` symbols are unchanged. `gdb` and
+      `lldb` show an internal procedure as before. In the 18 changed
+      expected files, reviewed by the user, 33 procedures and 185
+      variables became internal and nothing else changed. The gate
+      passed on atla, cymoril, artos and alerik (569 fixtures each; on
+      atla `vax-tasks-terminal`'s timing flake, which passed on a
+      rerun). On atla, against `738301bc`, each Stage 2 compiling the
+      same source, pinned to the P-cores: built at `-opt 2`, poc's text
+      is 7.9% smaller (2,894,699 bytes to 2,665,859) with 758 fewer
+      symbols, the private procedures LLVM inlined, and it takes 1.3%
+      fewer instructions (15.410 G to 15.204 G; its CPU time and the
+      whole build's, mostly clang's, did not move); `poc-rtl`'s shared
+      object has 11.5% less text and 790 exported symbols instead of
+      978, its archive 9.3% less text; at `-opt 0` poc is unchanged but
+      for its symbols, 1,360 global instead of 3,108. A gain in size
+      more than in speed.
 
     Planned next (the user, 2026-12-06), after the hash caches (done),
     A, B and D (done), and C (done): the run-wide interface cache (the "later, deeper"
-    candidate above; done), then G (done), then H (done).
+    candidate above; done), then G (done), then H (done), then I
+    (done).
 
 ## Open design questions
 
