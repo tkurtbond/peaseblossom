@@ -1249,6 +1249,50 @@ Those done while Phase 18 was current, 5-7, are in
        changes to what the back end keeps, before deciding whether it
        needs work.
 
+23. Libraries that `-lto` can optimize into, as fat LTO objects (the
+    user asked how, 2026-12-09). Not started.
+    - **Now.** An ordinary library's archive is native code: an `-lto`
+      program links it as it is, so LLVM neither inlines nor removes
+      anything of it, and poc-rtl, which the packages build natively,
+      is the same. `poc -lto -library` (Phase 12 step 2g) makes an
+      archive of bitcode only, with `lto` in its manifest, which forces
+      every link of the archive to `-flto`; bitcode from a newer clang
+      cannot be read by an older one; and no object is reused, since
+      `nm` cannot read bitcode on the BSDs. A library is installed once
+      per target and size model, so its user must choose one kind.
+    - **Proposed.** Compile a library's modules and C parts with
+      `-flto -ffat-lto-objects` (clang 17 and later; Fedora has 22, the
+      BSDs 19 and 21, sadric 19), so that each object carries native
+      code and, in its `.llvm.lto` section, bitcode. A plain link uses
+      the native code, an `-flto` link the bitcode. The manifest says
+      so (a new word, say `fat-lto`, which unlike `lto` does not set
+      `ltoLink`), and an `-lto` link where the linker is lld (FreeBSD,
+      OpenBSD, and NetBSD, whose `-lto` already links with lld) adds
+      `-Wl,--fat-lto-objects`; GNU ld on Linux needs nothing.
+    - **Tried (2026-12-09)**, with a C function in an archive of one
+      fat object and a program calling it: a plain link ran the native
+      code everywhere. On atla (clang 22.1.8, GNU ld 2.46.1 with the
+      LLVM plugin) an `-flto` link used the bitcode with no flag: the
+      function was inlined and gone from the executable. On alerik
+      (FreeBSD amd64) and cymoril (OpenBSD i386), both clang 19.1.7 and
+      lld, an `-flto` link used the native code (the function stayed)
+      until `-Wl,--fat-lto-objects` was given, and then inlined it.
+    - **To decide.** Whether fat objects are made by an option of
+      `-library` or by `-library -lto` in place of today's bitcode-only
+      archive; whether poc-rtl is built fat, so that `-lto` programs
+      inline `Out`'s and the heap's calls; and whether a fat object's
+      object reuse works (it is ordinary ELF with a native symbol
+      table, which `nm` read on atla). Costs: objects about twice the
+      size and library builds slower, each module compiled both ways.
+      Unchanged: a shared library is native, so a `-shared-libraries`
+      link gets no LTO across it, and 32-bit NetBSD still ignores
+      `-lto`.
+    - **Not chosen.** Installing each module's `.ll` beside its `.sym`
+      for `-lto` to compile in place of the archive (poc already takes
+      a module given as its `.sym` and `.ll`): it compiles the library
+      again for every program, and does not cover a library's C parts
+      or its object files.
+
 ## Open design questions
 
 None at present.
