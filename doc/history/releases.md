@@ -691,3 +691,52 @@ version, so a library from an older poc must be rebuilt. It was made as
 - **The guest's `DUA1:[POC]`** holds 0.17.0, from the published kits,
   checked as `POC2` (`HELLO.MOD` built and run). The tree held only
   0.16.0.
+
+## Peaseblossom 0.18.0
+
+What `main` had gained since 0.17.0 was released as **Peaseblossom
+0.18.0** on 2026-12-08: implementation enhancement 21, compiling faster,
+most of all on VAX/VMS (`774e76cd` to `53ed7917`; its record is in
+`doc/history/ongoing-work.md`, and `doc/developer/performance-comparisons-after.md`
+has the figures): on the SIMH MicroVAX 3900 poc compiles "hello" in 0.21 s
+of CPU, not 3.3 s, a 10,000-line program in 16.4 s, not 88.9 s, and itself
+in 100 s, not 773 s. poc reads each imported interface once a run; the VAX
+back end writes faster code for `IN`, `ODD`, `IS`, `HUGEINT` comparisons
+and `DIV`/`MOD` by a power of two, and its collector grows the heap to
+twice the live data; in the LLVM back end what a module does not export
+gets internal linkage. Bug 44's fix (`-strict -compile` and `-strict
+-library` report every extension) and bug 43's (`GarbageCollectedHeap`
+made a program on the VAX) came with it; bug 45, found and fixed before
+the release, never reached one. poc refuses a library from another
+version, so a library from an older poc must be rebuilt. It was made as
+`doc/developer/DEVELOPER.md` section 7 says:
+
+- **The version** was set in `3ce9e27b` by `make set-version`. The gate
+  passed on atla, cymoril, artos and alerik (569 fixtures, the fixed
+  point, `check-strict`, `check-install` and `check-seed` on each, and
+  atla's `check-opt2`, 569), atla's `vax-tasks-terminal`, the busy guest's
+  timing flake, on a rerun, with atla's `check-install` and `check-seed`
+  after it. rackhir passed `3ce9e27b` (569), and `make check-vax-kit`
+  with `-full` passed on the guest.
+- **The tarball** came from `make distcheck` (SHA-256 `53e6ac02...`,
+  15569873 bytes). It is signed, with the signed tag `v0.18.0`, and
+  published as a GitHub release with the kits `POC-0-18-0.COM`,
+  `POC-VMS-0-18-0.COM`, `POC-EXAMPLES-0-18-0.COM` and
+  `POC-EXAMPLES-SOURCE-0-18-0.COM`.
+- **Each package** was made from the published tarball (only the
+  `distinfo` files changed, packing lists unchanged), copied to each
+  host's distfiles from atla, on alerik, rackhir (after its check),
+  cymoril, jherek, artos and yishana, replacing 0.17.0 and checked
+  against the installed poc. sadric (arm64, as `sadricstar`) and the
+  `debian:trixie` container on atla (amd64) built the Debian packages,
+  which replace 0.17.0 on sadric. The installs on the VMs and sadric
+  went by `ssh root@<host>`. `mock` built the RPMs, and on atla 0.18.0
+  replaces 0.17.0, with `peaseblossom-vax`. The package scripts came
+  from `~/Repos/Oberon/general/poc-release`.
+- **The RPMs and `SHA256SUMS`** were signed by the user, gathered by
+  `tools/release-files` (25 files; `DEBIAN_HOSTS="atla sadricstar"`)
+  and attached to the release; every asset's SHA-256 as GitHub reports
+  it matches the local file, and `SHA256SUMS` and its signature check.
+- **The guest's `DUA1:[POC]`** holds 0.18.0, from the published kits,
+  checked as `POC2` (`HELLO.MOD` built and run). The tree held only
+  0.17.0.
