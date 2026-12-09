@@ -25,7 +25,7 @@
 %global __provides_exclude_from ^%{_prefix}/lib/poc/.*$
 
 Name:           peaseblossom
-Version:        0.18.0
+Version:        0.19.0
 Release:        1%{?dist}
 Summary:        Oberon-2 compiler (poc) using LLVM
 
@@ -112,6 +112,12 @@ test/install/check-vax.sh %{buildroot}%{_bindir}/poc %{_builddir}/check-install-
 %{_docdir}/%{name}-vax/
 
 %changelog
+* Tue Dec 08 2026 T. Kurt Bond <tkurtbond@gmail.com> - 0.19.0-1
+- Update to 0.19.0: Out.Hex, Err.Hex and OutStr.Hex write a blank and
+  the low 32 bits as eight hexadecimal digits, as voc 5.4.3's, and the
+  new HexDigits(x, n) takes the old two-argument Hex's place.
+  VT100.ResetBold writes SGR 22. Stage 0 is built with voc 5.4.3.
+
 * Tue Dec 08 2026 T. Kurt Bond <tkurtbond@gmail.com> - 0.18.0-1
 - Update to 0.18.0: poc compiles much faster, most of all on VAX/VMS:
   on the SIMH MicroVAX 3900 "hello" takes 0.21 s of CPU, not 3.3 s, a

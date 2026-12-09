@@ -1,3 +1,12 @@
+peaseblossom (0.19.0-1) unstable; urgency=medium
+
+  * Update to 0.19.0: Out.Hex, Err.Hex and OutStr.Hex write a blank and
+    the low 32 bits as eight hexadecimal digits, as voc 5.4.3's, and the
+    new HexDigits(x, n) takes the old two-argument Hex's place.
+    VT100.ResetBold writes SGR 22. Stage 0 is built with voc 5.4.3.
+
+ -- T. Kurt Bond <tkurtbond@gmail.com>  Tue, 08 Dec 2026 22:46:27 -0500
+
 peaseblossom (0.18.0-1) unstable; urgency=medium
 
   * Update to 0.18.0: poc compiles much faster, most of all on VAX/VMS:

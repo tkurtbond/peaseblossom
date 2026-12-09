@@ -14,7 +14,7 @@
 # the installed poc (the foreign command POC) to .OBJ files and links it
 # with the procedure poc writes:
 #
-#   $ @POC-EXAMPLES-SOURCE-0-18-0
+#   $ @POC-EXAMPLES-SOURCE-0-19-0
 #   $ @BUILD
 #
 # Unlike build-examples vax's kit, which holds MACRO-32 that poc wrote on
