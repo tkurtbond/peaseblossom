@@ -740,3 +740,46 @@ version, so a library from an older poc must be rebuilt. It was made as
 - **The guest's `DUA1:[POC]`** holds 0.18.0, from the published kits,
   checked as `POC2` (`HELLO.MOD` built and run). The tree held only
   0.17.0.
+
+## Peaseblossom 0.19.0
+
+What `main` had gained since 0.18.0 was released as **Peaseblossom
+0.19.0** on 2026-12-08 (`4df4c23d`): `Out.Hex`, `Err.Hex` and
+`OutStr.Hex` write a blank and the low 32 bits as eight hexadecimal
+digits, as voc 5.4.3's do, and the new `HexDigits(x, n)` takes the old
+two-argument `Hex`'s place (`PLAN.md`, "Ongoing library enhancements",
+10); `VT100.ResetBold` writes SGR 22 (bug 47); and Stage 0 is built with
+voc 5.4.3, not 2.1.0 (`doc/developer/bootstrapping-with-voc.md`, "The voc
+version"). A program calling `Hex(x, n)` must call `HexDigits(x, n)`. poc
+refuses a library from another version, so a library from an older poc
+must be rebuilt. It was made as `doc/developer/DEVELOPER.md` section 7
+says:
+
+- **The version** was set in `8db37914` by `make set-version`. The gate
+  passed on atla, cymoril, artos and alerik (569 fixtures, the fixed
+  point, `check-strict`, `check-install` and `check-seed` on each, and
+  atla's `check-opt2`, 405 at each stage). rackhir passed `4df4c23d`
+  (569) and `8db37914` (569), and `make check-vax-kit` passed on the
+  guest.
+- **The tarball** came from `make distcheck` (SHA-256 `53f4ef2c...`,
+  15590714 bytes). It is signed, with the signed tag `v0.19.0`, and
+  published as a GitHub release with the kits `POC-0-19-0.COM`,
+  `POC-VMS-0-19-0.COM`, `POC-EXAMPLES-0-19-0.COM` and
+  `POC-EXAMPLES-SOURCE-0-19-0.COM`.
+- **Each package** was made from the published tarball (only the
+  `distinfo` files changed, packing lists unchanged), copied to each
+  host's distfiles from atla, on alerik, rackhir (after its check),
+  cymoril, jherek, artos and yishana, replacing 0.18.0 and checked
+  against the installed poc. sadric (arm64, as `sadricstar`) and the
+  `debian:trixie` container on atla (amd64) built the Debian packages,
+  which replace 0.18.0 on sadric. The installs on the VMs and sadric
+  went by `ssh root@<host>`. `mock` built the RPMs, and on atla 0.19.0
+  replaces 0.18.0, with `peaseblossom-vax`. The package scripts came
+  from `~/Repos/Oberon/general/poc-release`.
+- **The RPMs** were signed by the user; `tools/release-files` gathered
+  them and the packages (25 files; `DEBIAN_HOSTS="atla sadricstar"`),
+  signed `SHA256SUMS` itself, and they were attached to the release; every asset's SHA-256 as GitHub reports
+  it matches the local file, and `SHA256SUMS` and its signature check.
+- **The guest's `DUA1:[POC]`** holds 0.19.0, from the published kits,
+  checked as `POC2` (`HELLO.MOD` built and run). The tree held only
+  0.18.0.

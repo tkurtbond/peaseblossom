@@ -658,8 +658,10 @@ futile collections, arguments a command does not take reported, and
 five fixes as **0.16.0** on 2026-12-02, and `poc -show-module` and
 `-verbose`'s two levels as **0.17.0** on 2026-12-03, and compiling much
 faster, most of all on VAX/VMS, and two fixes as **0.18.0** on
-2026-12-08 (tags `v0.12.0`, `v0.13.0`, `v0.13.1`, `v0.14.0`, `v0.15.0`,
-`v0.16.0`, `v0.17.0`, `v0.18.0`; the records are in
+2026-12-08, and `Out.Hex` as voc 5.4.3's, `HexDigits`, one fix and
+Stage 0 built with voc 5.4.3 as **0.19.0** the same day (tags
+`v0.12.0`, `v0.13.0`, `v0.13.1`, `v0.14.0`, `v0.15.0`, `v0.16.0`,
+`v0.17.0`, `v0.18.0`, `v0.19.0`; the records are in
 `doc/history/releases.md`). Bugs found by using poc on other programs are
 fixed as they come (`PLAN.md`, "Ongoing bug
 fixing"), and the runtime-library additions and language extensions it
