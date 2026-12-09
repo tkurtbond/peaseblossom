@@ -57,7 +57,7 @@ MODULE ServiceUse;
     ELSIF status = SSDEF.SS$_NONEXPR THEN Out.String("SS$_NONEXPR")
     ELSIF status = SSDEF.SS$_IVLOGNAM THEN Out.String("SS$_IVLOGNAM")
     ELSIF status = SSDEF.SS$_DUPLNAM THEN Out.String("SS$_DUPLNAM")
-    ELSE Out.String("%X"); Out.Hex(status, 8)
+    ELSE Out.String("%X"); Out.HexDigits(status, 8)
     END;
     Out.Ln
   END Show;

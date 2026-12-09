@@ -57,15 +57,21 @@ BEGIN
   Out.Int(MAX(LONGINT), 0); Out.Ln;
   Out.Int(MIN(LONGINT), 0); Out.Ln;
 
-  (* Hex: at least n digits, more if x needs them, all 16 if negative *)
-  Out.Hex(0, 1); Out.Ln;
-  Out.Hex(255, 1); Out.Ln;
-  Out.Hex(255, 6); Out.Ln;
-  Out.Hex(4095, 2); Out.Ln;
-  Out.Hex(-1, 1); Out.Ln;
-  Out.Hex(-256, 4); Out.Ln;
-  Out.Hex(MAX(LONGINT), 0); Out.Ln;
-  Out.Hex(1, 20); Out.Ln;
+  (* Hex: a blank and the low 32 bits as eight digits (voc 5.4.3) *)
+  Out.Hex(0); Out.Hex(255); Out.Hex(-1); Out.Hex(-256); Out.Ln;
+  Out.Hex(MAX(LONGINT)); Out.Hex(MIN(LONGINT)); Out.Ln;
+
+  (* HexDigits: at least n digits, more if x needs them, all 16 if
+     negative; an n that is not positive is 8 *)
+  Out.HexDigits(0, 1); Out.Ln;
+  Out.HexDigits(255, 1); Out.Ln;
+  Out.HexDigits(255, 6); Out.Ln;
+  Out.HexDigits(4095, 2); Out.Ln;
+  Out.HexDigits(-1, 1); Out.Ln;
+  Out.HexDigits(-256, 4); Out.Ln;
+  Out.HexDigits(MAX(LONGINT), 0); Out.Ln;
+  Out.HexDigits(255, -3); Out.Ln;
+  Out.HexDigits(1, 20); Out.Ln;
 
   (* LONGREAL: the powers of ten and their reciprocals, the third of a
      power, negatives, zero *)

@@ -46,14 +46,14 @@ MODULE SpawnUse;
     ELSIF status = SSDEF.SS$_EXQUOTA THEN Out.String("SS$_EXQUOTA")
     ELSIF status = SSDEF.SS$_IVLOGNAM THEN Out.String("SS$_IVLOGNAM")
     ELSIF status = LIBDEF.LIB$_NOCLI THEN Out.String("LIB$_NOCLI")
-    ELSE Out.String("%X"); Out.Hex(status, 8)
+    ELSE Out.String("%X"); Out.HexDigits(status, 8)
     END;
     Out.Ln
   END Show;
 
   PROCEDURE ShowCompletion(c: SYSTEM.INT32);
   BEGIN
-    Out.String("  completion %X"); Out.Hex(c, 8); Out.Ln
+    Out.String("  completion %X"); Out.HexDigits(c, 8); Out.Ln
   END ShowCompletion;
 
   PROCEDURE WriteLine(VAR r: Files.Rider; s: ARRAY OF CHAR);

@@ -39,7 +39,7 @@ MODULE VmsDefCalls;
   (* a condition value as DCL writes one, %X and 8 digits *)
   PROCEDURE Status(text: ARRAY OF CHAR; s: LONGINT);
   BEGIN
-    Out.String(text); Out.String("%X"); Out.Hex(s, 8)
+    Out.String(text); Out.String("%X"); Out.HexDigits(s, 8)
   END Status;
 
   (* s's first n characters, in brackets, then the status *)

@@ -3,8 +3,8 @@ MODULE LineOutput;
   (* PLAN.md Phase 16 step 4 (doc/developer/vax-macro32-backend.md, section
      15, proposals 1 and 8): what Out and Err share on VAX/VMS, each
      writing to its own stream, output (SYS$OUTPUT) or error (SYS$ERROR).
-     Char, String, Ln, Int and Hex print what rtl/llvm's FormattedText
-     prints.
+     Char, String, Ln, Int and HexDigits print what rtl/llvm's
+     FormattedOutput prints.
 
      A record is written whole, so each stream keeps a line until Ln and
      writes it as one record (POC_PUT_LINE, by LIB$PUT_OUTPUT, and
@@ -96,13 +96,13 @@ MODULE LineOutput;
     END
   END Int;
 
-  (* x as hexadecimal digits, upper case, at least n of them (n is taken to
-     be within 1..16): as many as x needs if that is more - but a negative
-     x gets exactly n, the low ones of its two's complement, as in voc. *)
-  PROCEDURE Hex*(stream: INTEGER; x, n: HUGEINT);
+  (* x as hexadecimal digits, upper case: as many as x needs, its 64 bits
+     read as unsigned (all 16 if x is negative), with zeros before them to
+     make n if they are fewer; an n that is not positive is taken as 8 *)
+  PROCEDURE HexDigits*(stream: INTEGER; x, n: HUGEINT);
     VAR digits: ARRAY 16 OF CHAR; k, needed: HUGEINT; digit, rest: HUGEINT;
   BEGIN
-    IF n < 1 THEN n := 1 ELSIF n > 16 THEN n := 16 END;
+    IF n <= 0 THEN n := 8 END;
     (* all 16 digits of x's two's complement, the least significant last:
        a floored DIV 16 shifts it right, and MOD 16 is its low digit *)
     rest := x; k := 16;
@@ -114,14 +114,14 @@ MODULE LineOutput;
       END;
       rest := rest DIV 16
     UNTIL k = 0;
+    needed := 16;
     IF x >= 0 THEN
-      needed := 16;
-      WHILE (needed > 1) & (digits[16 - needed] = "0") DO DEC(needed) END;
-      IF needed > n THEN n := needed END
+      WHILE (needed > 1) & (digits[16 - needed] = "0") DO DEC(needed) END
     END;
-    k := 16 - n;
+    WHILE n > needed DO Char(stream, "0"); DEC(n) END;
+    k := 16 - needed;
     WHILE k < 16 DO Char(stream, digits[k]); INC(k) END
-  END Hex;
+  END HexDigits;
 
 BEGIN
   lengths[output] := 0; lengths[error] := 0;

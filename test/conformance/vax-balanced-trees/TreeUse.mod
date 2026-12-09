@@ -42,7 +42,7 @@ MODULE TreeUse;
     ELSIF status = LIBDEF.LIB$_KEYALRINS THEN Out.String("LIB$_KEYALRINS")
     ELSIF status = LIBDEF.LIB$_KEYNOTFOU THEN Out.String("LIB$_KEYNOTFOU")
     ELSIF status = SSDEF.SS$_ABORT THEN Out.String("SS$_ABORT")
-    ELSE Out.String("%X"); Out.Hex(status, 8)
+    ELSE Out.String("%X"); Out.HexDigits(status, 8)
     END;
     Out.Ln
   END Show;

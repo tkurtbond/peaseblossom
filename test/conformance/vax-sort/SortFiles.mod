@@ -61,7 +61,7 @@ MODULE SortFiles;
     IF status = SSDEF.SS$_NORMAL THEN Out.String("SS$_NORMAL")
     ELSIF Same(status, SSDEF.SS$_ENDOFFILE) THEN Out.String("SS$_ENDOFFILE")
     ELSIF Same(status, SORDEF.SOR$_SORT_ON) THEN Out.String("SOR$_SORT_ON")
-    ELSE Out.String("%X"); Out.Hex(status, 8)
+    ELSE Out.String("%X"); Out.HexDigits(status, 8)
     END;
     Out.Ln
   END Show;
@@ -192,8 +192,8 @@ MODULE SortFiles;
           IF Constant(symbol) = v THEN INC(agree)
           ELSE
             INC(differ);
-            Out.String(symbol); Out.String(" is "); Out.Hex(v, 8);
-            Out.String(" in SORTSHR, "); Out.Hex(Constant(symbol), 8); Out.String(" in SortMerge");
+            Out.String(symbol); Out.String(" is "); Out.HexDigits(v, 8);
+            Out.String(" in SORTSHR, "); Out.HexDigits(Constant(symbol), 8); Out.String(" in SortMerge");
             Out.Ln
           END
         END
@@ -256,7 +256,7 @@ MODULE SortFiles;
   BEGIN
     status := SOR_ROUTINES.SOR$STAT(code, value, NIL);
     Out.String("  "); Out.String(what); Out.String(" ");
-    IF status = SSDEF.SS$_NORMAL THEN Out.Card(value, 0) ELSE Out.String("%X"); Out.Hex(status, 8) END;
+    IF status = SSDEF.SS$_NORMAL THEN Out.Card(value, 0) ELSE Out.String("%X"); Out.HexDigits(status, 8) END;
     Out.Ln
   END Statistic;
 

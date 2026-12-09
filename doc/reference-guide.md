@@ -1231,7 +1231,7 @@ END Directories.
 
 ```text
 Phase 11 A26: Out's interface - Open, Flush, Char, String, Int, Hex,
-Card, CardHex, Ln, Real, LongReal, Ten and IsConsole - writing to the standard error
+HexDigits, Card, CardHex, Ln, Real, LongReal, Ten and IsConsole - writing to the standard error
 stream (descriptor 2) instead of standard output, for messages that
 must not mix with a program's output when it is redirected. voc has no
 such module; the names and what each procedure prints are Out's (see
@@ -1267,10 +1267,18 @@ MODULE Err;
      No plus sign. *)
   PROCEDURE Int*(x: HUGEINT; n: HUGEINT);
 
-  (* x as hexadecimal digits, upper case, at least n of them (n is taken to
-     be within 1..16): as many as x needs if that is more - but a negative
-     x gets exactly n, the low ones of its two's complement, as in voc. *)
-  PROCEDURE Hex*(x: HUGEINT; n: HUGEINT);
+  (* A blank, then i's low 32 bits as eight hexadecimal digits, upper
+     case, in either size model: ETH Oberon's Out.Hex, which voc's is
+     since 5.4.3. Until 2026-12-08 poc's Hex was voc's before 5.4.3,
+     Hex(x, n), which HexDigits now is but for a negative x or an n
+     outside 1..16. *)
+  PROCEDURE Hex*(i: LONGINT);
+
+  (* x as hexadecimal digits, upper case: as many as x needs, its 64 bits
+     read as unsigned (all 16 if x is negative), with zeros before them to
+     make n if they are fewer; an n that is not positive is taken as 8.
+     voc's HexDigits (5.4.3). *)
+  PROCEDURE HexDigits*(x: HUGEINT; n: HUGEINT);
 
   (* x, of any CARD type, in decimal, right-aligned in a field n characters
      wide, as Int (AGENTS.md, "Unsigned integer types"). Its type,
@@ -1693,10 +1701,13 @@ MODULE FormattedOutput;
      No plus sign. A negative n is taken as 0. *)
   PROCEDURE Int*(descriptor: SYSTEM.INT32; x: HUGEINT; n: HUGEINT);
 
-  (* x as hexadecimal digits, upper case, at least n of them (n is taken to
-     be within 1..16): as many as x needs if that is more - but a negative
-     x gets exactly n, the low ones of its two's complement, as in voc. *)
-  PROCEDURE Hex*(descriptor: SYSTEM.INT32; x: HUGEINT; n: HUGEINT);
+  (* x as hexadecimal digits, upper case: as many as x needs, its 64 bits
+     read as unsigned (all 16 if x is negative), with zeros before them to
+     make n if they are fewer; an n that is not positive is taken as 8 *)
+  PROCEDURE HexDigits*(descriptor: SYSTEM.INT32; x: HUGEINT; n: HUGEINT);
+
+  (* a blank, then i's low 32 bits as eight hexadecimal digits, upper case *)
+  PROCEDURE Hex*(descriptor: SYSTEM.INT32; i: HUGEINT);
 
   (* x's 64 bits read as an unsigned integer, in decimal, right-aligned in
      a field n characters wide, as Int *)
@@ -1734,7 +1745,8 @@ makes, and how that differs from voc's Out, is described in Out.Mod.
 
 Int, Real and LongReal are right-aligned in a field of n characters:
 the caller pads with n - Length(text) blanks, nothing if that is not
-positive. Hex has no field, only a digit count.
+positive. Hex and HexDigits have no field, only digits; HexDigits'
+caller pads them with zeros.
 
 voc compiles this module for Stage 0 (Phase 11 D11), as it does
 FormattedOutput, so it must stay within what voc accepts.
@@ -1755,10 +1767,16 @@ MODULE FormattedText;
      digit, so it is written out whole. *)
   PROCEDURE Int*(x: HUGEINT; VAR text: ARRAY OF CHAR);
 
-  (* x as hexadecimal digits, upper case, at least n of them (n is taken to
-     be within 1..16): as many as x needs if that is more - but a negative
-     x gets exactly n, the low ones of its two's complement, as in voc. *)
+  (* For CardHex: x as hexadecimal digits, upper case, at least n of them
+     (n is taken to be within 1..16): as many as x needs if that is more -
+     but a negative x gets exactly n, the low ones of its two's complement
+     (voc's Out.Hex before 5.4.3, and so poc's until 2026-12-08). *)
   PROCEDURE Hex*(x: HUGEINT; n: HUGEINT; VAR text: ARRAY OF CHAR);
+
+  (* For HexDigits (Out.Mod): the hexadecimal digits x needs, upper case,
+     its 64 bits read as unsigned - from one, for 0, to 16, which a
+     negative x always takes. The caller pads them with zeros. *)
+  PROCEDURE HexDigits*(x: HUGEINT; VAR text: ARRAY OF CHAR);
 
   (* x's 64 bits read as an unsigned integer (a SYSTEM.CARD64's, taken as
      a HUGEINT so that voc can compile this module), in decimal: x itself
@@ -2783,8 +2801,8 @@ END Oberon.
 ```text
 the Oakwood Guidelines' Out module, formatted
 output to the standard output stream, with voc's interface (src/
-runtime/Out.Mod): Open, Flush, Char, String, Int, Hex, Ln, Real,
-LongReal, and voc's Ten and IsConsole; and poc's Card and CardHex,
+runtime/Out.Mod): Open, Flush, Char, String, Int, Hex, HexDigits, Ln,
+Real, LongReal, and voc's Ten and IsConsole; and poc's Card and CardHex,
 which write a value of the unsigned types. It is the module poc's own
 Diagnostics.Mod prints through (Char, String, Int, Ln).
 
@@ -2830,10 +2848,18 @@ MODULE Out;
      No plus sign. *)
   PROCEDURE Int*(x: HUGEINT; n: HUGEINT);
 
-  (* x as hexadecimal digits, upper case, at least n of them (n is taken to
-     be within 1..16): as many as x needs if that is more - but a negative
-     x gets exactly n, the low ones of its two's complement, as in voc. *)
-  PROCEDURE Hex*(x: HUGEINT; n: HUGEINT);
+  (* A blank, then i's low 32 bits as eight hexadecimal digits, upper
+     case, in either size model: ETH Oberon's Out.Hex, which voc's is
+     since 5.4.3. Until 2026-12-08 poc's Hex was voc's before 5.4.3,
+     Hex(x, n), which HexDigits now is but for a negative x or an n
+     outside 1..16. *)
+  PROCEDURE Hex*(i: LONGINT);
+
+  (* x as hexadecimal digits, upper case: as many as x needs, its 64 bits
+     read as unsigned (all 16 if x is negative), with zeros before them to
+     make n if they are fewer; an n that is not positive is taken as 8.
+     voc's HexDigits (5.4.3). *)
+  PROCEDURE HexDigits*(x: HUGEINT; n: HUGEINT);
 
   (* x, of any CARD type, in decimal, right-aligned in a field n characters
      wide, as Int (AGENTS.md, "Unsigned integer types") *)
@@ -2862,8 +2888,8 @@ END Out.
 ### OutStr
 
 ```text
-Out's output procedures - Char, String, Int, Hex, Card, CardHex, Ln,
-Real, LongReal -
+Out's output procedures - Char, String, Int, Hex, HexDigits, Card,
+CardHex, Ln, Real, LongReal -
 appending to a string instead of writing to standard output (Phase 15's
 "Ongoing library enhancements" 1). Each takes Out's parameters followed
 by s, and adds its text at s's first 0X, so a run of calls builds a
@@ -2878,7 +2904,8 @@ Text that does not fit is cut short, silently, and s always ends in a
 is replaced by one before anything is appended.
 
 Each has a twin, its name with At added (CharAt, StringAt, LnAt,
-IntAt, HexAt, CardAt, CardHexAt, RealAt, LongRealAt), whose last
+IntAt, HexAt, HexDigitsAt, CardAt, CardHexAt, RealAt, LongRealAt),
+whose last
 parameter, VAR pos, says where s's text ends, so that a run of calls
 does not search s for its end each time: start with s := "" and
 pos := 0. If s[pos] is 0X, the text goes there; if not, at the next
@@ -2913,11 +2940,18 @@ MODULE OutStr;
   PROCEDURE IntAt*(x: HUGEINT; n: HUGEINT; VAR s: ARRAY OF CHAR; VAR pos: LONGINT);
   PROCEDURE Int*(x: HUGEINT; n: HUGEINT; VAR s: ARRAY OF CHAR);
 
-  (* x as hexadecimal digits, upper case, at least n of them (n is taken to
-     be within 1..16): as many as x needs if that is more - but a negative
-     x gets exactly n, the low ones of its two's complement, as in voc. *)
-  PROCEDURE HexAt*(x: HUGEINT; n: HUGEINT; VAR s: ARRAY OF CHAR; VAR pos: LONGINT);
-  PROCEDURE Hex*(x: HUGEINT; n: HUGEINT; VAR s: ARRAY OF CHAR);
+  (* x as hexadecimal digits, upper case: as many as x needs, its 64 bits
+     read as unsigned (all 16 if x is negative), with zeros before them to
+     make n if they are fewer; an n that is not positive is taken as 8. *)
+  PROCEDURE HexDigitsAt*(x: HUGEINT; n: HUGEINT; VAR s: ARRAY OF CHAR; VAR pos: LONGINT);
+  PROCEDURE HexDigits*(x: HUGEINT; n: HUGEINT; VAR s: ARRAY OF CHAR);
+
+  (* A blank, then i's low 32 bits as eight hexadecimal digits, upper
+     case: ETH Oberon's Out.Hex, which voc's is since 5.4.3. Until
+     2026-12-08 this Hex was Hex(x, n, s), which HexDigits now is but for
+     a negative x or an n outside 1..16. *)
+  PROCEDURE HexAt*(i: LONGINT; VAR s: ARRAY OF CHAR; VAR pos: LONGINT);
+  PROCEDURE Hex*(i: LONGINT; VAR s: ARRAY OF CHAR);
 
   (* x, of any CARD type, in decimal, right-aligned in a field n characters
      wide, as Int (AGENTS.md, "Unsigned integer types") *)
@@ -4035,7 +4069,9 @@ MODULE VT100;
 
     (* attributes turned off *)
     ResetAll* = "0m";
-    ResetBold* = "21m";
+
+    (* as ResetDim: 21 is double underline in ECMA-48 *)
+    ResetBold* = "22m";
     ResetDim* = "22m";
     ResetUnderlined* = "24m";
     ResetBlink* = "25m";

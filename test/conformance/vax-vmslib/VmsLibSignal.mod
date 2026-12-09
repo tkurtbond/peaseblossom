@@ -27,7 +27,7 @@ MODULE VmsLibSignal;
       Out.Char(" ");
       IF signal[i] = SYSTEM.VAL(SYSTEM.INT32, SYSTEM.ADR(firstDescriptor)) THEN Out.String("first")
       ELSIF signal[i] = SYSTEM.VAL(SYSTEM.INT32, SYSTEM.ADR(secondDescriptor)) THEN Out.String("second")
-      ELSE Out.String("%X"); Out.Hex(signal[i], 8)
+      ELSE Out.String("%X"); Out.HexDigits(signal[i], 8)
       END
     END;
     Out.String("; depth "); Out.Int(mechanism[2], 0); Out.Ln;

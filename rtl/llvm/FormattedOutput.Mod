@@ -20,7 +20,7 @@ MODULE FormattedOutput;
 
   CONST
     newline = 0AX;
-    spaceChunk = 32; (* how many blanks Spaces writes at a time *)
+    fillChunk = 32; (* how many characters Repeated writes at a time *)
 
   (* ch *)
   PROCEDURE Char*(descriptor: SYSTEM.INT32; ch: CHAR);
@@ -45,22 +45,23 @@ MODULE FormattedOutput;
     Char(descriptor, newline)
   END Ln;
 
-  PROCEDURE Spaces(descriptor: SYSTEM.INT32; count: HUGEINT);
-    VAR blanks: ARRAY spaceChunk OF CHAR; k: LONGINT;
+  (* count copies of ch, nothing if count is not positive *)
+  PROCEDURE Repeated(descriptor: SYSTEM.INT32; ch: CHAR; count: HUGEINT);
+    VAR chars: ARRAY fillChunk OF CHAR; k: LONGINT;
   BEGIN
-    FOR k := 0 TO spaceChunk - 1 DO blanks[k] := " " END;
-    WHILE count > spaceChunk DO
-      FileDescriptorOutput.Write(descriptor, SYSTEM.ADR(blanks), spaceChunk);
-      DEC(count, spaceChunk)
+    FOR k := 0 TO fillChunk - 1 DO chars[k] := ch END;
+    WHILE count > fillChunk DO
+      FileDescriptorOutput.Write(descriptor, SYSTEM.ADR(chars), fillChunk);
+      DEC(count, fillChunk)
     END;
-    IF count > 0 THEN FileDescriptorOutput.Write(descriptor, SYSTEM.ADR(blanks), SYSTEM.VAL(SYSTEM.ADDRESS, count)) END
-  END Spaces;
+    IF count > 0 THEN FileDescriptorOutput.Write(descriptor, SYSTEM.ADR(chars), SYSTEM.VAL(SYSTEM.ADDRESS, count)) END
+  END Repeated;
 
   (* text, right-aligned in a field of n characters: blanks first if it
      takes fewer *)
   PROCEDURE Field(descriptor: SYSTEM.INT32; VAR text: ARRAY OF CHAR; n: HUGEINT);
   BEGIN
-    Spaces(descriptor, n - FormattedText.Length(text));
+    Repeated(descriptor, " ", n - FormattedText.Length(text));
     String(descriptor, text)
   END Field;
 
@@ -74,14 +75,23 @@ MODULE FormattedOutput;
     Field(descriptor, text, n)
   END Int;
 
-  (* x as hexadecimal digits, upper case, at least n of them (n is taken to
-     be within 1..16): as many as x needs if that is more - but a negative
-     x gets exactly n, the low ones of its two's complement, as in voc. *)
-  PROCEDURE Hex*(descriptor: SYSTEM.INT32; x, n: HUGEINT);
+  (* x as hexadecimal digits, upper case: as many as x needs, its 64 bits
+     read as unsigned (all 16 if x is negative), with zeros before them to
+     make n if they are fewer; an n that is not positive is taken as 8 *)
+  PROCEDURE HexDigits*(descriptor: SYSTEM.INT32; x, n: HUGEINT);
     VAR text: ARRAY FormattedText.maxText OF CHAR;
   BEGIN
-    FormattedText.Hex(x, n, text);
+    FormattedText.HexDigits(x, text);
+    IF n <= 0 THEN n := 8 END;
+    Repeated(descriptor, "0", n - FormattedText.Length(text));
     String(descriptor, text)
+  END HexDigits;
+
+  (* a blank, then i's low 32 bits as eight hexadecimal digits, upper case *)
+  PROCEDURE Hex*(descriptor: SYSTEM.INT32; i: HUGEINT);
+  BEGIN
+    Char(descriptor, " ");
+    HexDigits(descriptor, i MOD 100000000H, 8)
   END Hex;
 
   (* x's 64 bits read as an unsigned integer, in decimal, right-aligned in

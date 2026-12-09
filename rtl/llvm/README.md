@@ -76,7 +76,10 @@ listed below. Must run on Linux, NetBSD, OpenBSD, and FreeBSD (see
   arithmetic, no floating point); `In` reads standard input with
   `getchar`, its tokens recognized by `FormattedInput`, and real numbers
   with libc's `strtod`/`strtof`. `In`'s `Card`, `HugeCard` and `Peek` (the
-  next character, left unread) are poc's own.
+  next character, left unread) are poc's own. `Out.Hex(i)` and
+  `HexDigits(x, n)` are voc 5.4.3's (2026-12-08): `Hex` a blank and the low 32
+  bits of `i` as 8 digits, as ETH Oberon's, and `HexDigits` at least `n`
+  digits, 16 for a negative `x`.
 - `OutStr.Mod`, `InStr.Mod` - `Out`'s output procedures appending to a
   string, and `In`'s reading from a string at a position it moves on
   (`PLAN.md`, "Ongoing library enhancements"). poc's own: voc has neither.
@@ -86,7 +89,7 @@ listed below. Must run on Linux, NetBSD, OpenBSD, and FreeBSD (see
   reads with `FormattedInput`, as `In` does, its string a read-only
   parameter, never copied.
 - `Err.Mod` - `Out`'s interface (`Open`, `Flush`, `Char`, `String`,
-  `Int`, `Hex`, `Ln`, `Real`, `LongReal`, `Ten`, `IsConsole`) writing to
+  `Int`, `Hex`, `HexDigits`, `Ln`, `Real`, `LongReal`, `Ten`, `IsConsole`) writing to
   standard error, unbuffered (Phase 11 A26). voc has no such module.
 - `FormattedOutput.Mod` - the formatting `Out` and `Err` share, each
   procedure taking the descriptor to write to. Internal, like `RealDigits`.

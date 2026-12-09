@@ -52,12 +52,19 @@ MODULE FormattedOutput;
     LineOutput.Int(stream, x, n)
   END Int;
 
-  (* x as hexadecimal digits, upper case, at least n of them (n is taken to
-     be within 1..16): as many as x needs if that is more - but a negative
-     x gets exactly n, the low ones of its two's complement, as in voc. *)
-  PROCEDURE Hex*(stream: INTEGER; x, n: HUGEINT);
+  (* x as hexadecimal digits, upper case: as many as x needs, its 64 bits
+     read as unsigned (all 16 if x is negative), with zeros before them to
+     make n if they are fewer; an n that is not positive is taken as 8 *)
+  PROCEDURE HexDigits*(stream: INTEGER; x, n: HUGEINT);
   BEGIN
-    LineOutput.Hex(stream, x, n)
+    LineOutput.HexDigits(stream, x, n)
+  END HexDigits;
+
+  (* a blank, then i's low 32 bits as eight hexadecimal digits, upper case *)
+  PROCEDURE Hex*(stream: INTEGER; i: HUGEINT);
+  BEGIN
+    LineOutput.Char(stream, " ");
+    LineOutput.HexDigits(stream, i MOD 100000000H, 8)
   END Hex;
 
   (* x's 64 bits read as an unsigned integer, in decimal, right-aligned in

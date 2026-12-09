@@ -1046,6 +1046,15 @@ were current are in those phases' records, `doc/history/phases/`.
     two counts added. `make-vax-kit` with `VAX_KIT_DIR` under a
     `mktemp -d` directory with a `.` in its name now makes both kits.
 
+47. **[fixed] `VT100.ResetBold` is SGR 21.** ECMA-48 makes SGR 21
+    double underline (and many terminals take it so), not "bold off".
+    Found 2026-12-08 building poc with voc 5.4.3, whose `VT100` now
+    writes SGR 22 ("bold reset uses SGR 22" in its release notes), so
+    `llvm-vt100`'s comparison with voc failed. poc's constant came from
+    voc's. Fixed 2026-12-08: `ResetBold` is "22m" on both back ends, as
+    `ResetDim`; SGR 22 turns off both bold and dim, as no single code
+    turns off only one.
+
 ## Ongoing library enhancements
 
 3.  OutStr should have versions of the appropriate procedures that
@@ -1415,6 +1424,20 @@ were current are in those phases' records, `doc/history/phases/`.
     - Fixture: `Peek` then `Char` on the same byte; `Peek` twice; `Peek`
       at the end (Done FALSE); a 0X byte (Done TRUE); a line end, then
       `Line`.
+
+10. **[done] `Out.Hex` as voc 5.4.3's, and `HexDigits`.** Found 2026-12-08
+    building poc with voc 5.4.3, whose `Out.Hex(i: LONGINT)` now writes a
+    blank and then the low 32 bits of `i` as 8 digits, as ETH Oberon's
+    `Out.Hex` does, and whose new `HexDigits(x, n: HUGEINT)` writes as
+    many digits as `x` needs, at least `n` (8 for `n <= 0`), and 16 for a
+    negative `x`. poc's `Hex(x, n)` was voc 2.1.0's two-argument one.
+    Following voc (the user, 2026-12-08): `Out`, `Err` and `OutStr` (with
+    `HexAt` and `HexDigitsAt`) on both back ends get the two, poc's own
+    source and fixtures, the guides' examples and the user's projects (but
+    vishap-bugs, whose reproducers are for voc 2.1.0) call `HexDigits(x,
+    n)` for the old `Hex(x, n)` (`HexDigits(x, 1)` for `n = 0`), or
+    `Hex(i)` where a 32-bit value that may be negative was shown in 8
+    digits.
 
 ## Ongoing language enhancements
 

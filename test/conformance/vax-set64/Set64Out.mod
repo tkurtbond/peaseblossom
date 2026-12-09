@@ -15,7 +15,7 @@ MODULE Set64Out;
 
   PROCEDURE Show(name: ARRAY OF CHAR; x: SYSTEM.SET64);
   BEGIN
-    Out.String(name); Out.String(" "); Out.Hex(ORD(x), 16); Out.Ln
+    Out.String(name); Out.String(" "); Out.HexDigits(ORD(x), 16); Out.Ln
   END Show;
 
   PROCEDURE Flag(name: ARRAY OF CHAR; f: BOOLEAN);

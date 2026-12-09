@@ -1,7 +1,7 @@
 MODULE OutStr;
 
-  (* Out's output procedures - Char, String, Int, Hex, Card, CardHex, Ln,
-     Real, LongReal -
+  (* Out's output procedures - Char, String, Int, Hex, HexDigits, Card,
+     CardHex, Ln, Real, LongReal -
      appending to a string instead of writing to standard output (Phase 15's
      "Ongoing library enhancements" 1). Each takes Out's parameters followed
      by s, and adds its text at s's first 0X, so a run of calls builds a
@@ -16,7 +16,8 @@ MODULE OutStr;
      is replaced by one before anything is appended.
 
      Each has a twin, its name with At added (CharAt, StringAt, LnAt,
-     IntAt, HexAt, CardAt, CardHexAt, RealAt, LongRealAt), whose last
+     IntAt, HexAt, HexDigitsAt, CardAt, CardHexAt, RealAt, LongRealAt),
+     whose last
      parameter, VAR pos, says where s's text ends, so that a run of calls
      does not search s for its end each time: start with s := "" and
      pos := 0. If s[pos] is 0X, the text goes there; if not, at the next
@@ -42,12 +43,12 @@ MODULE OutStr;
     RETURN e
   END End;
 
-  (* count blanks at s[e], as many as fit; e moves past them *)
-  PROCEDURE Blanks(count: HUGEINT; VAR s: ARRAY OF CHAR; VAR e: LONGINT);
+  (* count copies of ch at s[e], as many as fit; e moves past them *)
+  PROCEDURE Repeated(ch: CHAR; count: HUGEINT; VAR s: ARRAY OF CHAR; VAR e: LONGINT);
   BEGIN
-    WHILE (count > 0) & (e < LEN(s) - 1) DO s[e] := " "; INC(e); DEC(count) END;
+    WHILE (count > 0) & (e < LEN(s) - 1) DO s[e] := ch; INC(e); DEC(count) END;
     s[e] := 0X
-  END Blanks;
+  END Repeated;
 
   (* text's characters before its 0X at s[e], as many as fit *)
   PROCEDURE Put(VAR text: ARRAY OF CHAR; VAR s: ARRAY OF CHAR; VAR e: LONGINT);
@@ -76,7 +77,7 @@ MODULE OutStr;
   (* text, right-aligned in a field of n characters, at s[e] *)
   PROCEDURE PutField(VAR text: ARRAY OF CHAR; n: HUGEINT; VAR s: ARRAY OF CHAR; VAR e: LONGINT);
   BEGIN
-    Blanks(n - FormattedText.Length(text), s, e);
+    Repeated(" ", n - FormattedText.Length(text), s, e);
     Put(text, s, e)
   END PutField;
 
@@ -145,20 +146,39 @@ MODULE OutStr;
     e := End(s); IntAt(x, n, s, e)
   END Int;
 
-  (* x as hexadecimal digits, upper case, at least n of them (n is taken to
-     be within 1..16): as many as x needs if that is more - but a negative
-     x gets exactly n, the low ones of its two's complement, as in voc. *)
-  PROCEDURE HexAt*(x, n: HUGEINT; VAR s: ARRAY OF CHAR; VAR pos: LONGINT);
+  (* x as hexadecimal digits, upper case: as many as x needs, its 64 bits
+     read as unsigned (all 16 if x is negative), with zeros before them to
+     make n if they are fewer; an n that is not positive is taken as 8. *)
+  PROCEDURE HexDigitsAt*(x, n: HUGEINT; VAR s: ARRAY OF CHAR; VAR pos: LONGINT);
     VAR text: ARRAY FormattedText.maxText OF CHAR; e: LONGINT;
   BEGIN
-    FormattedText.Hex(x, n, text);
-    e := EndFrom(s, pos); Put(text, s, e); pos := e
-  END HexAt;
+    IF n <= 0 THEN n := 8 END;
+    FormattedText.HexDigits(x, text);
+    e := EndFrom(s, pos);
+    Repeated("0", n - FormattedText.Length(text), s, e);
+    Put(text, s, e); pos := e
+  END HexDigitsAt;
 
-  PROCEDURE Hex*(x, n: HUGEINT; VAR s: ARRAY OF CHAR);
+  PROCEDURE HexDigits*(x, n: HUGEINT; VAR s: ARRAY OF CHAR);
     VAR e: LONGINT;
   BEGIN
-    e := End(s); HexAt(x, n, s, e)
+    e := End(s); HexDigitsAt(x, n, s, e)
+  END HexDigits;
+
+  (* A blank, then i's low 32 bits as eight hexadecimal digits, upper
+     case: ETH Oberon's Out.Hex, which voc's is since 5.4.3. Until
+     2026-12-08 this Hex was Hex(x, n, s), which HexDigits now is but for
+     a negative x or an n outside 1..16. *)
+  PROCEDURE HexAt*(i: LONGINT; VAR s: ARRAY OF CHAR; VAR pos: LONGINT);
+  BEGIN
+    CharAt(" ", s, pos);
+    HexDigitsAt(i MOD 100000000H, 8, s, pos)
+  END HexAt;
+
+  PROCEDURE Hex*(i: LONGINT; VAR s: ARRAY OF CHAR);
+    VAR e: LONGINT;
+  BEGIN
+    e := End(s); HexAt(i, s, e)
   END Hex;
 
   (* x, of any CARD type, in decimal, right-aligned in a field n characters

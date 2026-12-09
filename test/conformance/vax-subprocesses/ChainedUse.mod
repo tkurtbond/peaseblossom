@@ -16,9 +16,9 @@ BEGIN
   n := SYSTEM.VAL(SYSTEM.INT32, length);
   IF n > LEN(text) - 1 THEN n := LEN(text) - 1 END;
   text[n] := 0X;
-  Out.String("ChainedUse: LIB$GET_COMMON status %X"); Out.Hex(status, 8);
+  Out.String("ChainedUse: LIB$GET_COMMON status %X"); Out.HexDigits(status, 8);
   Out.String(", |"); Out.String(text); Out.String("|"); Out.Ln;
   Out.String("ChainedUse ends by LIB$DO_COMMAND"); Out.Ln;
   status := LIB_ROUTINES.LIB$DO_COMMAND('WRITE SYS$OUTPUT "from LIB$DO_COMMAND"');
-  Out.String("ChainedUse: LIB$DO_COMMAND returned %X"); Out.Hex(status, 8); Out.Ln
+  Out.String("ChainedUse: LIB$DO_COMMAND returned %X"); Out.HexDigits(status, 8); Out.Ln
 END ChainedUse.

@@ -1,5 +1,5 @@
 MODULE Digest;
   IMPORT Out, Hash;
 BEGIN
-  Out.Hex(Hash.Of("Oberon"), 8); Out.Ln
+  Out.Hex(Hash.Of("Oberon")); Out.Ln
 END Digest.

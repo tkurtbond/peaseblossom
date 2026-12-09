@@ -56,8 +56,10 @@ bootstraps poc.
   `src/compiler/OP{B,C,M,P,S,T,V}.Mod`. The bundled libraries are under
   `src/library/{misc,ooc,ooc2,oocX11,pow,s3,ulm,v4}`. Documentation is in
   `doc/*.md` (`Features.md` lists voc's extensions).
-- Version: "Oberon-2 compiler v2.1.0 [2026/09/16] for gcc LP64 on fedora",
-  based on Ofront (J. Templ), rebuilt 2026/09/18.
+- Version: "Oberon-2 compiler v5.4.3 [2026/12/08] for gcc LP64 on fedora",
+  based on Ofront (J. Templ). Until 2026-12-08 it was v2.1.0 (`552eade0`),
+  with which every bug in vishap-bugs was found; the move is recorded in
+  `doc/developer/bootstrapping-with-voc.md`, "The voc version".
 - **Both paths are the same on every development and test machine**: atla
   (Linux, the development host), the local VMs `cymoril` (OpenBSD i386),
   `artos` (NetBSD amd64), `alerik` (FreeBSD amd64) and `rackhir` (FreeBSD
@@ -194,7 +196,7 @@ on the BSDs their plain `clang` (19 on OpenBSD and FreeBSD, 21 on NetBSD).
 
 ### voc bugs that affect building poc
 
-Bugs in voc 2.1.0 that reach poc's own source or Stage 0, each with the
+Bugs in voc (found in 2.1.0) that reach poc's own source or Stage 0, each with the
 workaround poc uses, are in `doc/developer/bootstrapping-with-voc.md`. Check there
 before puzzling over an error that looks bogus, and keep the workarounds:
 

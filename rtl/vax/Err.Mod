@@ -3,7 +3,7 @@ MODULE Err;
   (* PLAN.md Phase 16 step 4 (doc/developer/vax-macro32-backend.md, section
      15, proposal 8): Err for VAX/VMS, Out's interface writing to
      SYS$ERROR, with what rtl/llvm/Err.Mod prints: Open, Flush, Char,
-     String, Ln, Int and Hex; and Real, LongReal, Ten and IsConsole, which
+     String, Ln, Int, Hex and HexDigits; and Real, LongReal, Ten and IsConsole, which
      complete the interface (Phase 17 step 3, section 19.7, proposal 3), as
      in Out; and poc's Card and CardHex (section 20, proposal 9).
 
@@ -64,13 +64,24 @@ MODULE Err;
     FormattedOutput.Int(stream, x, n)
   END Int;
 
-  (* x as hexadecimal digits, upper case, at least n of them (n is taken to
-     be within 1..16): as many as x needs if that is more - but a negative
-     x gets exactly n, the low ones of its two's complement, as in voc. *)
-  PROCEDURE Hex*(x, n: HUGEINT);
+  (* A blank, then i's low 32 bits as eight hexadecimal digits, upper
+     case, in either size model: ETH Oberon's Out.Hex, which voc's is
+     since 5.4.3. Until 2026-12-08 poc's Hex was voc's before 5.4.3,
+     Hex(x, n), which HexDigits now is but for a negative x or an n
+     outside 1..16. *)
+  PROCEDURE Hex*(i: LONGINT);
   BEGIN
-    FormattedOutput.Hex(stream, x, n)
+    FormattedOutput.Hex(stream, i)
   END Hex;
+
+  (* x as hexadecimal digits, upper case: as many as x needs, its 64 bits
+     read as unsigned (all 16 if x is negative), with zeros before them to
+     make n if they are fewer; an n that is not positive is taken as 8.
+     voc's HexDigits (5.4.3). *)
+  PROCEDURE HexDigits*(x, n: HUGEINT);
+  BEGIN
+    FormattedOutput.HexDigits(stream, x, n)
+  END HexDigits;
 
   (* x, of any CARD type, in decimal, right-aligned in a field n characters
      wide, as Int (AGENTS.md, "Unsigned integer types"). Its type,

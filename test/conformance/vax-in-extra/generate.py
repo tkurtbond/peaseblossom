@@ -2,8 +2,8 @@
 # PLAN.md Phase 17 step 3 (doc/developer/vax-macro32-backend.md, section
 # 19.11, proposal 5): writes guest-run.expected, what llvm-in-extra's
 # inextra.mod prints on the VAX. Its lines are llvm-in-extra's expected,
-# but for those that print a real's bits in hex (Out.Hex of the LONGREAL
-# as a HUGEINT, of the REAL as a LONGINT), which are G_floating's and
+# but for those that print a real's bits in hex (Out.CardHex of the LONGREAL
+# as a CARD64, of the REAL as a CARD32), which are G_floating's and
 # F_floating's here. Those are computed from input.txt, read as In.LongReal
 # and In.Real read a line, and converted as DecimalToReal converts: the
 # nearest value, ties to even, the largest beyond the range, and the nearer
@@ -60,7 +60,7 @@ def nearest(v, form):
 
 
 def bits(v, form):
-    """the hex Out.Hex prints of v in that format: its words from the
+    """the hex Out.CardHex prints of v in that format: its words from the
     lowest address last"""
     p, bias, fraction, width = form[0], form[3], form[4], form[5]
     negative = v < 0

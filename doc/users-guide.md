@@ -699,7 +699,7 @@ int32_t hash_fnv1a(const unsigned char *s, size_t n) {
 MODULE Digest;
   IMPORT Out, Hash;
 BEGIN
-  Out.Hex(Hash.Of("Oberon"), 8); Out.Ln
+  Out.Hex(Hash.Of("Oberon")); Out.Ln
 END Digest.
 ```
 
@@ -707,7 +707,7 @@ END Digest.
 ```
 $ poc -import-path hash Digest.Mod
 $ ./Digest
-F3AE37DE
+ F3AE37DE
 ```
 
 ## 10. The runtime modules
@@ -718,11 +718,11 @@ from voc's, its source's first comment says how.
 
 | Module | What it has |
 |---|---|
-| `Out` | writing to standard output: `String`, `Char`, `Int`, `Hex`, `Real`, `LongReal`, `Ln` |
+| `Out` | writing to standard output: `String`, `Char`, `Int`, `Hex`, `HexDigits`, `Real`, `LongReal`, `Ln` |
 | `Err` | the same, to standard error |
 | `Console` | as `Out`, unbuffered |
 | `In` | reading standard input: `Int`, `LongInt`, `Real`, `Char`, `String`, `Name`, `Line`; `Done` says whether it worked |
-| `OutStr` | `Out`'s `String`, `Char`, `Int`, `Hex`, `Real`, `LongReal`, `Ln`, appending to a string (poc's own) |
+| `OutStr` | `Out`'s `String`, `Char`, `Int`, `Hex`, `HexDigits`, `Real`, `LongReal`, `Ln`, appending to a string (poc's own) |
 | `InStr` | `In`'s procedures reading a string from a position, which each moves on (poc's own) |
 | `Strings` | `Length`, `Append`, `Insert`, `Delete`, `Replace`, `Extract`, `Pos`, `Cap`, `Match` |
 | `Math`, `MathL` | `REAL` and `LONGREAL` functions: `sqrt`, `exp`, `ln`, `sin`, `arctan2`, `power`, `round` and the rest |

@@ -33,7 +33,7 @@ MODULE QueueUse;
     ELSIF status = LIBDEF.LIB$_INTOVF THEN Out.String("LIB$_INTOVF")
     ELSIF status = LIBDEF.LIB$_ONEENTQUE THEN Out.String("LIB$_ONEENTQUE")
     ELSIF status = LIBDEF.LIB$_QUEWASEMP THEN Out.String("LIB$_QUEWASEMP")
-    ELSE Out.String("%X"); Out.Hex(status, 8)
+    ELSE Out.String("%X"); Out.HexDigits(status, 8)
     END;
     Out.Ln
   END Show;

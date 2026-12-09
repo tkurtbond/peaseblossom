@@ -8,7 +8,7 @@ BEGIN
   Err.Open;
   Err.String("Err writes to the error stream"); Err.Ln;
   Err.Char("["); Err.Int(-42, 6); Err.Char("|"); Err.Int(7, 0); Err.Char("|");
-  Err.Hex(255, 4); Err.Char("|"); Err.Hex(-1, 2); Err.Char("]"); Err.Ln;
+  Err.HexDigits(255, 4); Err.Char("|"); Err.HexDigits(-1, 2); Err.Char("|"); Err.Hex(-1); Err.Char("]"); Err.Ln;
   Err.Int(MIN(HUGEINT), 0); Err.Ln;
   Err.Flush;
   Err.String("not ended by Ln")

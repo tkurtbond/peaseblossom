@@ -4,7 +4,8 @@ MODULE Out;
      14, item 2): a minimal Out for VAX/VMS, pulled forward from step 4 so
      that step 3's fixtures can print what they do on LLVM. Open, Flush,
      Char, String, Ln, Int and Hex, with the interface and the output of
-     rtl/llvm/Out.Mod (FormattedText's Int and Hex). Real, LongReal, Ten
+     rtl/llvm/Out.Mod (FormattedText's Int and Hex); HexDigits since voc
+     5.4.3 (2026-12-08). Real, LongReal, Ten
      and IsConsole, which complete the interface, came with Phase 17 step 3
      (section 19.7, proposal 3): the text of a real is FormattedText's, as
      on LLVM, and IsConsole asks $GETDVIW whether SYS$OUTPUT is a
@@ -73,13 +74,24 @@ MODULE Out;
     FormattedOutput.Int(stream, x, n)
   END Int;
 
-  (* x as hexadecimal digits, upper case, at least n of them (n is taken to
-     be within 1..16): as many as x needs if that is more - but a negative
-     x gets exactly n, the low ones of its two's complement, as in voc. *)
-  PROCEDURE Hex*(x, n: HUGEINT);
+  (* A blank, then i's low 32 bits as eight hexadecimal digits, upper
+     case, in either size model: ETH Oberon's Out.Hex, which voc's is
+     since 5.4.3. Until 2026-12-08 poc's Hex was voc's before 5.4.3,
+     Hex(x, n), which HexDigits now is but for a negative x or an n
+     outside 1..16. *)
+  PROCEDURE Hex*(i: LONGINT);
   BEGIN
-    FormattedOutput.Hex(stream, x, n)
+    FormattedOutput.Hex(stream, i)
   END Hex;
+
+  (* x as hexadecimal digits, upper case: as many as x needs, its 64 bits
+     read as unsigned (all 16 if x is negative), with zeros before them to
+     make n if they are fewer; an n that is not positive is taken as 8.
+     voc's HexDigits (5.4.3). *)
+  PROCEDURE HexDigits*(x, n: HUGEINT);
+  BEGIN
+    FormattedOutput.HexDigits(stream, x, n)
+  END HexDigits;
 
   (* x, of any CARD type, in decimal, right-aligned in a field n characters
      wide, as Int (AGENTS.md, "Unsigned integer types") *)

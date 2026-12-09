@@ -30,7 +30,7 @@ MODULE InfoUse;
     ELSIF status = LIBDEF.LIB$_STRTRU THEN Out.String("LIB$_STRTRU")
     ELSIF status = JBCMSGDEF.JBC$_NOSUCHQUE THEN Out.String("JBC$_NOSUCHQUE")
     ELSIF status = JBCMSGDEF.JBC$_NOMOREQUE THEN Out.String("JBC$_NOMOREQUE")
-    ELSE Out.String("%X"); Out.Hex(status, 8)
+    ELSE Out.String("%X"); Out.HexDigits(status, 8)
     END;
     Out.Ln
   END Show;

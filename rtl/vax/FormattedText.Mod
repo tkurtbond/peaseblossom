@@ -19,7 +19,8 @@ MODULE FormattedText;
 
      Int, Real and LongReal are right-aligned in a field of n characters:
      the caller pads with n - Length(text) blanks, nothing if that is not
-     positive. Hex has no field, only a digit count. *)
+     positive. Hex and HexDigits have no field, only digits; HexDigits'
+     caller pads them with zeros. *)
 
   IMPORT SYSTEM, RealDigits;
 
@@ -61,9 +62,10 @@ MODULE FormattedText;
     END
   END Int;
 
-  (* x as hexadecimal digits, upper case, at least n of them (n is taken to
-     be within 1..16): as many as x needs if that is more - but a negative
-     x gets exactly n, the low ones of its two's complement, as in voc. *)
+  (* For CardHex: x as hexadecimal digits, upper case, at least n of them
+     (n is taken to be within 1..16): as many as x needs if that is more -
+     but a negative x gets exactly n, the low ones of its two's complement
+     (voc's Out.Hex before 5.4.3, and so poc's until 2026-12-08). *)
   PROCEDURE Hex*(x, n: HUGEINT; VAR text: ARRAY OF CHAR);
     VAR k: LONGINT; digit: HUGEINT; count: LONGINT;
   BEGIN
@@ -80,6 +82,26 @@ MODULE FormattedText;
     END;
     text[count] := 0X
   END Hex;
+
+  (* For HexDigits (Out.Mod): the hexadecimal digits x needs, upper case,
+     its 64 bits read as unsigned - from one, for 0, to 16, which a
+     negative x always takes. The caller pads them with zeros. *)
+  PROCEDURE HexDigits*(x: HUGEINT; VAR text: ARRAY OF CHAR);
+    VAR k, count: LONGINT; digit: HUGEINT;
+  BEGIN
+    count := 16;
+    IF x >= 0 THEN
+      count := 1;
+      WHILE (count < 16) & (ASH(x, -4 * count) # 0) DO INC(count) END
+    END;
+    FOR k := 0 TO count - 1 DO
+      digit := ASH(x, -4 * (count - 1 - k)) MOD 16;
+      IF digit <= 9 THEN text[k] := CHR(ORD("0") + digit)
+      ELSE text[k] := CHR(ORD("A") - 10 + digit)
+      END
+    END;
+    text[count] := 0X
+  END HexDigits;
 
   (* x's 64 bits read as an unsigned integer (a SYSTEM.CARD64's, taken as
      a HUGEINT so that voc can compile this module), in decimal: x itself

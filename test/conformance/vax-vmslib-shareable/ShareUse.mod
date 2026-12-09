@@ -77,7 +77,7 @@ MODULE ShareUse;
   BEGIN
     Out.String(what); Out.String(": ");
     IF status = SSDEF.SS$_NORMAL THEN Out.String("SS$_NORMAL")
-    ELSE Out.String("%X"); Out.Hex(status, 8)
+    ELSE Out.String("%X"); Out.HexDigits(status, 8)
     END;
     Out.Ln
   END Show;
@@ -101,7 +101,7 @@ BEGIN
   Out.String("BalancedTrees:");
   status := BalancedTrees.Traverse(tree, Print); Out.Ln;
   s := SYSTEM.VAL(Subprocesses.Subprocess, subprocessAddress);
-  Out.String("Subprocesses.Wait: %X"); Out.Hex(Subprocesses.Wait(s), 8); Out.Ln;
+  Out.String("Subprocesses.Wait: %X"); Out.HexDigits(Subprocesses.Wait(s), 8); Out.Ln;
 
   Show("EventFlags.Get", EventFlags.Get(flag));
   status := EventFlags.Clear(flag); fired := 0;

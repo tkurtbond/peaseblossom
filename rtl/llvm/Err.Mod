@@ -1,7 +1,7 @@
 MODULE Err;
 
   (* Phase 11 A26: Out's interface - Open, Flush, Char, String, Int, Hex,
-     Card, CardHex, Ln, Real, LongReal, Ten and IsConsole - writing to the standard error
+     HexDigits, Card, CardHex, Ln, Real, LongReal, Ten and IsConsole - writing to the standard error
      stream (descriptor 2) instead of standard output, for messages that
      must not mix with a program's output when it is redirected. voc has no
      such module; the names and what each procedure prints are Out's (see
@@ -57,13 +57,24 @@ MODULE Err;
     FormattedOutput.Int(standardError, x, n)
   END Int;
 
-  (* x as hexadecimal digits, upper case, at least n of them (n is taken to
-     be within 1..16): as many as x needs if that is more - but a negative
-     x gets exactly n, the low ones of its two's complement, as in voc. *)
-  PROCEDURE Hex*(x, n: HUGEINT);
+  (* A blank, then i's low 32 bits as eight hexadecimal digits, upper
+     case, in either size model: ETH Oberon's Out.Hex, which voc's is
+     since 5.4.3. Until 2026-12-08 poc's Hex was voc's before 5.4.3,
+     Hex(x, n), which HexDigits now is but for a negative x or an n
+     outside 1..16. *)
+  PROCEDURE Hex*(i: LONGINT);
   BEGIN
-    FormattedOutput.Hex(standardError, x, n)
+    FormattedOutput.Hex(standardError, i)
   END Hex;
+
+  (* x as hexadecimal digits, upper case: as many as x needs, its 64 bits
+     read as unsigned (all 16 if x is negative), with zeros before them to
+     make n if they are fewer; an n that is not positive is taken as 8.
+     voc's HexDigits (5.4.3). *)
+  PROCEDURE HexDigits*(x, n: HUGEINT);
+  BEGIN
+    FormattedOutput.HexDigits(standardError, x, n)
+  END HexDigits;
 
   (* x, of any CARD type, in decimal, right-aligned in a field n characters
      wide, as Int (AGENTS.md, "Unsigned integer types"). Its type,

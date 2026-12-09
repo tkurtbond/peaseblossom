@@ -40,6 +40,6 @@ BEGIN
   END;
   Check("delete pasteboard", SMG_ROUTINES.SMG$DELETE_PASTEBOARD(pasteboard, NIL));
   IF failed # 0 THEN
-    Out.String(step); Out.String(" failed: %X"); Out.Hex(failed, 8); Out.Ln
+    Out.String(step); Out.String(" failed: %X"); Out.HexDigits(failed, 8); Out.Ln
   END
 END Panel.

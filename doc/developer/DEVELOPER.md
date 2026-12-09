@@ -87,7 +87,7 @@ Rules for poc's own source (`AGENTS.md` has the reasons):
 - It must also type-check under `-O2`: no literal or constant wider than
   32 bits. `make check-o2` checks it.
 - Names are descriptive (`GarbageCollectedHeap`, not voc's terse style).
-- voc 2.1.0 has bugs that bite poc's source; `doc/developer/bootstrapping-with-voc.md`
+- voc has bugs (found in 2.1.0, its version until 2026-12-08) that bite poc's source; `doc/developer/bootstrapping-with-voc.md`
   lists them with their workarounds. Check there before puzzling over an
   error that looks wrong.
 

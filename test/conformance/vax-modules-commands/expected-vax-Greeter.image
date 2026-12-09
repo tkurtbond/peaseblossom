@@ -68,6 +68,6 @@ symbol POC_K1_B4A18B3DD650EF4F absolute 0
 reference OUT_INIT
 reference OUT_LN_1M29JSO9
 reference OUT_STRING_VTB3DE16
-reference POC_K1_49909A716100B54C
+reference POC_K1_203DA678858524E6
 reference POC_MODULE
 reference POC_TRAP

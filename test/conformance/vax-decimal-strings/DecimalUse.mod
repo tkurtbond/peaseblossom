@@ -21,7 +21,7 @@ MODULE DecimalUse;
     ELSIF status = STRDEF.STR$_TRU THEN Out.String("STR$_TRU")
     ELSIF status = STRDEF.STR$_DIVBY_ZER THEN Out.String("STR$_DIVBY_ZER")
     ELSIF status = LIBDEF.LIB$_INVARG THEN Out.String("LIB$_INVARG")
-    ELSE Out.String("%X"); Out.Hex(status, 8)
+    ELSE Out.String("%X"); Out.HexDigits(status, 8)
     END;
     Out.Ln
   END Show;

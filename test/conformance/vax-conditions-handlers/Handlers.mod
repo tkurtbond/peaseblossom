@@ -71,7 +71,7 @@ MODULE Handlers;
     VAR status: SYSTEM.INT32;
   BEGIN
     IF signal[1] # SSDEF.SS$_ACCVIO THEN RETURN Conditions.Resignal END;
-    Out.String("access violation at "); Out.Hex(signal[3], 8); Out.Ln;
+    Out.String("access violation at "); Out.HexDigits(signal[3], 8); Out.Ln;
     mechanism[3] := 0;
     status := Conditions.Unwind();
     RETURN Conditions.Continue

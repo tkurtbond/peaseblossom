@@ -376,7 +376,7 @@ MODULE MemoryCensus;
       ELSE
         Err.String("  "); Err.Int(bytes[order[i]], 12); Err.String(" bytes ");
         Err.Int(blocks[order[i]], 9); Err.String(" blocks  tag ");
-        Err.Hex(SYSTEM.VAL(LONGINT, tags[order[i]]), 1); Err.Ln
+        Err.HexDigits(SYSTEM.VAL(LONGINT, tags[order[i]]), 1); Err.Ln
       END;
       INC(i)
     END;

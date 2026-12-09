@@ -20,9 +20,10 @@ BEGIN
   l := MAX(LONGINT); Out.Int(l, 0); Out.Char(" "); l := MIN(LONGINT); Out.Int(l, 0); Out.Ln;
   h := MAX(HUGEINT); Out.Int(h, 0); Out.Ln;
   h := MIN(HUGEINT); Out.Int(h, 22); Out.Ln;
-  Out.Hex(0, 1); Out.Char(" "); Out.Hex(255, 1); Out.Char(" "); Out.Hex(255, 4); Out.Char(" ");
-  Out.Hex(-1, 4); Out.Char(" "); Out.Hex(-1, 20); Out.Char(" "); Out.Hex(48879, 0); Out.Ln;
-  h := MIN(HUGEINT); Out.Hex(h, 16); Out.Char(" "); h := MAX(HUGEINT); Out.Hex(h, 1); Out.Ln;
+  Out.HexDigits(0, 1); Out.Char(" "); Out.HexDigits(255, 1); Out.Char(" "); Out.HexDigits(255, 4); Out.Char(" ");
+  Out.HexDigits(-1, 4); Out.Char(" "); Out.HexDigits(-1, 20); Out.Char(" "); Out.HexDigits(48879, 0); Out.Ln;
+  h := MIN(HUGEINT); Out.HexDigits(h, 16); Out.Char(" "); h := MAX(HUGEINT); Out.HexDigits(h, 1); Out.Ln;
+  Out.Hex(0); Out.Hex(48879); Out.Hex(-1); l := MIN(LONGINT); Out.Hex(l); Out.Ln;
   Out.Ln;
   Out.String("the end"); Out.Flush; Out.Ln
 END OutBasics.

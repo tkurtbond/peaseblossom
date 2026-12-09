@@ -30,7 +30,7 @@ come, and what each needs, is in `doc/research/vms-module-inventory.md`.
   stream is a terminal (section 19.7, proposal 3). `Card` and `CardHex`
   write a CARD's value (section 20.1, proposal 9). `Err`'s take a
   `CardinalTypes.Card64`.
-- `LineOutput.Mod` (`Char`, `String`, `Ln`, `Int`, `Hex` on the stream
+- `LineOutput.Mod` (`Char`, `String`, `Ln`, `Int`, `HexDigits` on the stream
   `output` or `error`), internal: what `Out`, `Err`, `Console` and
   `Platform`'s `StdOut` and `StdErr` share. Each stream keeps a line
   until `Ln` and writes it as one record, a longer one in records of

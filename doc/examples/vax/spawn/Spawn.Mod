@@ -22,9 +22,9 @@ MODULE Spawn;
   PROCEDURE Report(what: ARRAY OF CHAR; status, completion: SYSTEM.INT32);
   BEGIN
     Out.String(what); Out.String(": ");
-    IF ~ODD(status) THEN Out.String("not started, %X"); Out.Hex(status, 8)
+    IF ~ODD(status) THEN Out.String("not started, %X"); Out.HexDigits(status, 8)
     ELSIF ODD(completion) THEN Out.String("succeeded")
-    ELSE Out.String("failed, %X"); Out.Hex(completion, 8)
+    ELSE Out.String("failed, %X"); Out.HexDigits(completion, 8)
     END;
     Out.Ln
   END Report;

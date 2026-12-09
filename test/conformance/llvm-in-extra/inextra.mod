@@ -23,12 +23,12 @@ MODULE inextra;
 
   PROCEDURE ShowLong(x: LONGREAL);
   BEGIN
-    Out.Hex(SYSTEM.VAL(HUGEINT, x), 16)
+    Out.CardHex(SYSTEM.VAL(SYSTEM.CARD64, x), 16)
   END ShowLong;
 
   PROCEDURE ShowShort(x: REAL);
   BEGIN
-    Out.Hex(SYSTEM.VAL(LONGINT, x), 8)
+    Out.CardHex(SYSTEM.VAL(SYSTEM.CARD32, x), 8)
   END ShowShort;
 
 BEGIN

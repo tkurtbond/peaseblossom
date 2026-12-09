@@ -45,7 +45,7 @@ MODULE VT100;
 
     (* attributes turned off *)
     ResetAll* = "0m";
-    ResetBold* = "21m";
+    ResetBold* = "22m"; (* as ResetDim: 21 is double underline in ECMA-48 *)
     ResetDim* = "22m";
     ResetUnderlined* = "24m";
     ResetBlink* = "25m";

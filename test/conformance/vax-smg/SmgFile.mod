@@ -41,7 +41,7 @@ MODULE SmgFile;
     ELSIF status = SMGMSG.SMG$_PASALREXI THEN Out.String("SMG$_PASALREXI")
     ELSIF status = SMGMSG.SMG$_NOTRMSOUT THEN Out.String("SMG$_NOTRMSOUT")
     ELSIF status = SMGMSG.SMG$_WILUSERMS THEN Out.String("SMG$_WILUSERMS")
-    ELSE Out.String("%X"); Out.Hex(status, 8)
+    ELSE Out.String("%X"); Out.HexDigits(status, 8)
     END;
     Out.Ln
   END Show;

@@ -25,7 +25,7 @@ MODULE DateUse;
     ELSIF status = LIBDEF.LIB$_ENGLUSED THEN Out.String("LIB$_ENGLUSED")
     ELSIF status = LIBDEF.LIB$_DEFFORUSE THEN Out.String("LIB$_DEFFORUSE")
     ELSIF status = LIBDEF.LIB$_INVARG THEN Out.String("LIB$_INVARG")
-    ELSE Out.String("%X"); Out.Hex(status, 8)
+    ELSE Out.String("%X"); Out.HexDigits(status, 8)
     END;
     Out.Ln
   END Show;

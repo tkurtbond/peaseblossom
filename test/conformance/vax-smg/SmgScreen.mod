@@ -103,6 +103,6 @@ BEGIN
   Out.String("key "); Out.Card(keyCode, 0); Out.String(", "); Out.String(keyName); Out.Ln;
   Out.String("typed "); Out.Char('"'); Out.String(typed); Out.Char('"'); Out.Ln;
   IF failed # 0 THEN
-    Out.String(step); Out.String(" failed: %X"); Out.Hex(failed, 8); Out.Ln
+    Out.String(step); Out.String(" failed: %X"); Out.HexDigits(failed, 8); Out.Ln
   END
 END SmgScreen.

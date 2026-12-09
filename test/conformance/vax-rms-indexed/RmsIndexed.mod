@@ -76,7 +76,7 @@ MODULE RmsIndexed;
     ELSIF status = RMSDEF.RMS$_RNF THEN Out.String("RMS$_RNF")
     ELSIF status = RMSDEF.RMS$_RLK THEN Out.String("RMS$_RLK")
     ELSIF status = RMSDEF.RMS$_EOF THEN Out.String("RMS$_EOF")
-    ELSE Out.String("%X"); Out.Hex(status, 8)
+    ELSE Out.String("%X"); Out.HexDigits(status, 8)
     END;
     Out.Ln
   END Show;

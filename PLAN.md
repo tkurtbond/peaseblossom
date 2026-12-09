@@ -907,6 +907,9 @@ Those fixed while Phase 18 was current, 8-10, are in
 46. `make vax-kit` fails in a checkout whose path has a `.` in it
     [fixed]: `doc/history/ongoing-work.md`.
 
+47. `VT100.ResetBold` is SGR 21, not "bold off" [fixed]:
+    `doc/history/ongoing-work.md`.
+
 ## Ongoing library enhancements
 
 Additions to the runtime library (`rtl/llvm`) that using poc on other
@@ -954,6 +957,9 @@ Those done while Phase 15 was current, 1 and 2, are in
     twin, since poc's own source would call it. Then both shell uses go,
     with their fork, scratch file and quoting limit. Kept as the shell
     for now (the user, 2026-12-03): `-show-module`'s is a rare fallback.
+
+10. `Out.Hex` as voc 5.4.3's, and `HexDigits` [done]:
+    `doc/history/ongoing-work.md`.
 
 ## Ongoing language enhancements
 

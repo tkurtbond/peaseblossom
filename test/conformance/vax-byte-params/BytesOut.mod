@@ -29,7 +29,7 @@ MODULE BytesOut;
     VAR n: LONGINT; ch: CHAR;
   BEGIN
     Out.String(name); Out.String(" "); Out.Int(LEN(x), 0); Out.String(":");
-    FOR n := 0 TO LEN(x) - 1 DO ByteAt(x, n, ch); Out.String(" "); Out.Hex(ORD(ch), 2) END;
+    FOR n := 0 TO LEN(x) - 1 DO ByteAt(x, n, ch); Out.String(" "); Out.HexDigits(ORD(ch), 2) END;
     Out.Ln
   END Dump;
 

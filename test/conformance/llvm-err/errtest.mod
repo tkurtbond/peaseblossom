@@ -24,8 +24,8 @@ MODULE errtest;
 
   PROCEDURE Hex(x, n: HUGEINT);
   BEGIN
-    Out.Hex(x, n); Out.Ln;
-    Err.Hex(x, n); Err.Ln
+    Out.HexDigits(x, n); Out.Hex(SHORT(x)); Out.Ln;
+    Err.HexDigits(x, n); Err.Hex(SHORT(x)); Err.Ln
   END Hex;
 
   PROCEDURE Reals(x: LONGREAL; n: INTEGER);

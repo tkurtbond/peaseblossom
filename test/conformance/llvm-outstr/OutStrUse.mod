@@ -27,7 +27,8 @@ MODULE OutStrUse;
   PROCEDURE Show; BEGIN Out.Char("|"); Out.Ln; Out.String(s); Out.Char("|"); Out.Ln; s := "" END Show;
 
   PROCEDURE Int(x, n: HUGEINT); BEGIN Out.Int(x, n); OutStr.Int(x, n, s); Show END Int;
-  PROCEDURE Hex(x, n: HUGEINT); BEGIN Out.Hex(x, n); OutStr.Hex(x, n, s); Show END Hex;
+  PROCEDURE HexDigits(x, n: HUGEINT); BEGIN Out.HexDigits(x, n); OutStr.HexDigits(x, n, s); Show END HexDigits;
+  PROCEDURE Hex(i: LONGINT); BEGIN Out.Hex(i); OutStr.Hex(i, s); Show END Hex;
   PROCEDURE Real(x: REAL; n: INTEGER); BEGIN Out.Real(x, n); OutStr.Real(x, n, s); Show END Real;
   PROCEDURE LongReal(x: LONGREAL; n: INTEGER); BEGIN Out.LongReal(x, n); OutStr.LongReal(x, n, s); Show END LongReal;
 
@@ -47,7 +48,9 @@ BEGIN
   Out.String(""); OutStr.String("", s); Show;
   Int(0, 0); Int(7, 1); Int(-7, 2); Int(123, 2); Int(123, 3); Int(123, 6); Int(-5, -3);
   Int(MAX(HUGEINT), 0); Int(MIN(HUGEINT), 0); Int(MIN(HUGEINT), 25); Int(2147483647, 12);
-  Hex(0, 1); Hex(255, 0); Hex(255, 4); Hex(-1, 4); Hex(-1, 16); Hex(-1, 20); Hex(MIN(HUGEINT), 16); Hex(4096, 2);
+  HexDigits(0, 1); HexDigits(255, 0); HexDigits(255, 4); HexDigits(-1, 4); HexDigits(-1, 16); HexDigits(-1, 20);
+  HexDigits(MIN(HUGEINT), 16); HexDigits(4096, 2); HexDigits(255, -3);
+  Hex(0); Hex(255); Hex(-1); Hex(MIN(SYSTEM.INT32));
   Real(0.0, 0); Real(1.0, 0); Real(3.14159, 12); Real(-3.14159, 12); Real(1.0E30, 15); Real(-2.5E-10, 3);
   Real(123456789.0, 20);
   bits32 := 1; r := SYSTEM.VAL(REAL, bits32); Real(r, 14); (* the smallest subnormal *)
@@ -58,8 +61,8 @@ BEGIN
   bits64 := 1; x := SYSTEM.VAL(LONGREAL, bits64); LongReal(x, 24);
   bits64 := 7FF0000000000000H; x := SYSTEM.VAL(LONGREAL, bits64); LongReal(x, 10); LongReal(-x, 10);
   bits64 := 7FF8000000000000H; x := SYSTEM.VAL(LONGREAL, bits64); LongReal(x, 6);
-  Out.String("x="); Out.Int(42, 5); Out.Hex(42, 2);
-  OutStr.String("x=", s); OutStr.Int(42, 5, s); OutStr.Hex(42, 2, s); Show;
+  Out.String("x="); Out.Int(42, 5); Out.HexDigits(42, 2); Out.Hex(42);
+  OutStr.String("x=", s); OutStr.Int(42, 5, s); OutStr.HexDigits(42, 2, s); OutStr.Hex(42, s); Show;
   (* Ln appends a line feed, as Out.Ln writes one *)
   s := "line"; OutStr.Ln(s); Out.Int(ORD(s[4]), 0); Out.Int(ORD(s[5]), 3); Out.Ln;
 
@@ -76,11 +79,11 @@ BEGIN
   s := "pad"; OutStr.Int(1, 200, s); s[20] := 0X; Out.String(s); Out.Char("|"); Out.Ln;
 
   (* every At twin, from pos 0, against the others *)
-  t := ""; OutStr.String("x=", t); OutStr.Int(-42, 5, t); OutStr.Hex(42, 4, t);
+  t := ""; OutStr.String("x=", t); OutStr.Int(-42, 5, t); OutStr.HexDigits(42, 4, t); OutStr.Hex(-42, t);
   OutStr.Card(7, 3, t); OutStr.CardHex(255, 4, t); OutStr.Char(";", t);
   OutStr.Real(0.5, 10, t); OutStr.LongReal(0.25D0, 12, t); OutStr.Ln(t);
   u := ""; pos := 0; OutStr.StringAt("x=", u, pos); OutStr.IntAt(-42, 5, u, pos);
-  OutStr.HexAt(42, 4, u, pos); OutStr.CardAt(7, 3, u, pos); OutStr.CardHexAt(255, 4, u, pos);
+  OutStr.HexDigitsAt(42, 4, u, pos); OutStr.HexAt(-42, u, pos); OutStr.CardAt(7, 3, u, pos); OutStr.CardHexAt(255, 4, u, pos);
   OutStr.CharAt(";", u, pos); OutStr.RealAt(0.5, 10, u, pos); OutStr.LongRealAt(0.25D0, 12, u, pos);
   OutStr.LnAt(u, pos);
   IF u = t THEN Out.String("At the same") ELSE Out.String("At differs") END; Out.Ln;
