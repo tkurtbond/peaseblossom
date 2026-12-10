@@ -1,0 +1,5 @@
+{
+  "arguments": ["-OC", "-clear-library-path"],
+  "importPath": ["src/front", "src/back/llvm", "src/back/vax", "src/back/vax/host",
+                 "rtl/llvm", "src/driver", "src/driver/llvm", "build/gen"]
+}
