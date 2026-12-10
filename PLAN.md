@@ -1293,6 +1293,75 @@ Those done while Phase 18 was current, 5-7, are in
       again for every program, and does not cover a library's C parts
       or its object files.
 
+24. poc on Windows through MSYS2 (the user asked how hard, 2026-12-09).
+    Proposed; not started, and nothing tried on Windows yet.
+    - **Which environment.** Two, each with its own clang (checked
+      2026-12-09 at packages.msys2.org and in `msys2/MSYS2-packages`):
+      - *MSYS* (Cygwin underneath: POSIX, LP64). Its `msys` repository
+        has `clang` and `lld` 23.1.6 (built 2026-12-03; `clang` depends
+        on `gcc`), defaulting to `x86_64-pc-windows-cygnus`, and an
+        `llvm22`/`clang22` 22.1.8. `sh`, `sigaction`, `mmap`, `poll` and
+        `/tmp` are there, and `long` is 64 bits, so the driver's shell
+        commands, the LLP64 audit and most of the runtime's C parts
+        stay as they are. But its programs need `msys-2.0.dll` (MSYS2
+        means the environment for its own tools, not for programs given
+        to others), and still are PE/COFF with the Win64 calling
+        convention, which Cygwin's x86-64 uses.
+      - *UCRT64 or CLANG64* (native Windows: PE/COFF, LLP64), with the
+        triple `x86_64-w64-windows-gnu`, MSYS2's bash and make only to
+        build. Programs stand alone; every point below applies.
+      Stage 0 is not a blocker either way: voc's `ReadMe.md` lists
+      Windows (native and Cygwin, `doc/Installation.md` for MinGW), and
+      a release tarball's `seed/` needs no voc.
+    - **Unchanged.** The front end, the checker and the LLVM IR
+      generator: every `.ll` sets its own datalayout and triple, and the
+      collector's roots are the module table and `main`'s stack base
+      (`argv`'s address, `Modules.MainStackFrame`), not ELF segments.
+    - **The toolchain driver** (`LLVMToolchainDriver.Mod`,
+      `Libraries.Mod`; about 26 places): `/tmp/poc-*` scratch files;
+      `-fPIC`, `-z origin` and `-rpath,$ORIGIN` (Windows finds a DLL
+      beside the `.exe` or on `PATH`); `lib<name>.so` becomes a `.dll`
+      and an import library; `.exe` names; and commands written for
+      `sh` (`readlink` loops, `2>/dev/null`, `'...'` quoting), where
+      `system()` there runs `cmd.exe`.
+    - **LLP64.** C `long` is 32 bits on Win64: every `["C"]`
+      declaration that gives a `long` or `off_t` as `LONGINT` under
+      `-OC` (`ftell`, `fseek`, some of `Platform`'s) must be audited.
+    - **The Win64 calling convention** in hand-written code:
+      `Coroutines.c`'s `switch` (`rdi`, `rsi` and `xmm6`-`xmm15` are
+      callee-saved, arguments in `rcx`/`rdx`, 32 bytes of shadow space;
+      `.type` and `.size` are ELF only) and the stack limits in the
+      thread information block, updated on a switch or stack probes
+      fault; the collector's register spill checked against Win64's
+      callee-saved set.
+    - **The runtime's C parts** (`rtl/llvm/*.c`): `Coroutines`' stacks
+      by `VirtualAlloc`/`VirtualProtect` in place of `mmap`/`mprotect`;
+      `TaskWaiting`'s `poll` and self-pipe (Windows' `poll` is sockets
+      only) by something like `WaitForMultipleObjects`; `Platform`'s
+      `sigaction` by the CRT's `signal()`, without `SA_RESTART`;
+      `GarbageCollectedHeap.c`'s `dl_iterate_phdr` by
+      `GetModuleHandleEx`; `Modules.BinaryDir` by `GetModuleFileName`;
+      files opened with `O_BINARY`.
+    - **Traps.** A zero divisor is a structured exception the CRT
+      turns into `SIGFPE`, so the documented behavior can stay; the
+      exit statuses, `atexit` finalizers and `-trap-location`'s
+      `addr2line` form need checking on PE.
+    - **Size.** A self-hosting poc on UCRT64 or CLANG64 with static
+      libraries only (`-no-shared-library`) and without `Coroutines`
+      and `Tasks`: about one BSD port plus the LLP64 audit. Parity
+      (DLL libraries, Win64 coroutines, `Tasks`' idle wait, packages,
+      a Windows host in the gate) is phase-sized. On MSYS, less: the
+      ELF-only parts (`-rpath`, `.so`, `.type`/`.size`,
+      `dl_iterate_phdr`), the coroutine switch's Win64 convention, and
+      checking Cygwin's `poll` on pipes and consoles.
+    - **First step.** Install MSYS2 in a VM and try Stage 1 from a seed
+      tarball with `-no-shared-library`, in the MSYS environment first
+      (fewest changes), then UCRT64, to see what breaks first.
+    - **To decide.** Whether to do it at all; MSYS, UCRT64 or CLANG64
+      (MSYS is cheaper; the others make programs that run without
+      MSYS2); whether a Windows host joins the gate or runs separately,
+      as rackhir does.
+
 ## Open design questions
 
 None at present.
