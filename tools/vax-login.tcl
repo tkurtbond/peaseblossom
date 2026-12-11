@@ -6,6 +6,14 @@
 # line, and nothing is shown while it is sent (log_user 0).
 # doc/developer/DEVELOPER.md, section 4.
 
+# tools/vax-pace, beside this file
+set vax_pace_script [file join [file dirname [file normalize [info script]]] vax-pace]
+
+# wait until the guest may take another connection (tools/vax-pace)
+proc vax_pace {host} {
+  if {[catch {exec $::vax_pace_script $host} message]} { fail $message }
+}
+
 # the netrc file: $VAX_NETRC, or ~/.netrc-poc-vax
 proc netrc_file {} {
   if {[info exists ::env(VAX_NETRC)] && $::env(VAX_NETRC) ne ""} { return $::env(VAX_NETRC) }
@@ -58,6 +66,7 @@ proc vax_login {host} {
   lassign [netrc $host] login password
   if {$login eq "" || $password eq ""} { fail "no login and password for $host in [netrc_file]" }
 
+  vax_pace $host
   spawn -noecho telnet $host
   expect {
     -re {Username: ?$} {}

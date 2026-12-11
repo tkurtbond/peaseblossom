@@ -46,9 +46,11 @@ usable() {
     && command -v expect >/dev/null && command -v telnet >/dev/null && command -v nc >/dev/null
 }
 
-# the guest's telnet port answers, within three tries
+# the guest's telnet port answers, within three tries, each one paced
+# (tools/vax-pace) as a login is
 answers() {
   for try in 1 2 3; do
+    "$here/vax-pace" "$host" || return 1
     nc -z -w 5 "$host" 23 >/dev/null 2>&1 && return 0
     [ $try -eq 3 ] || sleep 2
   done

@@ -16,7 +16,8 @@
 # telnet session works: UCX 3.1's INETACP has twice brought the guest
 # down (bugcheck SSRVEXCEPT, 2026-10-12 and 2026-10-13) under the stream
 # of logins that a session per step made. A session the server ends is
-# opened again, once per command.
+# opened again, once per command. Each connection waits its turn
+# (vax_pace, tools/vax-pace): runs at once still make many logins.
 #
 # The server works only in active mode (PORT, the guest connecting back
 # to a port opened here), and text goes in ASCII mode (TYPE A), or VMS
@@ -93,6 +94,7 @@ proc ftp_open {host} {
   if {$login eq "" || $password eq ""} { error "no login and password for $host in [netrc_file]" }
   # a guest busy with another run can be slow to answer, so three tries
   for {set try 1} {1} {incr try} {
+    vax_pace $host
     set control [ftp::connect $host 21]
     if {[string match sock* $control]} break
     if {$try == 3} { error "cannot connect to $host's FTP server: $control" }

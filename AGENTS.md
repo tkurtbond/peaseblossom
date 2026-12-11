@@ -81,7 +81,9 @@ bootstraps poc.
   since 2026-10-16) have telnet and FTP. The tools (`vax-do`, `vax-run`,
   `vax-assemble`) take whichever account's lock is free, so two runs go at
   once; `VAX_USER=poc` pins one (`tools/vax-lock.sh`; `vax-stages` pins
-  `poc`, whose `[.BIN]` gets `POC.EXE`). **Their passwords are in the
+  `poc`, whose `[.BIN]` gets `POC.EXE`). Every connection waits
+  `VAX_LOGIN_GAP` seconds (default 2) after the last (`tools/vax-pace`):
+  UCX 3.1 crashes under a fast stream of logins (2026-10-12, -13, 12-11). **Their passwords are in the
   user's `~/.netrc-poc-vax` (mode 600; not `~/.netrc`, which the user's
   other VAX needs, since 2026-10-08), never in the repo or a command line,
   and are never to be printed**: `curl --netrc-file ~/.netrc-poc-vax -P -

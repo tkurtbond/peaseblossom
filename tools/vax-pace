@@ -1,0 +1,46 @@
+#!/bin/sh
+# Waits for the VAX/VMS guest's next connection: tools/vax-pace <host>
+# returns when VAX_LOGIN_GAP seconds (default 2; 0 for no wait) have
+# passed since the last connection any run on this host made to <host>,
+# and records this one's time. tools/vax-login.tcl's vax_login (telnet)
+# and tools/vax-ftp.tcl's ftp_open (FTP, each try) call it before they
+# connect, and tools/vax-assemble before each probe of the telnet port.
+#
+# Each run makes few logins (tools/vax-ftp.tcl), but nothing spaced the
+# runs' logins: a `make test` runs its VAX fixtures two at a time
+# (tools/vax-lock.sh), each with a probe and two logins or more, and
+# UCX 3.1 crashed the guest again under that stream on 2026-12-11, as it
+# had under a session per step (tools/vax-ftp.tcl).
+#
+# The time is whole seconds since the epoch, in
+# /tmp/poc-vax-<uid>-<host>.time, in /tmp for the same reason as the
+# locks (tools/vax-lock.sh); where flock(1) is (atla, the host that
+# reaches the guest), the wait and the record are made under flock's lock
+# on /tmp/poc-vax-<uid>-<host>.pace, so that runs at once take turns.
+# Elsewhere two runs can read the same time and connect together.
+
+host=${1:?usage: tools/vax-pace <host>}
+gap=${VAX_LOGIN_GAP:-2}
+case $gap in
+  ''|*[!0-9]*) echo "vax-pace: VAX_LOGIN_GAP must be a whole number of seconds, not \"$gap\"" >&2; exit 2 ;;
+esac
+[ "$gap" -gt 0 ] || exit 0
+
+base=/tmp/poc-vax-$(id -u)-$host
+if command -v flock >/dev/null 2>&1; then
+  exec 8>>"$base.pace"
+  flock 8
+fi
+last=$(cat "$base.time" 2>/dev/null)
+case $last in
+  ''|*[!0-9]*) last=0 ;;
+esac
+now=$(date +%s)
+wait=$((last + gap - now))
+# a clock set back waits no more than the gap
+[ "$wait" -le "$gap" ] || wait=$gap
+if [ "$wait" -gt 0 ]; then
+  sleep "$wait"
+  now=$(date +%s)
+fi
+echo "$now" >"$base.time"
