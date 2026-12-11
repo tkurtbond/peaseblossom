@@ -911,6 +911,19 @@ Those fixed while Phase 18 was current, 8-10, are in
 47. `VT100.ResetBold` is SGR 21, not "bold off" [fixed]:
     `doc/history/ongoing-work.md`.
 
+48. `SIZE` of a record with a field of an undeclared type stops poc with
+    a floating point exception [fixed]: `doc/history/ongoing-work.md`.
+
+49. A record whose field is an extension of that record, as in
+    `Point = RECORD x: INTEGER; p: RECORD (Point) z: INTEGER := 7 END END`,
+    is accepted ("semantic OK" from main, 352161ea), although it would
+    contain itself. A structured constant of it,
+    `CONST origin = Point{x := 0};`, then overflows poc's stack
+    (SIGSEGV), presumably while it fills in the field defaults. Found by
+    `tools/parse-fuzz` (item 25 step 3, 2026-12-11), where parser
+    recovery made such a type out of a missing `END`. The checker should
+    refuse the type; then the constant cannot be reached.
+
 ## Ongoing library enhancements
 
 Additions to the runtime library (`rtl/llvm`) that using poc on other

@@ -1055,6 +1055,25 @@ were current are in those phases' records, `doc/history/phases/`.
     `ResetDim`; SGR 22 turns off both bold and dim, as no single code
     turns off only one.
 
+48. **[fixed] `SIZE` of a record with a field of an undeclared type
+    stops poc with a floating point exception.** `TYPE R* = RECORD
+    next: PEND; n: INTEGER END; CONST s* = SIZE(R);` reported the
+    undeclared identifier, then died with SIGFPE on a plain `-check`.
+    Found 2026-12-11 by `tools/parse-fuzz` on the `pocls` branch (item
+    25 step 3), but no parse error is needed. The check goes on past a
+    semantic error: the field's type is `Types.Undefined`, the stand-in
+    `ResolveType` returns, and `SIZE(R)` was evaluated anyway.
+    `MemoryLayout.BasicSize` gives `Undefined` size 0, so its alignment
+    was 0 too, and `RecordSize`'s `RoundUp` divided by it. An array of
+    an undeclared type, as a field, did the same.
+
+    Fixed 2026-12-11: `MemoryLayout.Align` is at least 1, and
+    `ConstantEvaluator.SizeBound` gives `SIZE` of a type that holds
+    `Undefined` (in a field, an element or a base type, not behind a
+    pointer) the undefined value, so nothing after it reports again: an
+    `ARRAY s OF CHAR` gets no message. Fixture
+    `semantic-reject-size-of-undefined`.
+
 ## Ongoing library enhancements
 
 3.  OutStr should have versions of the appropriate procedures that

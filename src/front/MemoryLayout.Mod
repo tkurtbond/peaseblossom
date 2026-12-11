@@ -124,7 +124,9 @@ MODULE MemoryLayout;
     ELSIF t = Types.LongReal THEN RETURN 8
     ELSIF t = Types.Set THEN RETURN 4 (* the same under either model, as in voc *)
     ELSIF t = Types.Set64 THEN RETURN 8
-    ELSE RETURN 0 (* String, Undefined: never a variable's actual type *)
+    ELSE RETURN 0 (* String, Undefined: never a variable's actual type,
+                     but Undefined is a field's or an element's type after
+                     an error, which the check goes on past (bug 48) *)
     END
   END BasicSize;
 
@@ -228,12 +230,17 @@ MODULE MemoryLayout;
 
   (* Alignment in bytes required of a variable of type t under the given
      target word size and size model - natural alignment, capped at
-     wordSize. *)
+     wordSize, and at least 1: Types.Undefined, a field's or an element's
+     type after an error, has size 0, and RoundUp divides by the
+     alignment (bug 48). *)
   PROCEDURE Align*(t: Types.Type; wordSize, sizeModel: INTEGER): LONGINT;
     VAR a: LONGINT;
   BEGIN
     a := NaturalAlign(t, wordSize, sizeModel);
-    IF a > wordSize THEN RETURN wordSize ELSE RETURN a END
+    IF a > wordSize THEN RETURN wordSize
+    ELSIF a < 1 THEN RETURN 1
+    ELSE RETURN a
+    END
   END Align;
 
   (* Byte offset of field within rec's full layout (its own fields,
