@@ -1,0 +1,6 @@
+direct.mod:8:35: error: a record may not directly contain an extension of itself; use POINTER TO instead
+direct.mod:9:48: error: a record may not directly contain an extension of itself; use POINTER TO instead
+direct.mod:10:58: error: a record may not directly contain an extension of itself; use POINTER TO instead
+direct.mod:11:57: error: a record may not directly contain an extension of itself; use POINTER TO instead
+4 error(s)
+semantic OK

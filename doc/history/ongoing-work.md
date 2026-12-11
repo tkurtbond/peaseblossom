@@ -1055,6 +1055,49 @@ were current are in those phases' records, `doc/history/phases/`.
     `ResetDim`; SGR 22 turns off both bold and dim, as no single code
     turns off only one.
 
+48. **[fixed] `SIZE` of a record with a field of an undeclared type
+    stops poc with a floating point exception.** `TYPE R* = RECORD
+    next: PEND; n: INTEGER END; CONST s* = SIZE(R);` reported the
+    undeclared identifier, then died with SIGFPE on a plain `-check`.
+    Found 2026-12-11 by `tools/parse-fuzz` on the `pocls` branch (item
+    25 step 3), but no parse error is needed. The check goes on past a
+    semantic error: the field's type is `Types.Undefined`, the stand-in
+    `ResolveType` returns, and `SIZE(R)` was evaluated anyway.
+    `MemoryLayout.BasicSize` gives `Undefined` size 0, so its alignment
+    was 0 too, and `RecordSize`'s `RoundUp` divided by it. An array of
+    an undeclared type, as a field, did the same.
+
+    Fixed 2026-12-11: `MemoryLayout.Align` is at least 1, and
+    `ConstantEvaluator.SizeBound` gives `SIZE` of a type that holds
+    `Undefined` (in a field, an element or a base type, not behind a
+    pointer) the undefined value, so nothing after it reports again: an
+    `ARRAY s OF CHAR` gets no message. Fixture
+    `semantic-reject-size-of-undefined`.
+
+49. **[fixed] A record that holds an extension of itself with no
+    pointer between is accepted, and a constant of it overflows poc's
+    stack.** `Point = RECORD x: INTEGER; p: RECORD (Point) z: INTEGER :=
+    7 END END` was "semantic OK", although `Point` contains itself, and
+    `CONST origin = Point{x := 0};` then overflowed the stack (SIGSEGV).
+    Found 2026-12-11 by `tools/parse-fuzz` on the `pocls` branch (item 25
+    step 3), where parser recovery made such a type out of a missing
+    `END`; main did it with no parse error. `ResolveQualidentType`
+    refuses a record still being resolved, named directly ("a record may
+    not directly contain itself"), but not as a record's base type,
+    since an extension of it is legitimately reached through pointers
+    (voc's Lola `LSB.Mod`, fixture `llvm-extension-through-pointers`),
+    and it did not ask whether a pointer was between.
+
+    Fixed 2026-12-11: the checker keeps the named records whose fields
+    are being resolved, each with the number of pointer bases being
+    resolved when it began, and refuses such a record as a base where
+    no pointer base began since ("a record may not directly contain an
+    extension of itself; use POINTER TO instead"): in a field, an array's
+    element, a nested record, and a procedure type's parameter, as a
+    record naming itself there already was. Through a pointer, anonymous
+    or a forward `POINTER TO`, it is accepted as before. Fixture
+    `semantic-reject-direct-self-extension`.
+
 ## Ongoing library enhancements
 
 3.  OutStr should have versions of the appropriate procedures that

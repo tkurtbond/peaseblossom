@@ -912,22 +912,11 @@ Those fixed while Phase 18 was current, 8-10, are in
     `doc/history/ongoing-work.md`.
 
 48. `SIZE` of a record with a field of an undeclared type stops poc with
-    a floating point exception (SIGFPE), after it reports the undeclared
-    identifier. Found by `tools/parse-fuzz` (item 25 step 3, 2026-12-11),
-    but no parse error is needed: main (352161ea) does it on a plain
-    `-check` of
-    `TYPE R* = RECORD next: PEND; n: INTEGER END; CONST s* = SIZE(R);`.
-    The undeclared type's size is presumably 0 and is divided by.
+    a floating point exception [fixed]: `doc/history/ongoing-work.md`.
 
-49. A record whose field is an extension of that record, as in
-    `Point = RECORD x: INTEGER; p: RECORD (Point) z: INTEGER := 7 END END`,
-    is accepted ("semantic OK" from main, 352161ea), although it would
-    contain itself. A structured constant of it,
-    `CONST origin = Point{x := 0};`, then overflows poc's stack
-    (SIGSEGV), presumably while it fills in the field defaults. Found by
-    `tools/parse-fuzz` (item 25 step 3, 2026-12-11), where parser
-    recovery made such a type out of a missing `END`. The checker should
-    refuse the type; then the constant cannot be reached.
+49. A record that holds an extension of itself with no pointer between
+    is accepted, and a constant of it overflows poc's stack [fixed]:
+    `doc/history/ongoing-work.md`.
 
 ## Ongoing library enhancements
 
@@ -1495,8 +1484,10 @@ Those done while Phase 18 was current, 5-7, are in
         before it; `poc -check -index` must end with status 0 or 1 within
         a time limit. On every 17th token of the 795 `.mod` files under
         `test/conformance` (2026-12-11), 81,888 runs, 2 failed, both
-        bugs of the checker that a module that parses reaches too, on
-        main: bugs 48 and 49 under "Ongoing bug fixing". The expected output of four fixtures
+        bugs of the checker that a module that parses reaches too:
+        bugs 48 and 49 under "Ongoing bug fixing", since fixed on main.
+        After main was merged, on the 798 files, 82,008 runs, 0 failed
+        (2026-12-11). The expected output of four fixtures
         changed, each to fewer messages, its first message the same:
         `parser-reject-bad-type`, `parser-reject-missing-end`,
         `parser-reject-unnamed-end` (`stray-tokens.mod`,
