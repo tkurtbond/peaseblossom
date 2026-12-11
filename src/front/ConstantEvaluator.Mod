@@ -641,15 +641,35 @@ MODULE ConstantEvaluator;
      actual byte count could in principle exceed INTEGER's 16-bit range -
      a pre-existing quirk of CheckSize itself, not introduced here.
      Accepts any type (not just the basic/SET ones MAX/MIN take),
-     matching CheckSize; MemoryLayout.Size itself already handles every
-     Types.Type kind gracefully (returns 0 for NIL/anything else), so
-     there is nothing further to reject here beyond "not a type name at
-     all". *)
+     matching CheckSize. A type that holds Types.Undefined, the type of a
+     field or an element whose type was in error (already reported: the
+     check goes on past it), has no size: its SIZE is UndefinedValue, so
+     that nothing reports the made-up number again (bug 48). *)
+  PROCEDURE HoldsUndefined(t: Types.Type): BOOLEAN;
+    VAR f: Types.Field; holds: BOOLEAN;
+  BEGIN
+    holds := FALSE;
+    WHILE ~holds & (t # NIL) DO
+      IF t = Types.Undefined THEN holds := TRUE
+      ELSIF t IS Types.ArrayType THEN t := t(Types.ArrayType).elementType
+      ELSIF t IS Types.RecordType THEN
+        f := t(Types.RecordType).fields;
+        WHILE ~holds & (f # NIL) DO holds := HoldsUndefined(f.type); f := f.next END;
+        t := t(Types.RecordType).baseType
+      ELSE t := NIL (* a pointer or a procedure holds only an address *)
+      END
+    END;
+    RETURN holds
+  END HoldsUndefined;
+
   PROCEDURE SizeBound(t: Types.Type; VAR v: Types.Value);
   BEGIN
-    NEW(v);
-    v.type := Types.Integer; v.kind := Types.intValue;
-    v.intVal := MemoryLayout.Size(t, wordSize, sizeModel)
+    IF HoldsUndefined(t) THEN v := UndefinedValue()
+    ELSE
+      NEW(v);
+      v.type := Types.Integer; v.kind := Types.intValue;
+      v.intVal := MemoryLayout.Size(t, wordSize, sizeModel)
+    END
   END SizeBound;
 
   (* Shared MAX/MIN/SIZE dispatch, called from EvaluateDesignator below

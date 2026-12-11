@@ -1,0 +1,4 @@
+sizes.mod:7:22: error: undeclared identifier: PEND
+sizes.mod:8:20: error: undeclared identifier: PEND
+sizes.mod:9:42: error: undeclared identifier: Missing
+3 error(s)
