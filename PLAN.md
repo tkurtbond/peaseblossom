@@ -911,6 +911,24 @@ Those fixed while Phase 18 was current, 8-10, are in
 47. `VT100.ResetBold` is SGR 21, not "bold off" [fixed]:
     `doc/history/ongoing-work.md`.
 
+48. `SIZE` of a record with a field of an undeclared type stops poc with
+    a floating point exception (SIGFPE), after it reports the undeclared
+    identifier. Found by `tools/parse-fuzz` (item 25 step 3, 2026-12-11),
+    but no parse error is needed: main (352161ea) does it on a plain
+    `-check` of
+    `TYPE R* = RECORD next: PEND; n: INTEGER END; CONST s* = SIZE(R);`.
+    The undeclared type's size is presumably 0 and is divided by.
+
+49. A record whose field is an extension of that record, as in
+    `Point = RECORD x: INTEGER; p: RECORD (Point) z: INTEGER := 7 END END`,
+    is accepted ("semantic OK" from main, 352161ea), although it would
+    contain itself. A structured constant of it,
+    `CONST origin = Point{x := 0};`, then overflows poc's stack
+    (SIGSEGV), presumably while it fills in the field defaults. Found by
+    `tools/parse-fuzz` (item 25 step 3, 2026-12-11), where parser
+    recovery made such a type out of a missing `END`. The checker should
+    refuse the type; then the constant cannot be reached.
+
 ## Ongoing library enhancements
 
 Additions to the runtime library (`rtl/llvm`) that using poc on other
@@ -1404,101 +1422,110 @@ Those done while Phase 18 was current, 5-7, are in
       "every module checked" the same (2,900,160 bytes), and at the end the
       branch had less (1,158,400 against 1,317,216). As in step 1, the
       peak follows when the collections fall.
-    - **Step 3, parser recovery** (designed 2026-12-11, from reading
-      `Parser.Mod` and `Poc.Mod`; not started). Now a parse error
-      gives no index, since `Check` runs `CheckModule` only when
-      `ParseModule` reported nothing, and one mistake gives a cascade:
-      in `poc-index`'s `Unparsed.mod`, a `;` missing after `VAR a:
-      INTEGER` gives ten messages, because `ExpectToken` and
-      `ExpectIdent` always `Advance`. The `;` they expect swallows
-      `BEGIN`, `a := 1` is then read as a variable declaration, and so on
-      to the end. Three parts, each of them small:
-      - **a. Do not consume a token that begins or ends a construct.**
-        On a mismatch, `ExpectToken` and `ExpectIdent` report the error,
-        then advance only if the current token is not a stop token:
+    - **Step 3, parser recovery** (built on the branch 2026-12-11; the
+      gate passed on atla, cymoril, artos and alerik; measured on the
+      VAX/VMS guest, below). Before it, a parse error gave no index, since `Check` ran
+      `CheckModule` only when `ParseModule` reported nothing, and one
+      mistake gave a cascade: in `poc-index`'s `Unparsed.mod`, a `;`
+      missing after `VAR a: INTEGER` gave ten messages, because
+      `ExpectToken` and `ExpectIdent` always advanced. Now it gives one,
+      and an index. As built, in `Parser.Mod`:
+      - **a. A token that begins or ends a construct is kept.** On a
+        mismatch, `ExpectToken` and `ExpectIdent` report the error and
+        skip the token only when it neither ends a construct (`IsStop`:
         `BEGIN`, `END`, `PROCEDURE`, `CONST`, `TYPE`, `VAR`, `IMPORT`,
-        `ELSE`, `ELSIF`, `UNTIL`, `|`, `.` at the module's end, or end of
-        file. One test, made only after a mismatch. This alone makes
-        `Unparsed.mod` give one message: the `;` is reported at `BEGIN`,
-        the VAR section's loop ends because `BEGIN` is not a name, and
-        the body is read as it should be. Wirth's compilers do the same
-        (ORP's `Check` does not advance on a mismatch).
-      - **b. Sync points in the two sequence loops.**
-        - `ParseStatementSeq`: after a statement, when the token is
-          neither `;` nor one that ends a sequence (`END`, `ELSE`,
-          `ELSIF`, `UNTIL`, `|`, end of file), but can begin a
-          statement (a name, `IF`, `WHILE`, `REPEAT`, `FOR`, `LOOP`,
-          `CASE`, `WITH`, `RETURN`, `EXIT`), report "expected ';'" and
-          go on as if it had been there. Otherwise skip to the next `;`
-          or stop token.
-        - `ParseDeclSeq`'s CONST, TYPE and VAR loops: when a
-          declaration is not followed by `;` or a name, skip to the next
-          `;` (and past it), or to a stop token.
-        - `ParseModule`, after the declarations: skip what is neither
-          `BEGIN` nor `END` up to one of them, so stray text between
-          procedures does not end the module.
-        One procedure, `SkipTo(p, stopAtSemicolon)`, does the skipping;
-        it always consumes at least one token unless it is already at a
-        stop token, so no loop can run forever.
-      - **c. One message per mistake.** The parser reports nothing at
-        or before the place of its last error (the line and column, kept
-        in `Parser`). This catches what a and b leave: a run of
-        "expected" messages at one place, as at `Unparsed.mod`'s 6:1
-        now. It costs nothing on the path without errors. Wirth's
-        `ORS.Mark` drops an error within four characters of the last
-        one; by place is enough here, because a and b stop the
-        skipping.
-      - **d. The check after a parse error, under `-index` only.**
-        `Check` runs `CheckModule` after parse errors when `-index` is
-        given, so pocls gets an index for what parsed. Without `-index`,
-        poc stops after a parse error as it does now, so compiling
-        (which never generates code after an error anyway) and `-check`
-        print the same messages as before, apart from the cascades that
-        a to c remove. The parser's placeholders are what the checker
-        must survive: a name `ExpectIdent` set to NIL, the NIL
-        expression that `ParseFactor` gives for "expected an
-        expression", and the type with no name that `ParseType` gives
-        for "expected a type". The checker must report nothing about a
-        placeholder (the parser already did) and must not trap on one.
-        A procedure whose name is NIL is checked but not declared. The
-        places to change are found by the fuzz test below, not by
-        reading the 15,700 lines of the front end. Only five places in
-        `SemanticActions` test a name for NIL now.
-      - **Tests.**
-        - A fixture `parser-recovery`: a missing `;` between
-          declarations, between statements and before `BEGIN`; a missing
-          `END` of an IF inside a procedure, then another procedure;
-          `THEN` missing; stray tokens in a declaration and in a
-          statement; text between procedures; each gives one message.
-          With `-index`, the uses after the error are still indexed.
-        - Rewrite `poc-index`'s `Unparsed.mod` case: one message, and an
-          index.
-        - A fuzz script under `tools/` (not in `make check`, run before
-          the commit): for every `.mod` in `test/conformance`, delete
-          each token in turn, then insert a stray `;`, `END` and `)` at
-          each token. `poc -check -index` must end, with status 0 or 1
-          and no trap, within a time limit.
-        - The expected output of seven fixtures changes, all of them
-          fewer messages: `parser-reject-bad-type`,
-          `parser-reject-missing-end`, `parser-reject-unnamed-end`
-          (`stray-tokens.mod` and `byte-order-mark.mod`), `poc-index`,
-          `semantic-reject-call-of-result`,
-          `semantic-reject-field-initializers` and
-          `semantic-reject-mid-chain-guard-not-type`. Each new expected
-          output is read, not just accepted: the first message must stay
-          what it was.
-      - **VAX/VMS.** Unlike `NameIndex`, this is in the front end, so it
-        is in the VMS image. It adds a few hundred bytes of code
-        (`SkipTo`, a stop-token test, two INTEGERs in `Parser`) and no
-        work for a module without errors: each test is made only after a
-        mismatch, and the statement loop's new test is made only when a
-        statement is not followed by `;`. Measure as for steps 1 and 2:
-        the image's size, and poc compiling itself and the 400-function
-        module, alternated, on the guest.
+        `ELSE`, `ELSIF`, `UNTIL`, `|`, end of file) nor begins a statement
+        (`BeginsStatement`: a name, `IF`, `CASE`, `WHILE`, `REPEAT`,
+        `FOR`, `LOOP`, `WITH`, `EXIT`, `RETURN`). This differs from the
+        design, which kept stop tokens only: a missing `THEN` or `;`
+        before a name lost the name. And after skipping a stray token,
+        `ExpectToken` takes the token it expected if it comes next, so
+        `x: INTEGER );` is one mistake, not two. `ParseFactor` and
+        `ParseType` report without advancing.
+      - **b. Sync points.** `ParseStatementSeq`: after a statement, a
+        token that is neither `;`, a stop token nor the start of a
+        statement is reported ("expected ';'") and skipped with the rest
+        up to a `;` or a stop token (`SkipTo`); one that starts a
+        statement is reported and read as one. An IF, CASE, WHILE, FOR,
+        LOOP or WITH whose `END` is missing took the block's `END` as its
+        own, and the block's name then read as a statement; now, when a
+        name followed by `;`, `.` or end of file comes where a statement
+        of one of these ended (`EndsWithEnd`, `AtBlockEndName`, which
+        peeks one token by copying the `Parser`, as
+        `TryParseGuardSelector` does), it reports "expected 'END'" there
+        and ends the sequence. `ParseDeclSeq` is one loop now, with the
+        section it is in: a token that is not a declaration where one can
+        be is reported ("expected a declaration, 'BEGIN' or 'END'") and
+        skipped up to and past a `;`, or to a stop token, so text between
+        procedures does not end the module. The design put that last in
+        `ParseModule`; in `ParseDeclSeq` it works in a procedure's
+        declarations too. `SkipTo` always consumes a token unless it is
+        at a stop token, so no loop runs forever.
+      - **c. One message per mistake**, by a flag, not by place as
+        designed: `Report` reports only when `Parser.recovering` is
+        FALSE, then sets it; only taking an expected token (`Advance`)
+        clears it, skipping (`Skip`) does not. A run of "expected"
+        messages while nothing is taken is one message. ORP's
+        `ORS.Mark` does it by place; a flag needed no positions kept.
+      - **d. The check after a parse error, under `-index` only, and
+        silent** (a change from the design, which had the checker report
+        nothing about a placeholder: finding every such message would
+        have meant reading the front end). `Check` runs `CheckModule`
+        after a parse error when `-index` is given, with
+        `Diagnostics.silent` set: the checker's errors and notes are
+        counted, as its own tests of `errorCount` need, but not printed,
+        and `Check` puts the count back to the parse errors'. Without
+        `-index` poc stops after a parse error as before. Where the
+        parser expected a name and found none it now gives
+        `Names.missing` ("?", which no identifier is) in place of NIL,
+        and `ParseType`'s placeholder type is named so too: NIL names
+        made the checker trap at five places the fuzz test found
+        (`ReportQualified`, `SymbolTable`'s "already declared", a field's
+        init path, the import of a module with no name, a selector's
+        "undeclared field"), and NIL stays "no name" as decided
+        (`Names.Mod`). `NameIndex` writes nothing for `Names.missing`.
+      - **Tests.** Fixture `parser-recovery`: a missing `;` between
+        declarations, between statements and before `BEGIN`, an IF with
+        no `END` in a procedure followed by another, a missing `THEN`,
+        stray tokens in a declaration and in a statement, and text
+        between procedures; one message each, and with `-index` the uses
+        after the mistake are indexed. `tools/parse-fuzz` (not in `make
+        check`): for each token of the files given (each Nth, with
+        `-step`), the token deleted, or a stray `;`, `END` or `)` put
+        before it; `poc -check -index` must end with status 0 or 1 within
+        a time limit. On every 17th token of the 795 `.mod` files under
+        `test/conformance` (2026-12-11), 81,888 runs, 2 failed, both
+        bugs of the checker that a module that parses reaches too, on
+        main: bugs 48 and 49 under "Ongoing bug fixing". The expected output of four fixtures
+        changed, each to fewer messages, its first message the same:
+        `parser-reject-bad-type`, `parser-reject-missing-end`,
+        `parser-reject-unnamed-end` (`stray-tokens.mod`,
+        `byte-order-mark.mod`) and `poc-index` (`Unparsed.mod`, now with
+        an index). The design expected three more to change
+        (`semantic-reject-call-of-result`,
+        `semantic-reject-field-initializers`,
+        `semantic-reject-mid-chain-guard-not-type`); they did not.
+        `poc.1` and the reference guide say a module that does not parse
+        has an index of what parsed.
+      - **VAX/VMS.** This is in the front end, so in the VMS image: a
+        BOOLEAN in `Parser`, the procedures above, and on the path
+        without errors one `EndsWithEnd` test per statement, the rest
+        only after a mismatch. Measured on the guest (2026-12-11), the
+        branch before step 3 (ea7ccf6a, A) against it (B), A B B A A B:
+        `POC.EXE` 2,366 blocks before, 2,371 after (+5, about 2.5 KB).
+        CPU for poc compiling itself (BUILDVIAOBJ's arguments, 45 objects
+        each run): A 115.6, 153.4, 129.6 s; B 118.3, 124.1, 118.6 s. The
+        400-function module: A 18.6, 23.2, 19.8 s; B 19.3, 24.3, 19.0 s.
+        The guest's load moves one run more than the change does; the
+        medians are no worse after. Virtual peak, every run: 28,938
+        pages before and 29,143 after compiling poc (+205), 24,067 and
+        24,072 for the 400-function module, 8,874 and 8,878 for hello.
+        As in steps 1 and 2 the peak follows when the collections fall.
       - **To decide.** Whether d is for everyone later, once the fuzz
         test has run clean for a while: then `poc -check` would report
         semantic errors after a parse error too, and every one of them
-        would have to be worth reading.
+        would have to be worth reading. Until then the check after a
+        parse error stays silent.
     - **Also for the merge.** The feature is complete for main with
       steps 1 to 3 and these two, both small:
       - **Step 4, a module's and a record's `END`** in the index, as a

@@ -150,16 +150,10 @@ use 5 3 a @2:7
 exit=1
 == -check -index ../Unparsed.mod
 ../Unparsed.mod:3:1: error: expected ';'
-../Unparsed.mod:4:5: error: expected ':'
-../Unparsed.mod:4:8: error: expected a type
-../Unparsed.mod:5:1: error: expected ';'
-../Unparsed.mod:5:13: error: expected ':'
-../Unparsed.mod:6:1: error: expected a type
-../Unparsed.mod:6:1: error: expected ';'
-../Unparsed.mod:6:1: error: expected 'END'
-../Unparsed.mod:6:1: error: expected an identifier
-../Unparsed.mod:6:1: error: expected '.'
-10 error(s)
+poc-index 1
+decl 2 7 var a . -
+use 4 3 a @2:7
+1 error(s)
 exit=1
 == -index -check-syntax ../Index.mod
 poc: -index is an option to -check, not to -check-syntax

@@ -1,0 +1,76 @@
+== -check BetweenDeclarations.mod
+BetweenDeclarations.mod:3:5: error: expected ';'
+1 error(s)
+exit=1
+== -check BetweenStatements.mod
+BetweenStatements.mod:5:3: error: expected ';'
+1 error(s)
+exit=1
+== -check BeforeBegin.mod
+BeforeBegin.mod:3:1: error: expected ';'
+1 error(s)
+exit=1
+== -check MissingIfEnd.mod
+MissingIfEnd.mod:7:7: error: expected 'END'
+1 error(s)
+exit=1
+== -check MissingThen.mod
+MissingThen.mod:4:12: error: expected 'THEN'
+1 error(s)
+exit=1
+== -check StrayInDeclaration.mod
+StrayInDeclaration.mod:2:18: error: expected ';'
+1 error(s)
+exit=1
+== -check StrayInStatement.mod
+StrayInStatement.mod:4:10: error: expected ';'
+1 error(s)
+exit=1
+== -check BetweenProcedures.mod
+BetweenProcedures.mod:8:3: error: expected a declaration, 'BEGIN' or 'END'
+1 error(s)
+exit=1
+== -check -index MissingIfEnd.mod
+MissingIfEnd.mod:7:7: error: expected 'END'
+poc-index 1
+decl 2 7 var a . -
+decl 4 13 proc P . -
+decl 4 15 param x . @4:13
+use 6 8 x @4:15
+use 6 19 a @2:7
+use 6 24 x @4:15
+decl 9 13 proc Q . -
+decl 9 15 param y . @9:13
+use 11 12 y @9:15
+use 11 16 a @2:7
+use 15 3 P @4:13
+use 15 9 a @2:7
+use 15 14 Q @9:13
+use 15 16 a @2:7
+range 4 13 7 7
+range 9 13 12 3
+1 error(s)
+exit=1
+== -check -index BetweenProcedures.mod
+BetweenProcedures.mod:8:3: error: expected a declaration, 'BEGIN' or 'END'
+poc-index 1
+decl 2 7 var a . -
+decl 4 13 proc P . -
+use 5 9 a @2:7
+decl 10 13 proc Q . -
+use 11 9 P @4:13
+use 15 3 Q @10:13
+range 4 13 6 3
+range 10 13 12 3
+1 error(s)
+exit=1
+== -check -index StrayInStatement.mod
+StrayInStatement.mod:4:10: error: expected ';'
+poc-index 1
+decl 2 7 var a . -
+decl 2 10 var b . -
+use 4 3 a @2:7
+use 5 3 b @2:10
+use 5 8 a @2:7
+1 error(s)
+exit=1

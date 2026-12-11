@@ -109,10 +109,17 @@ MODULE NameIndex;
     RETURN r
   END NewRecord;
 
+  PROCEDURE Named(name: Names.Name): BOOLEAN;
+  BEGIN
+    RETURN (name # NIL) & (name # Names.missing)
+  END Named;
+
   PROCEDURE RecordInsert(scope: SymbolTable.Scope; obj: SymbolTable.Object);
     VAR r: Record;
   BEGIN
-    IF (obj.declLine > 0) & (SemanticActions.importDepth = 0) THEN
+    (* not Names.missing, the parser's placeholder after a parse error
+       (PLAN.md item 25, step 3d), here and below *)
+    IF (obj.declLine > 0) & Named(obj.name) & (SemanticActions.importDepth = 0) THEN
       r := NewRecord(declKind, obj.declLine, obj.declColumn);
       r.obj := obj; r.scope := scope;
       Add(records, r)
@@ -124,6 +131,7 @@ MODULE NameIndex;
     VAR r: Record;
   BEGIN
     IF ((module # NIL) OR (obj.declLine > 0)) (* not predeclared *)
+       & Named(name) & ((obj = NIL) OR Named(obj.name))
        & (SemanticActions.importDepth = 0) THEN
       r := NewRecord(useKind, line, column);
       r.qualifier := qualifier; r.name := name; r.module := module; r.obj := obj;
@@ -142,8 +150,10 @@ MODULE NameIndex;
       END;
       r.rec := rec; r.field := field; r.method := method;
       IF field # NIL THEN r.name := field.name ELSE r.name := method.name END;
-      Add(records, r);
-      IF (what = SemanticActions.memberDecl) & (method # NIL) THEN Add(methods, r) END
+      IF Named(r.name) THEN
+        Add(records, r);
+        IF (what = SemanticActions.memberDecl) & (method # NIL) THEN Add(methods, r) END
+      END
     END
   END RecordMember;
 
@@ -296,7 +306,7 @@ MODULE NameIndex;
       p := Find(procs, procKind, line, column, NIL);
       IF p # NIL THEN
         d := p.proc;
-        IF d.isForward & (d.receiver = NIL) & (Body(d) # NIL) THEN d := Body(d) END;
+        IF d.isForward & (d.receiver = NIL) & Named(d.name.name) & (Body(d) # NIL) THEN d := Body(d) END;
         line := d.name.line; column := d.name.column
       END
     END

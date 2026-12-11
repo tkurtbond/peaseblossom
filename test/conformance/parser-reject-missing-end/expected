@@ -1,4 +1,2 @@
 missing-end.mod:6:5: error: expected 'END'
-missing-end.mod:6:15: error: expected an identifier
-missing-end.mod:7:1: error: expected '.'
-3 error(s)
+1 error(s)

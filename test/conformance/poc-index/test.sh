@@ -8,8 +8,9 @@
 # procedure declared forward, type-bound or not, is declared at its body,
 # and its forward declaration is a use of it. Only the module named is
 # recorded, not the .sym files it imports. A module with errors still has an index,
-# and its messages; one that does not parse has none. -index is an option
-# to -check alone.
+# and its messages; one that does not parse has one too, of what parsed,
+# with only its parse errors (Unparsed.mod; PLAN.md item 25, step 3).
+# -index is an option to -check alone.
 unset POC_IMPORT_PATH
 rm -rf work && mkdir work && cd work || exit 1
 : >../result

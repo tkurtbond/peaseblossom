@@ -326,6 +326,7 @@ MODULE Poc;
       parser: Parser.Parser;
       module: SyntaxTree.ModuleNode;
       scope: SymbolTable.Scope;
+      parseErrors: INTEGER;
   BEGIN
     SetCheckTarget(explicitTriple);
     IF ~ReadSource(name, buffer, length) THEN
@@ -334,11 +335,20 @@ MODULE Poc;
       Diagnostics.Reset(name);
       Parser.InitParser(parser, buffer, length);
       module := Parser.ParseModule(parser);
-      IF Diagnostics.errorCount = 0 THEN
-        (* -index: an index even with errors, but none if it did not parse *)
+      (* -index: an index even with errors, a parse error among them. After
+         a parse error the check of what parsed runs silently (PLAN.md item
+         25, step 3d): its messages would be about the parser's
+         placeholders as often as about the text, so only the parse errors
+         are reported and counted. *)
+      IF (Diagnostics.errorCount = 0) OR indexing THEN
+        parseErrors := Diagnostics.errorCount;
+        Diagnostics.silent := parseErrors > 0;
         IF indexing THEN NameIndex.Start END;
         scope := SemanticActions.CheckModule(module, ParseModuleAdapter);
-        IF indexing THEN NameIndex.Finish(module) END
+        IF indexing THEN NameIndex.Finish(module) END;
+        IF Diagnostics.silent THEN
+          Diagnostics.silent := FALSE; Diagnostics.errorCount := parseErrors
+        END
       END;
       IF Diagnostics.errorCount > 0 THEN
         Err.Int(Diagnostics.errorCount, 0); Err.String(" error(s)"); Err.Ln

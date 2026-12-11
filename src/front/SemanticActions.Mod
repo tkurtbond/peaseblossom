@@ -280,7 +280,9 @@ MODULE SemanticActions;
   BEGIN
     what := "";
     IF qualifier # NIL THEN Diagnostics.AppendText(what, qualifier^); Diagnostics.AppendText(what, ".") END;
-    Diagnostics.AppendText(what, name^);
+    (* no name: the parser's placeholder after a parse error, met only by
+       poc -check -index's silent check (PLAN.md item 25, step 3d) *)
+    IF name # NIL THEN Diagnostics.AppendText(what, name^) END;
     Diagnostics.ErrorAbout(line, column, message, what)
   END ReportQualified;
 
