@@ -251,7 +251,12 @@ commands. A session per step, as at first (with curl), was most of a run's
 time on the guest, and the stream of logins it made twice brought the guest
 down: UCX 3.1's INETACP failed in kernel mode (bugcheck SSRVEXCEPT, an
 access violation at offset 0xAF of a NIL pointer; 2026-10-12 and
-2026-10-13).
+2026-10-13). Fewer logins a run were not enough: two `make check` runs
+close together, their fixtures two at a time, crashed it again on
+2026-12-11. So every connection to the guest, each login and each probe
+of `-available`, now waits its turn (`tools/vax-pace`): it is made at
+least `VAX_LOGIN_GAP` seconds (default 2) after the last one any run on
+the host made, with `0` for no wait.
 
 **poc's objects on the guest** (PLAN.md Phase 18 step 4c;
 `doc/developer/vax-object-language.md`, section 15.9). `vax-assemble`,
