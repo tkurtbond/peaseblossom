@@ -147,6 +147,14 @@ MODULE SemanticActions;
       rec: Types.RecordType;
       next: PendingExtension
     END;
+    (* A named record whose fields are being resolved, with the number of
+       pointer bases being resolved when it began (OpenRecords) *)
+    OpenRecord = POINTER TO OpenRecordDesc;
+    OpenRecordDesc = RECORD
+      obj: SymbolTable.Object;
+      pointers: INTEGER;
+      next: OpenRecord
+    END;
 
   (* PLAN.md Phase 7: the one shared qualified-name lookup every
      qualifier-bearing site (ResolveQualidentType, CheckDesignator,
@@ -204,6 +212,12 @@ MODULE SemanticActions;
        base is not contained by its extension, so a record still being
        resolved may be one (see ResolveQualidentType). *)
     resolvingRecordBase: BOOLEAN;
+    (* The named records whose fields are being resolved, innermost
+       first, and the number of pointer bases being resolved: a record
+       still being resolved is contained by a type resolved now, unless a
+       pointer base began since it did (bug 49; ResolveQualidentType). *)
+    openRecords: OpenRecord;
+    pointerBases: INTEGER;
     (* PLAN.md Phase 9 step 6: set by every CheckDesignator call - TRUE
        when the designator is a VAR parameter (a type-bound procedure's VAR
        receiver included), possibly under type guards but with no
@@ -1196,7 +1210,7 @@ MODULE SemanticActions;
 
   PROCEDURE ResolveNamedType(scope: SymbolTable.Scope; obj: SymbolTable.Object): Types.Type;
     VAR ptrNode: SyntaxTree.PointerTypeNode; ptr: Types.PointerType; base: Types.Type;
-      anonBase: Types.RecordType; baseName: SyntaxTree.Ident;
+      anonBase: Types.RecordType; baseName: SyntaxTree.Ident; open: OpenRecord;
   BEGIN
     IF obj.type # NIL THEN
       RETURN obj.type
@@ -1210,7 +1224,9 @@ MODULE SemanticActions;
       ptrNode := obj.pendingTypeNode(SyntaxTree.PointerTypeNode);
       ptr := Types.NewPointerType(NIL);
       obj.type := ptr; obj.pendingTypeNode := NIL;
+      INC(pointerBases);
       base := ResolveType(scope, ptrNode.base, TRUE);
+      DEC(pointerBases);
       ptr.base := CheckPointerBase(base, ptrNode.line, ptrNode.column);
       IF (scope.outer = SymbolTable.Universe) & (base IS Types.RecordType) THEN
         anonBase := base(Types.RecordType);
@@ -1223,7 +1239,10 @@ MODULE SemanticActions;
       RETURN ptr
     ELSIF obj.pendingTypeNode IS SyntaxTree.RecordTypeNode THEN
       obj.resolving := TRUE;
+      NEW(open); open.obj := obj; open.pointers := pointerBases;
+      open.next := openRecords; openRecords := open;
       obj.type := ResolveNamedRecordType(scope, obj);
+      openRecords := open.next;
       obj.resolving := FALSE;
       RETURN obj.type
     ELSE
@@ -1242,6 +1261,16 @@ MODULE SemanticActions;
     WHILE (t # NIL) & (t.name.name # name) DO t := t.next END;
     RETURN t # NIL
   END DeclaredLater;
+
+  (* obj, a record whose fields are being resolved, contains the type
+     resolved now: no pointer base began since obj's fields did *)
+  PROCEDURE ContainedDirectly(obj: SymbolTable.Object): BOOLEAN;
+    VAR open: OpenRecord;
+  BEGIN
+    open := openRecords;
+    WHILE (open # NIL) & (open.obj # obj) DO open := open.next END;
+    RETURN (open # NIL) & (open.pointers = pointerBases)
+  END ContainedDirectly;
 
   PROCEDURE ResolveQualidentType(scope: SymbolTable.Scope;
                                  node: SyntaxTree.QualidentTypeNode;
@@ -1274,6 +1303,14 @@ MODULE SemanticActions;
          settled by CheckExtensions once the base is complete. *)
       Diagnostics.Error(node.line, node.column,
         "a record may not directly contain itself; use POINTER TO instead");
+      RETURN Types.Undefined
+    ELSIF asBase & obj.resolving & ContainedDirectly(obj) THEN
+      (* ... but not an extension reached without a pointer, as in
+         "Point = RECORD p: RECORD (Point) END END": that contains Point
+         too, and laying it out, or filling in its fields' defaults, never
+         ends (bug 49). *)
+      Diagnostics.Error(node.line, node.column,
+        "a record may not directly contain an extension of itself; use POINTER TO instead");
       RETURN Types.Undefined
     ELSIF ~allowForward & (node.qualifier = NIL) & SymbolTable.DeclaredAtOrAfter(obj, node.line, node.column) THEN
       (* Checked before the obj.type # NIL fast path below, not after -
@@ -1466,7 +1503,9 @@ MODULE SemanticActions;
        (reports a bogus "incompatible assignment" on the argument, even
        though it type-checks fine everywhere else) - see
        doc/developer/bootstrapping-with-voc.md. *)
+    INC(pointerBases);
     resolvedBase := ResolveType(scope, pointerBase, TRUE);
+    DEC(pointerBases);
     resolvedBase := CheckPointerBase(resolvedBase, pointerBaseLine, pointerBaseColumn);
     RETURN Types.NewPointerType(resolvedBase)
   END ResolveType;
