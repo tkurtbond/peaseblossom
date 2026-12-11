@@ -15,7 +15,8 @@
 # clang, -TARGET takes vax-dec-vms only, and an unknown option is an error.
 # It is built without the LLVM back end (Phase 17 step 7;
 # doc/developer/vax-macro32-backend.md, section 21, proposal 8): its -HELP
-# leaves out the LLVM options and commands, and -LTO is refused. Then
+# leaves out the LLVM options and commands, and -index (pocls's name
+# index, src/driver/no-llvm/NameIndex.Mod), and -LTO is refused. Then
 # POC.EXE builds Sums.mod with its default on VMS, poc's own objects
 # written through RecordFiles (PLAN.md Phase 18 step 6e; doc/developer/
 # vax-object-language.md, section 17.7): its procedure must be the one
@@ -40,7 +41,7 @@ echo "VAX build Sums exit $?" >>result
 # what POC.EXE must print, from this poc and the BuildInfo just written
 commit=$(sed -n 's/^ *commit\* *= *"\(.*\)";.*/\1/p' gen/BuildInfo.Mod)
 version=$(poc -version | sed -n '1s/^poc \([^ ]*\).*/\1/p')
-poc -help 2>&1 | grep -Ev '^  -(emit-llvm-ir|dump-llvm-types|opt|lto|rebuild|static|no-shared-library|c-flag) |^  -link <arg> |^  -build <file> <o>\.o\.\.\. |^ +\(and object files' \
+poc -help 2>&1 | grep -Ev '^  -(emit-llvm-ir|dump-llvm-types|opt|lto|rebuild|static|no-shared-library|c-flag|index) |^  -link <arg> |^  -build <file> <o>\.o\.\.\. |^ +\(and object files' \
   >help.expected
 {
   echo "build status: %X10000001"

@@ -16,11 +16,11 @@ FRONT_SRCS := $(wildcard src/front/*.Mod)
 BACK_LLVM_SRCS := $(wildcard src/back/llvm/*.Mod)
 BACK_VAX_SRCS := $(wildcard src/back/vax/*.Mod) $(wildcard src/back/vax/host/*.Mod)
 DRIVER_SRCS := src/driver/Version.Mod src/driver/Libraries.Mod src/driver/MemoryCensus.Mod \
-  src/driver/llvm/LLVMBackEnd.Mod src/driver/Poc.Mod
+  src/driver/llvm/LLVMBackEnd.Mod src/driver/llvm/NameIndex.Mod src/driver/Poc.Mod
 # Phase 17 step 7: the LLVMBackEnd of a poc without the LLVM back end, which
 # poc for VAX/VMS is built with (tools/bootstrap/vax-v1); checked by
 # check-strict, not part of poc here
-NO_LLVM_SRCS := src/driver/no-llvm/LLVMBackEnd.Mod
+NO_LLVM_SRCS := src/driver/no-llvm/LLVMBackEnd.Mod src/driver/no-llvm/NameIndex.Mod
 # Phase 18 step 4: where poc for VAX/VMS writes an object's records,
 # src/back/vax/host's twin; checked by check-strict, not part of poc here
 VAX_VMS_SRCS := $(wildcard src/back/vax/vms/*.Mod)

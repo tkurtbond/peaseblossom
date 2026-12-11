@@ -130,6 +130,10 @@ MODULE SemanticActions;
      without creating that cycle, so it supplies the actual adapter. *)
   TYPE ParseModuleProc* = PROCEDURE(buffer: Lexer.CharBuffer; length: LONGINT): SyntaxTree.ModuleNode;
 
+  (* recordUse's, below *)
+  TYPE UseHook* = PROCEDURE (line, column: INTEGER; qualifier, name: Names.Name;
+                             module, obj: SymbolTable.Object);
+
   (* Phase 11 D17: a record field whose initializer is still to be checked,
      in the scope its record was declared in *)
   TYPE
@@ -170,6 +174,20 @@ MODULE SemanticActions;
        "not exported"), so a caller's own generic "undeclared identifier"
        does not pile a second, less precise error on the same position. *)
     lookupDiagnosed: BOOLEAN;
+    (* -index (src/driver/llvm/NameIndex.Mod): while it is not NIL,
+       FindQualified calls it with each name it finds, where the name was
+       used, its qualifier and name as written, the import the qualifier
+       names (NIL for no qualifier) and what the name refers to. The
+       position is the construct's, where the name is or some way before
+       it (a WITH guard's is its WITH). Its calls while importDepth > 0
+       are an imported module's. *)
+    recordUse*: UseHook;
+    (* how many imported modules' .sym files ResolveImport is checking,
+       one inside another; 0 while the module named is checked. A count,
+       not the hooks saved in ResolveImport's frame: two more locals there
+       made poc compiling itself for VAX/VMS take 0.8 MB more, the
+       collector finding more in the deeper frames. *)
+    importDepth-: INTEGER;
     (* Phase 12 step 2e: the scope of an import that was not found. The
        name is still declared, with this empty scope, so that its uses are
        not each reported again ("not an imported module") after the error
@@ -274,6 +292,7 @@ MODULE SemanticActions;
     IF qualifier = NIL THEN
       obj := SymbolTable.Find(scope, name);
       NoteExtensionName(obj, qualifier, name, line, column);
+      IF (recordUse # NIL) & (obj # NIL) THEN recordUse(line, column, qualifier, name, NIL, obj) END;
       RETURN obj
     END;
     modObj := SymbolTable.Find(scope, qualifier);
@@ -297,6 +316,7 @@ MODULE SemanticActions;
       RETURN NIL
     END;
     NoteExtensionName(obj, qualifier, name, line, column);
+    IF (recordUse # NIL) & (obj # NIL) THEN recordUse(line, column, qualifier, name, modObj, obj) END;
     RETURN obj
   END FindQualified;
 
@@ -4542,7 +4562,9 @@ MODULE SemanticActions;
           ModuleInterface.SymFileName(imp.moduleName^, symName);
           COPY(symName, Diagnostics.fileName);
           NEW(chain); chain.name := imp.moduleName; chain.next := resolving;
+          INC(importDepth);
           impScope := CheckModuleBody(impModule, parseModule, chain, cache);
+          DEC(importDepth);
           Diagnostics.strict := savedStrict;
           COPY(savedFileName, Diagnostics.fileName);
           AddLoadedModule(cache, imp.moduleName, impScope);
@@ -4592,4 +4614,6 @@ MODULE SemanticActions;
     RETURN CheckModuleBody(module, parseModule, NIL, cache)
   END CheckModule;
 
+BEGIN
+  recordUse := NIL; importDepth := 0
 END SemanticActions.

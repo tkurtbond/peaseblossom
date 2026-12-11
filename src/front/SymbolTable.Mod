@@ -137,6 +137,9 @@ MODULE SymbolTable;
 
     Chains = POINTER TO ARRAY OF Object;
 
+    (* recordInsert's, below *)
+    InsertHook* = PROCEDURE (scope: Scope; obj: Object);
+
     ScopeDesc* = RECORD (Types.ScopeHandleDesc)
       objects*: Object;
       outer*: Scope;
@@ -189,6 +192,10 @@ MODULE SymbolTable;
        belongs to a procedure (a scope whose enclosingProc is set). *)
     limitLocals*: BOOLEAN;
     localViolation*: Object;
+    (* -index (src/driver/llvm/NameIndex.Mod): while it is not NIL, Insert
+       calls it with each Object it inserts and the scope it went into,
+       an imported module's too (SemanticActions.importDepth). *)
+    recordInsert*: InsertHook;
 
   PROCEDURE OpenScope*(outer: Scope): Scope;
     VAR s: Scope;
@@ -290,6 +297,7 @@ MODULE SymbolTable;
     o.moduleScope := NIL; o.realModuleName := NIL;
     o.next := scope.objects; scope.objects := o;
     INC(scope.count);
+    IF recordInsert # NIL THEN recordInsert(scope, o) END;
     IF scope.chains # NIL THEN
       IF scope.count > 2 * LEN(scope.chains^) THEN
         BuildIndex(scope, 2 * LEN(scope.chains^))
@@ -364,6 +372,7 @@ MODULE SymbolTable;
 
 BEGIN
   limitScope := NIL; limitViolation := NIL; limitLocals := FALSE; localViolation := NIL;
+  recordInsert := NIL;
   Universe := OpenScope(NIL);
   InsertPredeclared("BOOLEAN", Types.Boolean);
   InsertPredeclared("CHAR", Types.Char);

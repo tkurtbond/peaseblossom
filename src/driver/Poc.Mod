@@ -68,7 +68,7 @@ MODULE Poc;
          SemanticActions, SymbolTable, Types, MemoryLayout, ModuleInterface,
          ConstantEvaluator, PredeclaredProcedures, ModuleLists, LLVMBackEnd,
          DecimalToDouble, NestedProcedures, VaxTypes, VaxCodeGenerator, VaxToolchainDriver,
-         Libraries, MemoryCensus, Version, BuildInfo;
+         Libraries, MemoryCensus, Version, BuildInfo, NameIndex;
   (* LLVMBackEnd is src/driver/llvm's, or for a poc that runs on VAX/VMS
      src/driver/no-llvm's, which has no LLVM back end (Phase 17 step 7;
      doc/developer/vax-macro32-backend.md, section 21, proposal 8): the
@@ -183,6 +183,8 @@ MODULE Poc;
     (* poc -no-shared-library: -library builds an archive and no shared
        object (doc/developer/static-only-libraries.md) *)
     noSharedLibrary: BOOLEAN;
+    (* poc -index: -check writes what each name refers to (NameIndex) *)
+    indexing: BOOLEAN;
     (* how a VAX program is built (PLAN.md Phase 18 step 6; doc/developer/
        vax-object-language.md, section 17, proposals 1 and 2): from poc's
        own objects (-vax-objects) or from MACRO-32 (-vax-macro32), and
@@ -333,11 +335,14 @@ MODULE Poc;
       Parser.InitParser(parser, buffer, length);
       module := Parser.ParseModule(parser);
       IF Diagnostics.errorCount = 0 THEN
-        scope := SemanticActions.CheckModule(module, ParseModuleAdapter)
+        (* -index: an index even with errors, but none if it did not parse *)
+        IF indexing THEN NameIndex.Start END;
+        scope := SemanticActions.CheckModule(module, ParseModuleAdapter);
+        IF indexing THEN NameIndex.Finish(module) END
       END;
       IF Diagnostics.errorCount > 0 THEN
         Err.Int(Diagnostics.errorCount, 0); Err.String(" error(s)"); Err.Ln
-      ELSE
+      ELSIF ~indexing THEN
         Out.String("semantic OK"); Out.Ln
       END
     END
@@ -4123,6 +4128,9 @@ MODULE Poc;
     HelpLine("  -clear-library-path        forget the library path so far, poc's own too");
     HelpLine("  -O2 | -OC                  size model: INTEGER 16/32 bits, LONGINT 32/64");
     HelpLine("  -strict                    only the Oberon-2 report: no extensions");
+    IF NameIndex.Available() THEN
+      HelpLine("  -index                     for -check: print what each name refers to")
+    END;
     HelpLine("  -g                         debug information: gdb, lldb, the VMS debugger");
     LLVMHelpLine("  -opt <level>               clang's -O: 0-3 s z g (default 2, 0 on 32-bit x86)");
     LLVMHelpLine("  -lto                       optimize the whole program when it is linked");
@@ -4248,6 +4256,14 @@ MODULE Poc;
     IF onVms & (arg[0] = "-") THEN OptionOnVms(arg) END;
     RETURN IsVaxEmit(arg)
   END IsVaxEmitArgument;
+
+  (* Whether argument n is the command -check *)
+  PROCEDURE IsCheckCommand(n: INTEGER): BOOLEAN;
+    VAR arg: ARRAY 256 OF CHAR;
+  BEGIN
+    GetArgument(n, arg);
+    RETURN arg = "-check"
+  END IsCheckCommand;
 
   (* Whether argument n is the command -library *)
   PROCEDURE IsLibraryCommand(n: INTEGER): BOOLEAN;
@@ -4446,6 +4462,13 @@ MODULE Poc;
             INC(i)
           ELSIF arg = "-no-shared-library" THEN
             noSharedLibrary := TRUE;
+            INC(i)
+          ELSIF (arg = "-index") & ~NameIndex.Available() THEN
+            failed := TRUE;
+            Err.String("poc: -index is not available on VAX/VMS"); Err.Ln;
+            done := TRUE
+          ELSIF arg = "-index" THEN
+            indexing := TRUE;
             INC(i)
           ELSIF (arg = "-vax-objects") OR (arg = "-vax-macro32") THEN
             (* PLAN.md Phase 18 step 6: how a VAX program is built *)
@@ -4695,6 +4718,10 @@ MODULE Poc;
           GetArgument(command, arg);
           BadUsage("-no-shared-library is an option to -library, not to ", arg);
           finished := TRUE
+        ELSIF indexing & ~IsCheckCommand(command) THEN
+          GetArgument(command, arg);
+          BadUsage("-index is an option to -check, not to ", arg);
+          finished := TRUE
         ELSE
           RemoveOptions(isOption, command); i := command; optionsOnly := FALSE; finished := FALSE
         END
@@ -4706,6 +4733,7 @@ BEGIN
   vaxObjects := FALSE; vaxWayGiven := FALSE; runningOnVms := FALSE; llvmOption := "";
   emitMacro := FALSE; emitObject := FALSE; emitImage := FALSE;
   failed := FALSE; forVax := FALSE; helpToErr := FALSE; vaxRuntimeExplained := FALSE; members := NIL; membersOnly := FALSE; sharedLibraries := FALSE; noSharedLibrary := FALSE; libraryPathCleared := FALSE;
+  indexing := FALSE;
   Run;
   IF failed OR (Diagnostics.errorCount > 0) OR (LLVMBackEnd.UnsupportedCount() > 0) THEN
     Platform.Exit(1)

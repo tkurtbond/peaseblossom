@@ -1,0 +1,29 @@
+#!/bin/sh
+. ../../testenv.sh
+# poc -check -index (pocls's PLAN.md, phase B; src/driver/llvm/NameIndex.Mod):
+# with -check, what each name declared in the module refers to, on
+# standard output: each declaration, each use of a declared name (one
+# predeclared is not written, nor yet a field or a type-bound procedure
+# used), and each procedure's range; a procedure declared forward is
+# declared at its body, and its forward declaration is a use of it. Only
+# the module named is recorded,
+# not the .sym files it imports. A module with errors still has an index,
+# and its messages; one that does not parse has none. -index is an option
+# to -check alone.
+unset POC_IMPORT_PATH
+rm -rf work && mkdir work && cd work || exit 1
+: >../result
+poc -output-dir . -emit-interface ../Lib.mod >/dev/null 2>&1 || echo "Lib.sym not written" >>../result
+run() {
+  echo "== $*" >>../result
+  poc "$@" >>../result 2>&1
+  echo "exit=$?" >>../result
+}
+run -import-path . -check -index ../Index.mod
+run -check -index ../Faulty.mod
+run -check -index ../Unparsed.mod
+run -index -check-syntax ../Index.mod
+run -import-path . -index ../Index.mod
+cd .. || exit 1
+rm -rf work
+. ../../testresult.sh

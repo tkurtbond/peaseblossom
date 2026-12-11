@@ -1362,6 +1362,37 @@ Those done while Phase 18 was current, 5-7, are in
       MSYS2); whether a Windows host joins the gate or runs separately,
       as rackhir does.
 
+25. `poc -check -index`, a name index for pocls (the user, 2026-12-11;
+    pocls's `PLAN.md`, phase B, where it was designed). pocls, a
+    language server for Oberon-2 that runs poc, needs to know what each
+    name refers to and where each procedure ends; poc records neither.
+    Work on the `pocls` branch, in its own worktree, until it is merged.
+    - **Step 1, declarations, uses and ranges** (done on the branch, not
+      yet merged). Two hooks, `SymbolTable.recordInsert` and
+      `SemanticActions.recordUse`, NIL but under `-index`, are set by
+      `src/driver/llvm/NameIndex.Mod`, which writes the index after the
+      check (reference-guide.md, section 8, "The name index"), leaving
+      out what they are called with while an import's `.sym` is checked
+      (`SemanticActions.importDepth`): only the module named is indexed.
+      (Saving the hooks in `ResolveImport`'s frame instead cost 0.8 MB in
+      `poc-memory.sh`'s compile of `Poc.Mod`: the collector, scanning
+      the deeper frames, kept more.)
+      `src/driver/no-llvm/NameIndex.Mod` leaves `-index` out of poc for
+      VAX/VMS, which pocls does not run on. Fixture
+      `test/conformance/poc-index`. Without `-index` a check costs one
+      test of each hook at each declaration and lookup.
+    - **Step 2, fields and type-bound procedures** (not started): a use
+      of a field or a type-bound procedure (`x.f`, `x.P()`), with the
+      record type it is in, and the receiver's type name as a use. Each
+      is found by the selector's check, not `FindQualified`, so it
+      needs a third hook.
+    - **Measure** with `tools/bench/poc-memory.sh`, on the host and the
+      VAX/VMS guest, that a plain check is no bigger or slower than
+      before step 1. On atla (2026-12-11), three runs each, alternated:
+      all of poc 16.5-16.6 MB before, 16.4-17.1 MB after; `Poc` alone
+      14.5-15.4 MB before, 14.7-14.8 MB after. The gate passed on atla,
+      cymoril, artos and alerik. The guest is still to do.
+
 ## Open design questions
 
 None at present.

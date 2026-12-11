@@ -799,6 +799,7 @@ together, and one compile writes each file they name.
 | `-trap-location` | A trap's message names its file, line, column and procedure (section 6). |
 | `-range-checks` | `SHORT` of an integer, `CHR` and predeclared `VAL` of a value that does not fit are trap 14. |
 | `-strict` | The module named may use only `Oberon2.pdf`'s language (section 3). |
+| `-index` | With `-check`, prints what each name in the module refers to, on the standard output, in place of "semantic OK": the name index (section 8), for a language server. A module with semantic errors still has one, with its messages on the standard error; one that does not parse has none. Not in poc for VAX/VMS, which says so; poc can index a module for `vax-dec-vms` elsewhere. |
 | `-static` | Links a fully static executable. |
 | `-shared-libraries` | Links the libraries' shared objects, not their archives. |
 | `-no-shared-library` | With `-library`, makes an archive and no shared object, says so in the manifest (`no-shared`), and deletes a shared library left in the directory by an earlier build. A library that has a shared object cannot need such a library: poc refuses it, and it needs this option too. `-install-library` copies the archive and deletes any shared library of an earlier copy. `-shared-libraries` links the archive, by its path, and warns. Without the shared link, `-link`'s arguments are not tried until a program links the library. Not for `vax-dec-vms`. |
@@ -899,6 +900,31 @@ MODULE Args;
   PROCEDURE^ getEnv*(var: ARRAY OF CHAR; VAR val: ARRAY OF CHAR): BOOLEAN;
 END Args.
 ```
+
+**The name index** that `-check -index` prints is text, a line each, its
+first `poc-index 1`. Positions are line and column as poc's messages give
+them, from 1, a column counting bytes; `@L:C` is a declaration's.
+
+- `decl L C kind name mark scope [module]`: a declaration. `kind` is
+  `const`, `type`, `var`, `param`, `proc` or `module` (an import); `mark`
+  is `*` exported, `-` exported read-only, `.` not; `scope` is `@L:C`, the
+  procedure it is declared in, or `-` for the module; `module`, for an
+  import, the module it names.
+- `decl L C method T.name mark -`: a procedure bound to the type `T`.
+- `use L C text target`: a use of a declared name, `text` as written (`x`
+  or `M.x`); `target` is `@L:C`, a declaration in this module, or `M.x`,
+  something the module `M` declares, by its own name. A name predeclared
+  is left out, and so, for now, is a field or a type-bound procedure used.
+- `range L C endL endC`: the procedure whose name is at `L C` ends with the
+  `END` at `endL endC`.
+
+A procedure's `L C` is where its name is. Another declaration's, or a
+use's, is where its name is or before it (a receiver's `(`, a `WITH`
+guard's `WITH`): the name is the first so spelt at or after it. A
+procedure declared forward is declared at its body, and its forward
+declaration's name is a use of it. Declarations and uses come in the
+order of their positions, then the procedures, in the order of the
+source. Only the module named is indexed, not those it imports.
 
 **A library** is a set of modules compiled for one target and size model,
 in a directory `<base>/<triple>/<O2|OC>/` (with `-g`, `<O2|OC>-g/`), where

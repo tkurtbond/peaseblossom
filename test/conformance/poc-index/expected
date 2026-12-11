@@ -1,0 +1,90 @@
+== -import-path . -check -index ../Index.mod
+poc-index 1
+decl 2 10 module L . - Lib
+decl 2 20 module SYSTEM . - SYSTEM
+decl 3 9 const Max * -
+decl 5 5 type Shape * -
+use 5 25 ShapeDesc @6:5
+decl 6 5 type ShapeDesc * -
+decl 7 5 type Circle . -
+use 7 25 CircleDesc @8:5
+decl 8 5 type CircleDesc . -
+use 8 18 ShapeDesc @6:5
+decl 9 7 var total - -
+decl 9 24 var s . -
+use 9 27 Shape @5:5
+decl 9 34 var n . -
+use 9 37 L.Node Lib.Node
+use 11 15 Later @34:13
+decl 14 13 param sh . @14:25
+decl 18 13 proc Twice . -
+decl 18 19 param n . @18:13
+decl 18 35 param out . @18:13
+decl 19 9 var k . @18:13
+decl 20 15 proc Inner . @18:13
+use 21 18 n @18:19
+use 24 5 k @19:9
+use 24 10 Inner @20:15
+use 24 19 out @18:35
+use 24 30 k @19:9
+use 24 34 Max @3:9
+decl 27 13 proc Show . -
+decl 27 18 param sh . @27:13
+use 27 22 Shape @5:5
+use 29 5 sh @27:18
+use 29 5 Circle @7:5
+use 29 31 sh @27:18
+use 30 17 sh @27:18
+decl 34 13 proc Later . -
+decl 34 19 param k . @34:13
+use 35 9 total @9:7
+use 35 18 k @34:19
+use 35 22 L.count Lib.count
+use 39 3 Twice @18:13
+use 39 9 total @9:7
+use 39 16 total @9:7
+use 39 24 Later @34:13
+use 39 30 Show @27:13
+use 39 35 s @9:24
+use 39 40 L.Add Lib.Add
+use 39 46 n @9:34
+use 40 6 SYSTEM.ADR SYSTEM.ADR
+use 40 17 total @9:7
+use 40 37 total @9:7
+decl 14 25 method Shape.Area * -
+range 14 25 16 3
+range 18 13 25 3
+range 20 15 22 5
+range 27 13 32 3
+range 34 13 36 3
+exit=0
+== -check -index ../Faulty.mod
+../Faulty.mod:4:8: error: undeclared identifier: b
+../Faulty.mod:5:3: error: assignment is not type-compatible: BOOLEAN to INTEGER
+poc-index 1
+decl 2 7 var a . -
+use 4 3 a @2:7
+use 5 3 a @2:7
+2 error(s)
+exit=1
+== -check -index ../Unparsed.mod
+../Unparsed.mod:3:1: error: expected ';'
+../Unparsed.mod:4:5: error: expected ':'
+../Unparsed.mod:4:8: error: expected a type
+../Unparsed.mod:5:1: error: expected ';'
+../Unparsed.mod:5:13: error: expected ':'
+../Unparsed.mod:6:1: error: expected a type
+../Unparsed.mod:6:1: error: expected ';'
+../Unparsed.mod:6:1: error: expected 'END'
+../Unparsed.mod:6:1: error: expected an identifier
+../Unparsed.mod:6:1: error: expected '.'
+10 error(s)
+exit=1
+== -index -check-syntax ../Index.mod
+poc: -index is an option to -check, not to -check-syntax
+run poc -help for the commands and options
+exit=1
+== -import-path . -index ../Index.mod
+poc: -index is an option to -check, not to ../Index.mod
+run poc -help for the commands and options
+exit=1
