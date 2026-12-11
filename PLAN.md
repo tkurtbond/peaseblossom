@@ -1391,7 +1391,23 @@ Those done while Phase 18 was current, 5-7, are in
       before step 1. On atla (2026-12-11), three runs each, alternated:
       all of poc 16.5-16.6 MB before, 16.4-17.1 MB after; `Poc` alone
       14.5-15.4 MB before, 14.7-14.8 MB after. The gate passed on atla,
-      cymoril, artos and alerik. The guest is still to do.
+      cymoril, artos and alerik. On the VAX/VMS guest (2026-12-11),
+      main (352161ea) against the branch (5d7cc63a), alternated: poc
+      compiling itself (BUILDVIAOBJ's arguments) took 106.2 s before and
+      105.9 s after (medians of three), the 400-function module 16.12 s
+      and 16.65 s (the last pair; the guest was busy for the others).
+      Virtual peak was 28,492 pages before and 28,985 after, every run.
+      Those 493 pages are not data the branch keeps: with
+      `POC_MEMORY_CENSUS` set, it had about 3 KB less live data at each of
+      the 45 censuses, but its heap grew one step more during the check
+      (8,201,596 bytes against 7,819,436), and at the end of the run it
+      was 16 KB larger.
+      Turning the census on alone moved the peaks to 28,971 and 29,009
+      pages. The collector grows to twice the live data at whichever
+      collection leaves under a third free, so the peak depends on when
+      the collections fall, not on what the branch keeps. On cymoril the
+      census of all of poc is the same before and after, but for the
+      version string's 9 bytes.
 
 ## Open design questions
 
