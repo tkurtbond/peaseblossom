@@ -1074,6 +1074,30 @@ were current are in those phases' records, `doc/history/phases/`.
     `ARRAY s OF CHAR` gets no message. Fixture
     `semantic-reject-size-of-undefined`.
 
+49. **[fixed] A record that holds an extension of itself with no
+    pointer between is accepted, and a constant of it overflows poc's
+    stack.** `Point = RECORD x: INTEGER; p: RECORD (Point) z: INTEGER :=
+    7 END END` was "semantic OK", although `Point` contains itself, and
+    `CONST origin = Point{x := 0};` then overflowed the stack (SIGSEGV).
+    Found 2026-12-11 by `tools/parse-fuzz` on the `pocls` branch (item 25
+    step 3), where parser recovery made such a type out of a missing
+    `END`; main did it with no parse error. `ResolveQualidentType`
+    refuses a record still being resolved, named directly ("a record may
+    not directly contain itself"), but not as a record's base type,
+    since an extension of it is legitimately reached through pointers
+    (voc's Lola `LSB.Mod`, fixture `llvm-extension-through-pointers`),
+    and it did not ask whether a pointer was between.
+
+    Fixed 2026-12-11: the checker keeps the named records whose fields
+    are being resolved, each with the number of pointer bases being
+    resolved when it began, and refuses such a record as a base where
+    no pointer base began since ("a record may not directly contain an
+    extension of itself; use POINTER TO instead"): in a field, an array's
+    element, a nested record, and a procedure type's parameter, as a
+    record naming itself there already was. Through a pointer, anonymous
+    or a forward `POINTER TO`, it is accepted as before. Fixture
+    `semantic-reject-direct-self-extension`.
+
 ## Ongoing library enhancements
 
 3.  OutStr should have versions of the appropriate procedures that
