@@ -910,19 +910,30 @@ them, from 1, a column counting bytes; `@L:C` is a declaration's.
   is `*` exported, `-` exported read-only, `.` not; `scope` is `@L:C`, the
   procedure it is declared in, or `-` for the module; `module`, for an
   import, the module it names.
-- `decl L C method T.name mark -`: a procedure bound to the type `T`.
+- `decl L C field name mark scope record` and `decl L C method name mark -
+  record`: a field, and a procedure bound to a record type. `record` is
+  the record's path, by which another module names it: `T` for the
+  record type `T`, `P.base` for the record `P` points to, `T.f` for the
+  record of `T`'s field `f`, `A.element` for an array's, or `-`, a
+  record that has none (in a procedure, or a variable's own type).
 - `use L C text target`: a use of a declared name, `text` as written (`x`
   or `M.x`); `target` is `@L:C`, a declaration in this module, or `M.x`,
   something the module `M` declares, by its own name. A name predeclared
-  is left out, and so, for now, is a field or a type-bound procedure used.
+  is left out.
+- `use L C name target`, for a field or a type-bound procedure, `x.f` or
+  `x.P()`: `L C` is the selector's `.`, or a record literal's field name;
+  `target` is `@L:C`, or `M.record.name` for a member of a record that
+  `M` declares, by its path. A member of an imported record that has no
+  path is left out. `x.P^` uses the `P` it calls, the base type's.
 - `range L C endL endC`: the procedure whose name is at `L C` ends with the
   `END` at `endL endC`.
 
 A procedure's `L C` is where its name is. Another declaration's, or a
 use's, is where its name is or before it (a receiver's `(`, a `WITH`
-guard's `WITH`): the name is the first so spelt at or after it. A
-procedure declared forward is declared at its body, and its forward
-declaration's name is a use of it. Declarations and uses come in the
+guard's `WITH`, a member's `.`): the name is the first so spelt at or
+after it. A receiver's type name is a use at the receiver's `(`. A
+procedure declared forward, type-bound or not, is declared at its body,
+and its forward declaration's name is a use of it. Declarations and uses come in the
 order of their positions, then the procedures, in the order of the
 source. Only the module named is indexed, not those it imports.
 

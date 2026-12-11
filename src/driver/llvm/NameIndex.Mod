@@ -2,10 +2,11 @@ MODULE NameIndex;
 (* poc -check -index: what each name in the module named refers to, for a
    language server (pocls, whose PLAN.md is where this was designed:
    "Phase B"). Start sets the checker's hooks (SymbolTable.recordInsert,
-   SemanticActions.recordUse), which record each declaration and each use
-   of a declared name while the module is checked (not while an import's
-   .sym is: SemanticActions.importDepth), and Finish writes them to
-   standard output, a line each, after this first line:
+   SemanticActions.recordUse and recordMember), which record each
+   declaration and each use of a declared name, a record's members
+   included, while the module is checked (not while an import's .sym is:
+   SemanticActions.importDepth), and Finish writes them to standard
+   output, a line each, after this first line:
 
      poc-index 1
 
@@ -17,34 +18,44 @@ MODULE NameIndex;
        exported read-only, "." not; scope: "@L:C", the name of the
        procedure it is declared in, or "-" for the module; module: the
        module an import names, when it is a module's
-     decl L C method T.name mark -
-       a type-bound procedure of T
+     decl L C field name mark scope record
+     decl L C method name mark - record
+       a field, a type-bound procedure, of the record named record: its
+       path (Types.RecordTypeDesc.initPath: "T", "P.base", "T.f",
+       "A.element"), the same in each module that imports it, or "-" for
+       a record without one (declared in a procedure, or not in a TYPE
+       declaration)
      use L C text target
-       text: the name as written, "x" or "M.x"; target: "@L:C", the
-       declaration of something in this module, or "M.x", something an
-       import declares, M the module's own name
+       text: the name as written, "x" or "M.x", or a member's name;
+       target: "@L:C", the declaration of something in this module,
+       "M.x", something an import declares, M the module's own name, or
+       "M.record.name", a member of a record an import declares
      range L C endL endC
        the procedure whose name is at L C ends with the END at endL endC
 
-   A procedure declared forward ("PROCEDURE ^ P") is declared where its
-   body is; the forward declaration's name is a use of it.
+   A procedure declared forward ("PROCEDURE ^ P"), type-bound or not, is
+   declared where its body is; the forward declaration's name is a use of
+   it. A receiver's type name is a use, at the receiver's "(".
 
    A procedure's name, at L C, is where it is. Any other declaration's L C
    is where its name is or before it, where poc has its construct (a
    receiver's "("), and a use's too (a WITH guard's is its WITH, a type
-   guard's its "("): the name is the first one so spelled at or after it.
-   A name predeclared, or one in a record (a field, a type-bound
-   procedure), has no use yet.
+   guard's its "(", a member's its "."): the name is the first one so
+   spelled at or after it. A name predeclared has no use, nor has a
+   member of a record imported without a path.
 
    Only the LLVM driver has this module; src/driver/no-llvm's, which poc
    for VAX/VMS is built with, says it is not there (Available). *)
 
-  IMPORT Out, Names, SyntaxTree, SymbolTable, SemanticActions;
+  IMPORT Out, Names, SyntaxTree, Types, SymbolTable, SemanticActions;
 
   CONST
     (* a Record's kind, in the order of those at one position *)
     declKind = 0; useKind = 1; procKind = 2; paramKind = 3;
     forwardKind = 4; (* a forward declaration's name, written as a use *)
+    (* a record's member: declared, a type-bound procedure's forward
+       declaration (written as a use), used *)
+    memberDeclKind = 5; memberForwardKind = 6; memberUseKind = 7;
     (* a WITH guard's variable may be narrowed inside another's *)
     maxNarrowing = 64;
 
@@ -56,7 +67,9 @@ MODULE NameIndex;
       module: SymbolTable.Object; (* useKind: the import a qualifier names, or NIL *)
       scope: SymbolTable.Scope; (* declKind *)
       qualifier, name: Names.Name; (* useKind: as written *)
-      proc: SyntaxTree.ProcDeclNode (* procKind, forwardKind *)
+      proc: SyntaxTree.ProcDeclNode; (* procKind, forwardKind *)
+      rec: Types.RecordType; (* member kinds: the record it was found in *)
+      field: Types.Field; method: Types.Method (* member kinds *)
     END;
     Records = POINTER TO ARRAY OF Record;
 
@@ -67,6 +80,7 @@ MODULE NameIndex;
 
   VAR
     records, procs, params: List;
+    methods: List; (* memberDeclKind records of type-bound procedures *)
 
   PROCEDURE Available*(): BOOLEAN;
   BEGIN
@@ -91,6 +105,7 @@ MODULE NameIndex;
     NEW(r); r.kind := kind; r.line := line; r.column := column;
     r.obj := NIL; r.module := NIL; r.scope := NIL;
     r.qualifier := NIL; r.name := NIL; r.proc := NIL;
+    r.rec := NIL; r.field := NIL; r.method := NIL;
     RETURN r
   END NewRecord;
 
@@ -116,13 +131,31 @@ MODULE NameIndex;
     END
   END RecordUse;
 
+  PROCEDURE RecordMember(line, column, what: INTEGER; rec: Types.RecordType;
+                         field: Types.Field; method: Types.Method);
+    VAR r: Record;
+  BEGIN
+    IF SemanticActions.importDepth = 0 THEN
+      IF what = SemanticActions.memberDecl THEN r := NewRecord(memberDeclKind, line, column)
+      ELSIF what = SemanticActions.memberForward THEN r := NewRecord(memberForwardKind, line, column)
+      ELSE r := NewRecord(memberUseKind, line, column)
+      END;
+      r.rec := rec; r.field := field; r.method := method;
+      IF field # NIL THEN r.name := field.name ELSE r.name := method.name END;
+      Add(records, r);
+      IF (what = SemanticActions.memberDecl) & (method # NIL) THEN Add(methods, r) END
+    END
+  END RecordMember;
+
   PROCEDURE Start*;
   BEGIN
     records.items := NIL; records.count := 0;
     procs.items := NIL; procs.count := 0;
     params.items := NIL; params.count := 0;
+    methods.items := NIL; methods.count := 0;
     SymbolTable.recordInsert := RecordInsert;
-    SemanticActions.recordUse := RecordUse
+    SemanticActions.recordUse := RecordUse;
+    SemanticActions.recordMember := RecordMember
   END Start;
 
   (* ---- Sorting and finding, by position ---- *)
@@ -351,6 +384,94 @@ MODULE NameIndex;
     RETURN FALSE
   END Repeated;
 
+  (* rec's path, or "-" *)
+  PROCEDURE WriteRecordPath(rec: Types.RecordType);
+  BEGIN
+    IF (rec # NIL) & (rec.initPath[0] # 0X) THEN Out.String(rec.initPath) ELSE Out.Char("-") END
+  END WriteRecordPath;
+
+  (* the declaration of method, a type-bound procedure of this module's,
+     or NIL *)
+  PROCEDURE MethodDecl(method: Types.Method): Record;
+    VAR i: INTEGER;
+  BEGIN
+    FOR i := 0 TO methods.count - 1 DO
+      IF methods.items[i].method = method THEN RETURN methods.items[i] END
+    END;
+    RETURN NIL
+  END MethodDecl;
+
+  PROCEDURE WriteMemberDecl(r: Record);
+    VAR proc: SyntaxTree.ProcDeclNode; scope: SymbolTable.Scope;
+  BEGIN
+    Out.String("decl "); WritePosition(r.line, r.column);
+    IF r.field # NIL THEN
+      Out.String(" field "); Out.String(r.name^);
+      WriteMark(r.field.exported, r.field.readOnly);
+      proc := NIL;
+      IF (r.rec.declScope # NIL) & (r.rec.declScope IS SymbolTable.Scope) THEN
+        scope := r.rec.declScope(SymbolTable.Scope); proc := scope.enclosingProc
+      END;
+      IF proc = NIL THEN Out.String(" -")
+      ELSE Out.Char(" "); WriteAt(proc.name.line, proc.name.column)
+      END
+    ELSE
+      Out.String(" method "); Out.String(r.name^);
+      WriteMark(r.method.exported, FALSE);
+      Out.String(" -")
+    END;
+    Out.Char(" "); WriteRecordPath(r.rec); Out.Ln
+  END WriteMemberDecl;
+
+  (* a member used, or a type-bound procedure's forward declaration;
+     nothing for a forward declaration with no body, or a member of an
+     imported record without a path *)
+  PROCEDURE WriteMemberUse(r: Record);
+    VAR owner: Types.RecordType; line, column: INTEGER; d: Record;
+  BEGIN
+    owner := NIL; line := 0; column := 0;
+    IF r.field # NIL THEN
+      (* declared here: a field read from a .sym has the position it has
+         there *)
+      d := Find(records, memberDeclKind, r.field.line, r.field.column, r.field.name);
+      IF (d # NIL) & (d.field = r.field) THEN line := d.line; column := d.column
+      ELSE owner := Types.FieldOwner(r.rec, r.field)
+      END
+    ELSE
+      d := MethodDecl(r.method);
+      IF d # NIL THEN line := d.line; column := d.column
+      ELSIF r.kind = memberUseKind THEN owner := Types.MethodOwner(r.rec, r.method)
+      END
+    END;
+    IF (line = 0) & ((owner = NIL) OR (owner.moduleName = NIL) OR (owner.initPath[0] = 0X)) THEN
+      RETURN
+    END;
+    Out.String("use "); WritePosition(r.line, r.column); Out.Char(" ");
+    Out.String(r.name^); Out.Char(" ");
+    IF line > 0 THEN WriteAt(line, column)
+    ELSE
+      Out.String(owner.moduleName^); Out.Char("."); Out.String(owner.initPath);
+      Out.Char("."); Out.String(r.name^)
+    END;
+    Out.Ln
+  END WriteMemberUse;
+
+  (* whether a member's use at r's position, of the same name, comes after
+     r: the designator was checked again, or its "^" made it the base
+     type's procedure, and the last is the one to write *)
+  PROCEDURE MemberRepeated(i: INTEGER): BOOLEAN;
+    VAR r, s: Record;
+  BEGIN
+    r := records.items[i]; INC(i);
+    WHILE i < records.count DO
+      s := records.items[i];
+      IF (s.line # r.line) OR (s.column # r.column) THEN RETURN FALSE END;
+      IF (s.kind = memberUseKind) & (s.name = r.name) THEN RETURN TRUE END;
+      INC(i)
+    END;
+    RETURN FALSE
+  END MemberRepeated;
+
   PROCEDURE WriteForward(r: Record);
     VAR b: SyntaxTree.ProcDeclNode;
   BEGIN
@@ -361,13 +482,6 @@ MODULE NameIndex;
 
   PROCEDURE WriteProcedure(d: SyntaxTree.ProcDeclNode);
   BEGIN
-    IF (d.receiver # NIL) & ~d.isForward THEN
-      Out.String("decl "); WritePosition(d.name.line, d.name.column);
-      Out.String(" method "); Out.String(d.receiver.typeName^); Out.Char(".");
-      Out.String(d.name.name^);
-      WriteMark(d.name.exportMark # SyntaxTree.exportNone, FALSE);
-      Out.String(" -"); Out.Ln
-    END;
     IF d.endLine > 0 THEN
       Out.String("range "); WritePosition(d.name.line, d.name.column);
       Out.Char(" "); WritePosition(d.endLine, d.endColumn); Out.Ln
@@ -380,6 +494,7 @@ MODULE NameIndex;
   BEGIN
     SymbolTable.recordInsert := NIL;
     SemanticActions.recordUse := NIL;
+    SemanticActions.recordMember := NIL;
     AddProcedures(module.declarations);
     Sort(procs); Sort(params);
     (* a procedure's declaration where its name is, before sorting *)
@@ -402,11 +517,15 @@ MODULE NameIndex;
       r := records.items[i];
       IF r.kind = declKind THEN WriteDecl(r)
       ELSIF r.kind = forwardKind THEN WriteForward(r)
+      ELSIF r.kind = memberDeclKind THEN WriteMemberDecl(r)
+      ELSIF r.kind = memberForwardKind THEN WriteMemberUse(r)
+      ELSIF r.kind = memberUseKind THEN
+        IF ~MemberRepeated(i) THEN WriteMemberUse(r) END
       ELSIF ~Repeated(i) THEN WriteUse(r)
       END
     END;
     FOR i := 0 TO procs.count - 1 DO WriteProcedure(procs.items[i].proc) END;
-    records.items := NIL; procs.items := NIL; params.items := NIL
+    records.items := NIL; procs.items := NIL; params.items := NIL; methods.items := NIL
   END Finish;
 
 END NameIndex.

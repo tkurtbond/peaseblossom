@@ -1381,11 +1381,29 @@ Those done while Phase 18 was current, 5-7, are in
       VAX/VMS, which pocls does not run on. Fixture
       `test/conformance/poc-index`. Without `-index` a check costs one
       test of each hook at each declaration and lookup.
-    - **Step 2, fields and type-bound procedures** (not started): a use
-      of a field or a type-bound procedure (`x.f`, `x.P()`), with the
-      record type it is in, and the receiver's type name as a use. Each
-      is found by the selector's check, not `FindQualified`, so it
-      needs a third hook.
+    - **Step 2, fields and type-bound procedures** (done on the branch,
+      not yet merged): a field's and a type-bound procedure's
+      declaration, with the path of its record (`RecordTypeDesc.initPath`),
+      each use of one (`x.f`, `x.P()`, `x.P^`, a record literal's field)
+      by its declaration or, imported, `M.record.name`, the receiver's
+      type name as a use, and a type-bound procedure's forward
+      declaration as a use of its body. A third hook,
+      `SemanticActions.recordMember`, called from the selector's check,
+      `PopulateRecordFields`, `ResolveProcDecl` and the record literal's
+      check. The gate passed on atla, cymoril, artos and alerik
+      (2026-12-11). On the VAX/VMS guest (2026-12-11), main (352161ea)
+      against the branch, alternated A B B A A B, CPU time: poc compiling
+      itself 126.9, 115.4 and 149.2 s before, 128.0, 115.9 and 138.4 s
+      after; the 400-function module 19.2, 17.7 and 24.1 s before, 19.8,
+      18.7 and 20.6 s after (the guest's load moves single runs more than
+      the change). Virtual peak compiling poc was 28,492 pages before and
+      28,685 after, every run; for the 400-function module 20,282 before
+      and 24,067 after, every run. That step is not data the branch keeps:
+      with `POC_MEMORY_CENSUS` set, A B A B, the peaks were 20,795 and
+      20,801 pages, the heap 7,172,568 bytes for both, the live data at
+      "every module checked" the same (2,900,160 bytes), and at the end the
+      branch had less (1,158,400 against 1,317,216). As in step 1, the
+      peak follows when the collections fall.
     - **Measure** with `tools/bench/poc-memory.sh`, on the host and the
       VAX/VMS guest, that a plain check is no bigger or slower than
       before step 1. On atla (2026-12-11), three runs each, alternated:

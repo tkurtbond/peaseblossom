@@ -6,17 +6,23 @@ decl 3 9 const Max * -
 decl 5 5 type Shape * -
 use 5 25 ShapeDesc @6:5
 decl 6 5 type ShapeDesc * -
+decl 6 25 field x - - ShapeDesc
 decl 7 5 type Circle . -
 use 7 25 CircleDesc @8:5
 decl 8 5 type CircleDesc . -
 use 8 18 ShapeDesc @6:5
+decl 8 37 field r . - CircleDesc
 decl 9 7 var total - -
 decl 9 24 var s . -
 use 9 27 Shape @5:5
 decl 9 34 var n . -
 use 9 37 L.Node Lib.Node
 use 11 15 Later @34:13
+use 12 15 Shape @5:5
+use 12 27 Area @14:25
 decl 14 13 param sh . @14:25
+use 14 13 Shape @5:5
+decl 14 25 method Area * - ShapeDesc
 decl 18 13 proc Twice . -
 decl 18 19 param n . @18:13
 decl 18 35 param out . @18:13
@@ -34,7 +40,9 @@ use 27 22 Shape @5:5
 use 29 5 sh @27:18
 use 29 5 Circle @7:5
 use 29 31 sh @27:18
+use 29 33 r @8:37
 use 30 17 sh @27:18
+use 30 19 x @6:25
 decl 34 13 proc Later . -
 decl 34 19 param k . @34:13
 use 35 9 total @9:7
@@ -51,12 +59,85 @@ use 39 46 n @9:34
 use 40 6 SYSTEM.ADR SYSTEM.ADR
 use 40 17 total @9:7
 use 40 37 total @9:7
-decl 14 25 method Shape.Area * -
 range 14 25 16 3
 range 18 13 25 3
 range 20 15 22 5
 range 27 13 32 3
 range 34 13 36 3
+exit=0
+== -import-path . -check -index ../Members.mod
+poc-index 1
+decl 2 10 module Lib . - Lib
+decl 4 5 type Node . -
+use 4 23 NodeDesc @5:5
+decl 5 5 type NodeDesc . -
+use 5 16 Lib.NodeDesc Lib.NodeDesc
+decl 5 38 field next . - NodeDesc
+use 5 44 Node @4:5
+decl 5 50 field pos . - NodeDesc
+decl 5 62 field x . - NodeDesc.pos
+decl 5 65 field y . - NodeDesc.pos
+decl 6 5 type List * -
+decl 6 31 field head - - List.base
+use 6 38 Node @4:5
+decl 7 5 type Pt . -
+decl 7 17 field x . - Pt
+decl 7 20 field y . - Pt
+decl 8 9 const origin . -
+use 8 18 Pt @7:5
+use 8 21 x @7:17
+use 8 29 y @7:20
+decl 9 7 var n . -
+use 9 10 Node @4:5
+decl 9 16 var l . -
+use 9 19 List @6:5
+decl 9 25 var v . -
+use 9 28 Lib.Node Lib.Node
+decl 9 38 var p . -
+use 9 41 Pt @7:5
+use 11 15 Node @4:5
+use 11 25 Size @13:23
+decl 13 13 param m . @13:23
+use 13 13 Node @4:5
+decl 13 23 method Size . - NodeDesc
+use 15 8 m @13:13
+use 15 9 next @5:38
+use 15 51 m @13:13
+use 15 52 next @5:38
+use 15 57 Size @13:23
+decl 18 13 param m . @18:23
+use 18 13 Node @4:5
+decl 18 23 method Show * - NodeDesc
+use 19 9 m @18:13
+use 19 10 Show Lib.NodeDesc.Show
+use 19 18 m @18:13
+use 19 19 pos @5:50
+use 19 23 x @5:62
+use 19 29 m @18:13
+use 19 30 value Lib.NodeDesc.value
+decl 22 13 proc Local . -
+decl 23 10 type R . @22:13
+decl 23 21 field a . @22:13 -
+decl 24 9 var r . @22:13
+use 24 12 R @23:10
+use 25 9 r @24:9
+use 25 10 a @23:21
+use 29 7 n @9:7
+use 29 11 n @9:7
+use 29 12 value Lib.NodeDesc.value
+use 29 22 n @9:7
+use 29 23 Size @13:23
+use 29 32 l @9:16
+use 29 33 head @6:31
+use 29 42 n @9:7
+use 29 45 v @9:25
+use 29 46 Show Lib.NodeDesc.Show
+use 29 53 Lib.global Lib.global
+use 29 72 p @9:38
+use 29 77 origin @8:9
+range 13 23 16 3
+range 18 23 20 3
+range 22 13 26 3
 exit=0
 == -check -index ../Faulty.mod
 ../Faulty.mod:4:8: error: undeclared identifier: b
