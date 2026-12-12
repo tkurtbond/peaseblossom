@@ -555,7 +555,7 @@ MODULE SemanticActions;
     VAR t: SyntaxTree.RecordTypeNode;
   BEGIN
     NEW(t); t.baseType := baseType; t.fields := fields;
-    t.line := line; t.column := column;
+    t.line := line; t.column := column; t.endLine := 0; t.endColumn := 0;
     RETURN t
   END NewRecordType;
 
@@ -854,7 +854,7 @@ MODULE SemanticActions;
     NEW(m);
     m.name := name; m.imports := imports; m.declarations := declarations;
     m.statements := statements; m.endName := endName;
-    m.line := line; m.column := column;
+    m.line := line; m.column := column; m.endLine := 0; m.endColumn := 0;
     RETURN m
   END NewModule;
 

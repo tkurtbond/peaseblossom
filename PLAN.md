@@ -1520,9 +1520,20 @@ Those done while Phase 18 was current, 5-7, are in
     - **Also for the merge.** The feature is complete for main with
       steps 1 to 3 and these two, both small:
       - **Step 4, a module's and a record's `END`** in the index, as a
-        procedure's is (`range`), for pocls's outline. A record needs an
-        end line and column in its type node: one more field in
-        `RecordTypeNode`, set by the parser. Measure it as above.
+        procedure's is (`range`), for pocls's outline (built on the
+        branch 2026-12-11; the gate passed on atla, cymoril, artos and
+        alerik; measured on the VAX/VMS guest together with step 2b,
+        both still to do).
+        `RecordTypeNodeDesc` and `ModuleNodeDesc` have `endLine` and
+        `endColumn`, their `END`, set by the parser only when the `END`
+        is there (0 when a parse error left it out). `NameIndex` writes,
+        after the procedures' `range` lines, the module's, at its
+        `MODULE`, and one at each type, variable or field declared with
+        a record written there, `RECORD`, `POINTER TO RECORD` or `ARRAY
+        n OF RECORD` (`RecordOf`), to the record's `END`; the index stays
+        format 1. Fixture `poc-index`: `Ranges.mod`, and `Unfinished.mod`,
+        a record with no `END`; `parser-recovery`'s indexes gain the
+        module's range. Measure it as above.
       - **Step 2b, which procedure overrides which**: a type-bound
         procedure's declaration names the one it overrides, when
         `ResolveProcDecl` finds it in a base type, as

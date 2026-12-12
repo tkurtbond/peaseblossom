@@ -221,7 +221,8 @@ MODULE SyntaxTree;
 
     RecordTypeNodeDesc* = RECORD (TypeNodeDesc)
       baseType*: QualidentTypeNode; (* NIL if no base type was named *)
-      fields*: FieldListNode
+      fields*: FieldListNode;
+      endLine*, endColumn*: INTEGER (* its END; 0 when a parse error left it out *)
     END;
 
     PointerTypeNodeDesc* = RECORD (TypeNodeDesc)
@@ -462,7 +463,9 @@ MODULE SyntaxTree;
       imports*: ImportNode;
       declarations*: DeclSeqNode;
       statements*: StatementNode;
-      endName*: Names.Name
+      endName*: Names.Name;
+      endLine*, endColumn*: INTEGER (* its END; 0 when a parse error left it
+                                       out, and for ParseModuleHeader's *)
     END;
 
 END SyntaxTree.

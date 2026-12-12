@@ -4,7 +4,8 @@
 # with -check, what each name declared in the module refers to, on
 # standard output: each declaration, each use of a declared name (one
 # predeclared is not written), a record's fields and type-bound
-# procedures among them (Members.mod), and each procedure's range; a
+# procedures among them (Members.mod), and the range of the module, of
+# each procedure and of each record (Ranges.mod: PLAN.md item 25, step 4); a
 # procedure declared forward, type-bound or not, is declared at its body,
 # and its forward declaration is a use of it. Only the module named is
 # recorded, not the .sym files it imports. A module with errors still has an index,
@@ -24,6 +25,8 @@ run -import-path . -check -index ../Index.mod
 run -import-path . -check -index ../Members.mod
 run -check -index ../Faulty.mod
 run -check -index ../Unparsed.mod
+run -check -index ../Ranges.mod
+run -check -index ../Unfinished.mod
 run -index -check-syntax ../Index.mod
 run -import-path . -index ../Index.mod
 cd .. || exit 1

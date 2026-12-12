@@ -47,6 +47,7 @@ use 15 3 P @4:13
 use 15 9 a @2:7
 use 15 14 Q @9:13
 use 15 16 a @2:7
+range 1 1 16 1
 range 4 13 7 7
 range 9 13 12 3
 1 error(s)
@@ -60,6 +61,7 @@ use 5 9 a @2:7
 decl 10 13 proc Q . -
 use 11 9 P @4:13
 use 15 3 Q @10:13
+range 1 1 16 1
 range 4 13 6 3
 range 10 13 12 3
 1 error(s)
@@ -72,5 +74,6 @@ decl 2 10 var b . -
 use 4 3 a @2:7
 use 5 3 b @2:10
 use 5 8 a @2:7
+range 1 1 6 1
 1 error(s)
 exit=1

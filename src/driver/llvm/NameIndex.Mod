@@ -31,7 +31,11 @@ MODULE NameIndex;
        "M.x", something an import declares, M the module's own name, or
        "M.record.name", a member of a record an import declares
      range L C endL endC
-       the procedure whose name is at L C ends with the END at endL endC
+       what is declared at L C ends with the END at endL endC: the module
+       (L C its MODULE), a procedure, or a type, variable or field whose
+       type is a record written there (RECORD, POINTER TO RECORD, ARRAY
+       ... OF RECORD), the record's END; these lines come last: the
+       module's, the procedures' in order, then the records'
 
    A procedure declared forward ("PROCEDURE ^ P"), type-bound or not, is
    declared where its body is; the forward declaration's name is a use of
@@ -490,13 +494,59 @@ MODULE NameIndex;
     Out.String(r.proc.name.name^); Out.Char(" "); WriteAt(b.name.line, b.name.column); Out.Ln
   END WriteForward;
 
-  PROCEDURE WriteProcedure(d: SyntaxTree.ProcDeclNode);
+  PROCEDURE WriteRange(line, column, endLine, endColumn: INTEGER);
   BEGIN
-    IF d.endLine > 0 THEN
-      Out.String("range "); WritePosition(d.name.line, d.name.column);
-      Out.Char(" "); WritePosition(d.endLine, d.endColumn); Out.Ln
+    IF endLine > 0 THEN
+      Out.String("range "); WritePosition(line, column);
+      Out.Char(" "); WritePosition(endLine, endColumn); Out.Ln
     END
-  END WriteProcedure;
+  END WriteRange;
+
+  (* the record a type written in a declaration is, points to or holds,
+     or NIL *)
+  PROCEDURE RecordOf(t: SyntaxTree.TypeNode): SyntaxTree.RecordTypeNode;
+  BEGIN
+    LOOP
+      IF t = NIL THEN RETURN NIL
+      ELSIF t IS SyntaxTree.RecordTypeNode THEN RETURN t(SyntaxTree.RecordTypeNode)
+      ELSIF t IS SyntaxTree.PointerTypeNode THEN t := t(SyntaxTree.PointerTypeNode).base
+      ELSIF t IS SyntaxTree.ArrayTypeNode THEN t := t(SyntaxTree.ArrayTypeNode).elementType
+      ELSE RETURN NIL
+      END
+    END
+  END RecordOf;
+
+  PROCEDURE ^ WriteRecordsIn(decls: SyntaxTree.DeclSeqNode);
+
+  (* the range of each name declared with type when it is a record of its
+     own, and those of the record's fields *)
+  PROCEDURE WriteRecord(names: SyntaxTree.IdentDefNode; type: SyntaxTree.TypeNode);
+    VAR rec: SyntaxTree.RecordTypeNode; f: SyntaxTree.FieldListNode;
+  BEGIN
+    rec := RecordOf(type);
+    IF rec # NIL THEN
+      WHILE names # NIL DO
+        IF Named(names.name) THEN
+          WriteRange(names.line, names.column, rec.endLine, rec.endColumn)
+        END;
+        names := names.next
+      END;
+      f := rec.fields;
+      WHILE f # NIL DO WriteRecord(f.names, f.type); f := f.next END
+    END
+  END WriteRecord;
+
+  PROCEDURE WriteRecordsIn(decls: SyntaxTree.DeclSeqNode);
+    VAR t: SyntaxTree.TypeDeclNode; v: SyntaxTree.VarDeclNode; d: SyntaxTree.ProcDeclNode;
+  BEGIN
+    IF decls = NIL THEN RETURN END;
+    t := decls.typeDecls;
+    WHILE t # NIL DO WriteRecord(t.name, t.type); t := t.next END;
+    v := decls.varDecls;
+    WHILE v # NIL DO WriteRecord(v.names, v.type); v := v.next END;
+    d := decls.procDecls;
+    WHILE d # NIL DO WriteRecordsIn(d.declarations); d := d.next END
+  END WriteRecordsIn;
 
   (* writes the index of module, just checked, and takes the hooks away *)
   PROCEDURE Finish*(module: SyntaxTree.ModuleNode);
@@ -534,7 +584,11 @@ MODULE NameIndex;
       ELSIF ~Repeated(i) THEN WriteUse(r)
       END
     END;
-    FOR i := 0 TO procs.count - 1 DO WriteProcedure(procs.items[i].proc) END;
+    WriteRange(module.line, module.column, module.endLine, module.endColumn);
+    FOR i := 0 TO procs.count - 1 DO
+      d := procs.items[i].proc; WriteRange(d.name.line, d.name.column, d.endLine, d.endColumn)
+    END;
+    WriteRecordsIn(module.declarations);
     records.items := NIL; procs.items := NIL; params.items := NIL; methods.items := NIL
   END Finish;
 

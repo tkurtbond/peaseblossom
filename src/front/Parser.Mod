@@ -734,6 +734,7 @@ MODULE Parser;
       elementType, base: SyntaxTree.TypeNode;
       baseType: SyntaxTree.QualidentTypeNode;
       head, tail, field: SyntaxTree.FieldListNode;
+      record: SyntaxTree.RecordTypeNode;
       formals: SyntaxTree.FormalParsNode;
   BEGIN
     line := p.current.line; column := p.current.column;
@@ -769,8 +770,12 @@ MODULE Parser;
         field := ParseFieldList(p);
         tail.next := field; tail := field
       END;
+      record := SemanticActions.NewRecordType(baseType, head, line, column);
+      IF p.current.kind = Lexer.endKeyword THEN
+        record.endLine := p.current.line; record.endColumn := p.current.column
+      END;
       ExpectToken(p, Lexer.endKeyword, "expected 'END'");
-      RETURN SemanticActions.NewRecordType(baseType, head, line, column)
+      RETURN record
     ELSIF p.current.kind = Lexer.pointerKeyword THEN
       Advance(p);
       ExpectToken(p, Lexer.toKeyword, "expected 'TO'");
@@ -1394,7 +1399,8 @@ MODULE Parser;
       imports: SyntaxTree.ImportNode;
       declarations: SyntaxTree.DeclSeqNode;
       statements: SyntaxTree.StatementNode;
-      line, column: INTEGER;
+      module: SyntaxTree.ModuleNode;
+      line, column, endLine, endColumn: INTEGER;
   BEGIN
     line := p.current.line; column := p.current.column;
     ExpectToken(p, Lexer.moduleKeyword, "expected 'MODULE'");
@@ -1408,6 +1414,10 @@ MODULE Parser;
       Advance(p); statements := ParseStatementSeq(p)
     END;
     statements := WithInitializers(declarations, statements);
+    endLine := 0; endColumn := 0;
+    IF p.current.kind = Lexer.endKeyword THEN
+      endLine := p.current.line; endColumn := p.current.column
+    END;
     ExpectToken(p, Lexer.endKeyword, "expected 'END'");
     ExpectIdent(p, endName);
     (* The module ends at its period, and nothing after it is read: an
@@ -1418,7 +1428,9 @@ MODULE Parser;
     IF endName # name THEN
       ReportEndName(line, column, "module END identifier does not match its name", endName, name)
     END;
-    RETURN SemanticActions.NewModule(name, imports, declarations, statements, endName, line, column)
+    module := SemanticActions.NewModule(name, imports, declarations, statements, endName, line, column);
+    module.endLine := endLine; module.endColumn := endColumn;
+    RETURN module
   END ParseModule;
 
   (* A module's name and import list, and nothing after them: what poc keeps

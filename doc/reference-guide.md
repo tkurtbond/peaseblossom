@@ -925,17 +925,20 @@ them, from 1, a column counting bytes; `@L:C` is a declaration's.
   `target` is `@L:C`, or `M.record.name` for a member of a record that
   `M` declares, by its path. A member of an imported record that has no
   path is left out. `x.P^` uses the `P` it calls, the base type's.
-- `range L C endL endC`: the procedure whose name is at `L C` ends with the
-  `END` at `endL endC`.
+- `range L C endL endC`: what is declared at `L C` ends with the `END` at
+  `endL endC`: the module, whose `L C` is its `MODULE`, a procedure, or a
+  type, variable or field whose type is a record written there (`RECORD`,
+  `POINTER TO RECORD`, `ARRAY n OF RECORD`), at the record's `END`.
 
 A procedure's `L C` is where its name is. Another declaration's, or a
 use's, is where its name is or before it (a receiver's `(`, a `WITH`
 guard's `WITH`, a member's `.`): the name is the first so spelt at or
 after it. A receiver's type name is a use at the receiver's `(`. A
 procedure declared forward, type-bound or not, is declared at its body,
-and its forward declaration's name is a use of it. Declarations and uses come in the
-order of their positions, then the procedures, in the order of the
-source. Only the module named is indexed, not those it imports.
+and its forward declaration's name is a use of it. Declarations and uses
+come in the order of their positions, then the ranges: the module's, the
+procedures' in the order of the source, then the records'. Only the module
+named is indexed, not those it imports.
 
 **A library** is a set of modules compiled for one target and size model,
 in a directory `<base>/<triple>/<O2|OC>/` (with `-g`, `<O2|OC>-g/`), where

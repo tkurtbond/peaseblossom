@@ -59,11 +59,14 @@ use 39 46 n @9:34
 use 40 6 SYSTEM.ADR SYSTEM.ADR
 use 40 17 total @9:7
 use 40 37 total @9:7
+range 1 1 41 1
 range 14 25 16 3
 range 18 13 25 3
 range 20 15 22 5
 range 27 13 32 3
 range 34 13 36 3
+range 6 5 6 37
+range 8 5 8 48
 exit=0
 == -import-path . -check -index ../Members.mod
 poc-index 1
@@ -135,9 +138,15 @@ use 29 46 Show Lib.NodeDesc.Show
 use 29 53 Lib.global Lib.global
 use 29 72 p @9:38
 use 29 77 origin @8:9
+range 1 1 30 1
 range 13 23 16 3
 range 18 23 20 3
 range 22 13 26 3
+range 5 5 5 80
+range 5 50 5 76
+range 6 5 6 43
+range 7 5 7 31
+range 23 10 23 32
 exit=0
 == -check -index ../Faulty.mod
 ../Faulty.mod:4:8: error: undeclared identifier: b
@@ -146,6 +155,7 @@ poc-index 1
 decl 2 7 var a . -
 use 4 3 a @2:7
 use 5 3 a @2:7
+range 1 1 6 1
 2 error(s)
 exit=1
 == -check -index ../Unparsed.mod
@@ -153,6 +163,43 @@ exit=1
 poc-index 1
 decl 2 7 var a . -
 use 4 3 a @2:7
+range 1 1 5 1
+1 error(s)
+exit=1
+== -check -index ../Ranges.mod
+poc-index 1
+decl 5 5 type Table . -
+decl 6 7 field key . - Table.element
+decl 7 9 field hash . - Table.element.key
+decl 10 5 type Name . -
+decl 11 7 var first . -
+decl 11 14 var last . -
+decl 11 38 field name . - -
+use 11 44 Name @10:5
+decl 13 13 proc Local . -
+decl 14 10 type Pair . @13:13
+decl 15 7 field a . @13:13 -
+decl 15 10 field b . @13:13 -
+decl 16 9 var pair . @13:13
+use 16 15 Pair @14:10
+use 17 9 pair @16:9
+use 17 13 a @15:7
+range 1 1 20 1
+range 13 13 18 3
+range 5 5 9 5
+range 6 7 8 7
+range 11 7 11 49
+range 11 14 11 49
+range 14 10 15 18
+exit=0
+== -check -index ../Unfinished.mod
+../Unfinished.mod:4:3: error: expected 'END'
+poc-index 1
+decl 3 8 type R . -
+decl 3 19 field a . - R
+decl 4 7 var v . -
+use 4 10 R @3:8
+range 1 1 5 1
 1 error(s)
 exit=1
 == -index -check-syntax ../Index.mod
