@@ -1522,7 +1522,7 @@ Those done while Phase 18 was current, 5-7, are in
       - **Step 4, a module's and a record's `END`** in the index, as a
         procedure's is (`range`), for pocls's outline (built on the
         branch 2026-12-11; the gate passed on atla, cymoril, artos and
-        alerik; to measure on the VAX/VMS guest).
+        alerik; measured on the VAX/VMS guest, below).
         `RecordTypeNodeDesc` and `ModuleNodeDesc` have `endLine` and
         `endColumn`, their `END`, set by the parser only when the `END`
         is there (0 when a parse error left it out). `NameIndex` writes,
@@ -1532,7 +1532,24 @@ Those done while Phase 18 was current, 5-7, are in
         n OF RECORD` (`RecordOf`), to the record's `END`; the index stays
         format 1. Fixture `poc-index`: `Ranges.mod`, and `Unfinished.mod`,
         a record with no `END`; `parser-recovery`'s indexes gain the
-        module's range. Measure it as above.
+        module's range. On the VAX/VMS guest (2026-12-11), the branch
+        before it (5b943b09, A) against step 2b (3a21bd40, B, which on
+        VMS is step 4: 2b is the LLVM driver's), A B B A A B: `POC.EXE`
+        2,374 blocks before, 2,375 after (+1). CPU for poc compiling
+        itself (45 objects): A 104.8, 140.7, 123.7 s; B 108.0, 110.8,
+        112.2 s. The 400-function module: A 17.21, 21.87, 18.07 s; B
+        17.49, 22.72, 17.03 s. Hello: 0.17-0.65 s against 0.35-0.53 s.
+        No slower; the guest's load moves single runs more. Virtual
+        peak: compiling poc 29,662 pages before, 28,586 after; hello
+        8,881 and 8,882; the 400-function module 20,295 before and
+        24,075 after (step 3's 24,072), which has no `RECORD`, so the
+        step adds only the module node's 8 bytes there. With
+        `POC_MEMORY_CENSUS`, A B A B, its peaks were 20,808 and 20,809
+        pages, the heap 7,172,602 bytes for both, the live data with
+        every module checked 2,044,868 and 2,044,916 bytes (+48), and at
+        the end B had less (1,085,696 bytes in 15,524 blocks against
+        1,131,184 in 16,871). As in steps 1 to 3, the peak follows when
+        the collections fall.
       - **Step 2b, which procedure overrides which**: a type-bound
         procedure's declaration names the one it overrides, as `decl ...
         overrides target`, for pocls to rename a type-bound procedure
