@@ -4,7 +4,8 @@
 # with -check, what each name declared in the module refers to, on
 # standard output: each declaration, each use of a declared name (one
 # predeclared is not written), a record's fields and type-bound
-# procedures among them (Members.mod), and the range of the module, of
+# procedures among them (Members.mod; one that overrides a base type's says
+# which: PLAN.md item 25, step 2b), and the range of the module, of
 # each procedure and of each record (Ranges.mod: PLAN.md item 25, step 4); a
 # procedure declared forward, type-bound or not, is declared at its body,
 # and its forward declaration is a use of it. Only the module named is

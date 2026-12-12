@@ -8,7 +8,9 @@ MODULE NameIndex;
    SemanticActions.importDepth), and Finish writes them to standard
    output, a line each, after this first line:
 
-     poc-index 1
+     poc-index 2
+
+   (2 since a type-bound procedure's declaration says what it overrides)
 
    then, with L C a line and a column as poc's messages give them (from 1,
    a column counting bytes):
@@ -19,12 +21,14 @@ MODULE NameIndex;
        procedure it is declared in, or "-" for the module; module: the
        module an import names, when it is a module's
      decl L C field name mark scope record
-     decl L C method name mark - record
+     decl L C method name mark - record [overrides target]
        a field, a type-bound procedure, of the record named record: its
        path (Types.RecordTypeDesc.initPath: "T", "P.base", "T.f",
        "A.element"), the same in each module that imports it, or "-" for
        a record without one (declared in a procedure, or not in a TYPE
-       declaration)
+       declaration); overrides: the type-bound procedure of a base type
+       it overrides, target as a use would give it, or "-" for one of an
+       imported record without a path
      use L C text target
        text: the name as written, "x" or "M.x", or a member's name;
        target: "@L:C", the declaration of something in this module,
@@ -85,6 +89,7 @@ MODULE NameIndex;
   VAR
     records, procs, params: List;
     methods: List; (* memberDeclKind records of type-bound procedures *)
+    moduleName: Names.Name; (* the module's, while Finish writes its index *)
 
   PROCEDURE Available*(): BOOLEAN;
   BEGIN
@@ -415,6 +420,32 @@ MODULE NameIndex;
     RETURN NIL
   END MethodDecl;
 
+  (* " overrides target" after a type-bound procedure's declaration that
+     overrides one of a base type, as SemanticActions.CheckOverride finds
+     it: target as a member's use gives it, or "-" for one of a record an
+     import declares without a path *)
+  PROCEDURE WriteOverride(r: Record);
+    VAR base, owner: Types.RecordType; inherited: Types.Method; d: Record;
+  BEGIN
+    base := Types.BaseRecord(r.rec);
+    IF base # NIL THEN
+      inherited := Types.FindOverridable(base, r.method.name, moduleName);
+      IF inherited # NIL THEN
+        Out.String(" overrides ");
+        d := MethodDecl(inherited);
+        IF d # NIL THEN WriteAt(d.line, d.column)
+        ELSE
+          owner := Types.MethodOwner(base, inherited);
+          IF (owner = NIL) OR (owner.moduleName = NIL) OR (owner.initPath[0] = 0X) THEN Out.Char("-")
+          ELSE
+            Out.String(owner.moduleName^); Out.Char("."); Out.String(owner.initPath);
+            Out.Char("."); Out.String(inherited.name^)
+          END
+        END
+      END
+    END
+  END WriteOverride;
+
   PROCEDURE WriteMemberDecl(r: Record);
     VAR proc: SyntaxTree.ProcDeclNode; scope: SymbolTable.Scope;
   BEGIN
@@ -434,7 +465,9 @@ MODULE NameIndex;
       WriteMark(r.method.exported, FALSE);
       Out.String(" -")
     END;
-    Out.Char(" "); WriteRecordPath(r.rec); Out.Ln
+    Out.Char(" "); WriteRecordPath(r.rec);
+    IF r.method # NIL THEN WriteOverride(r) END;
+    Out.Ln
   END WriteMemberDecl;
 
   (* a member used, or a type-bound procedure's forward declaration;
@@ -555,6 +588,7 @@ MODULE NameIndex;
     SymbolTable.recordInsert := NIL;
     SemanticActions.recordUse := NIL;
     SemanticActions.recordMember := NIL;
+    moduleName := module.name;
     AddProcedures(module.declarations);
     Sort(procs); Sort(params);
     (* a procedure's declaration where its name is, before sorting *)
@@ -572,7 +606,7 @@ MODULE NameIndex;
       END
     END;
     Sort(records);
-    Out.String("poc-index 1"); Out.Ln;
+    Out.String("poc-index 2"); Out.Ln;
     FOR i := 0 TO records.count - 1 DO
       r := records.items[i];
       IF r.kind = declKind THEN WriteDecl(r)

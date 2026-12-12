@@ -1,5 +1,5 @@
 == -import-path . -check -index ../Index.mod
-poc-index 1
+poc-index 2
 decl 2 10 module L . - Lib
 decl 2 20 module SYSTEM . - SYSTEM
 decl 3 9 const Max * -
@@ -69,7 +69,7 @@ range 6 5 6 37
 range 8 5 8 48
 exit=0
 == -import-path . -check -index ../Members.mod
-poc-index 1
+poc-index 2
 decl 2 10 module Lib . - Lib
 decl 4 5 type Node . -
 use 4 23 NodeDesc @5:5
@@ -110,7 +110,7 @@ use 15 52 next @5:38
 use 15 57 Size @13:23
 decl 18 13 param m . @18:23
 use 18 13 Node @4:5
-decl 18 23 method Show * - NodeDesc
+decl 18 23 method Show * - NodeDesc overrides Lib.NodeDesc.Show
 use 19 9 m @18:13
 use 19 10 Show Lib.NodeDesc.Show
 use 19 18 m @18:13
@@ -125,33 +125,46 @@ decl 24 9 var r . @22:13
 use 24 12 R @23:10
 use 25 9 r @24:9
 use 25 10 a @23:21
-use 29 7 n @9:7
-use 29 11 n @9:7
-use 29 12 value Lib.NodeDesc.value
-use 29 22 n @9:7
-use 29 23 Size @13:23
-use 29 32 l @9:16
-use 29 33 head @6:31
-use 29 42 n @9:7
-use 29 45 v @9:25
-use 29 46 Show Lib.NodeDesc.Show
-use 29 53 Lib.global Lib.global
-use 29 72 p @9:38
-use 29 77 origin @8:9
-range 1 1 30 1
+decl 28 13 proc Leaves . -
+decl 29 10 type Leaf . @28:13
+use 29 28 NodeDesc @5:5
+decl 30 15 param m . @30:25
+use 30 15 Leaf @29:10
+decl 30 25 method Size . - - overrides @13:23
+decl 33 15 param m . @33:25
+use 33 15 Leaf @29:10
+decl 33 25 method Show * - - overrides @18:23
+use 38 7 n @9:7
+use 38 11 n @9:7
+use 38 12 value Lib.NodeDesc.value
+use 38 22 n @9:7
+use 38 23 Size @13:23
+use 38 32 l @9:16
+use 38 33 head @6:31
+use 38 42 n @9:7
+use 38 45 v @9:25
+use 38 46 Show Lib.NodeDesc.Show
+use 38 53 Lib.global Lib.global
+use 38 72 p @9:38
+use 38 77 origin @8:9
+range 1 1 39 1
 range 13 23 16 3
 range 18 23 20 3
 range 22 13 26 3
+range 28 13 35 3
+range 30 25 32 5
+range 33 25 34 5
 range 5 5 5 80
 range 5 50 5 76
 range 6 5 6 43
 range 7 5 7 31
 range 23 10 23 32
+range 29 10 29 46
 exit=0
 == -check -index ../Faulty.mod
 ../Faulty.mod:4:8: error: undeclared identifier: b
 ../Faulty.mod:5:3: error: assignment is not type-compatible: BOOLEAN to INTEGER
-poc-index 1
+poc-index 2
 decl 2 7 var a . -
 use 4 3 a @2:7
 use 5 3 a @2:7
@@ -160,14 +173,14 @@ range 1 1 6 1
 exit=1
 == -check -index ../Unparsed.mod
 ../Unparsed.mod:3:1: error: expected ';'
-poc-index 1
+poc-index 2
 decl 2 7 var a . -
 use 4 3 a @2:7
 range 1 1 5 1
 1 error(s)
 exit=1
 == -check -index ../Ranges.mod
-poc-index 1
+poc-index 2
 decl 5 5 type Table . -
 decl 6 7 field key . - Table.element
 decl 7 9 field hash . - Table.element.key
@@ -194,7 +207,7 @@ range 14 10 15 18
 exit=0
 == -check -index ../Unfinished.mod
 ../Unfinished.mod:4:3: error: expected 'END'
-poc-index 1
+poc-index 2
 decl 3 8 type R . -
 decl 3 19 field a . - R
 decl 4 7 var v . -

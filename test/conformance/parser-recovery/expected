@@ -32,7 +32,7 @@ BetweenProcedures.mod:8:3: error: expected a declaration, 'BEGIN' or 'END'
 exit=1
 == -check -index MissingIfEnd.mod
 MissingIfEnd.mod:7:7: error: expected 'END'
-poc-index 1
+poc-index 2
 decl 2 7 var a . -
 decl 4 13 proc P . -
 decl 4 15 param x . @4:13
@@ -54,7 +54,7 @@ range 9 13 12 3
 exit=1
 == -check -index BetweenProcedures.mod
 BetweenProcedures.mod:8:3: error: expected a declaration, 'BEGIN' or 'END'
-poc-index 1
+poc-index 2
 decl 2 7 var a . -
 decl 4 13 proc P . -
 use 5 9 a @2:7
@@ -68,7 +68,7 @@ range 10 13 12 3
 exit=1
 == -check -index StrayInStatement.mod
 StrayInStatement.mod:4:10: error: expected ';'
-poc-index 1
+poc-index 2
 decl 2 7 var a . -
 decl 2 10 var b . -
 use 4 3 a @2:7

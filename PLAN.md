@@ -1522,8 +1522,7 @@ Those done while Phase 18 was current, 5-7, are in
       - **Step 4, a module's and a record's `END`** in the index, as a
         procedure's is (`range`), for pocls's outline (built on the
         branch 2026-12-11; the gate passed on atla, cymoril, artos and
-        alerik; measured on the VAX/VMS guest together with step 2b,
-        both still to do).
+        alerik; to measure on the VAX/VMS guest).
         `RecordTypeNodeDesc` and `ModuleNodeDesc` have `endLine` and
         `endColumn`, their `END`, set by the parser only when the `END`
         is there (0 when a parse error left it out). `NameIndex` writes,
@@ -1535,10 +1534,21 @@ Those done while Phase 18 was current, 5-7, are in
         a record with no `END`; `parser-recovery`'s indexes gain the
         module's range. Measure it as above.
       - **Step 2b, which procedure overrides which**: a type-bound
-        procedure's declaration names the one it overrides, when
-        `ResolveProcDecl` finds it in a base type, as
-        `decl ... overrides <target>`. pocls needs it to rename a
-        type-bound procedure, which it now refuses.
+        procedure's declaration names the one it overrides, as `decl ...
+        overrides target`, for pocls to rename a type-bound procedure
+        (built on the branch 2026-12-11; the gate passed on atla,
+        cymoril, artos and alerik). `NameIndex` finds it when it writes
+        the index, as `SemanticActions.CheckOverride` does
+        (`Types.FindOverridable` from the receiver's base record, with
+        the module's name), so the checker is unchanged: `target` is
+        `@L:C` for one declared in the module, `M.record.name` for an
+        import's, `-` for an imported record without a path. The index
+        is format 2 (`poc-index 2`), so that pocls knows a type-bound
+        procedure without `overrides` overrides nothing. `NameIndex` is
+        in the LLVM driver only, not in the VAX/VMS image, so there is
+        nothing to measure there. Fixture `poc-index`: `Members.mod`
+        overrides `Lib`'s `Show`, and a type in a procedure overrides
+        `Members`'s own `Size` and `Show`.
     - **Measure** with `tools/bench/poc-memory.sh`, on the host and the
       VAX/VMS guest, that a plain check is no bigger or slower than
       before step 1. On atla (2026-12-11), three runs each, alternated:

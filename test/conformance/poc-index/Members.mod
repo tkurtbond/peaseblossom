@@ -25,6 +25,15 @@ MODULE Members;
   BEGIN r.a := 1
   END Local;
 
+  PROCEDURE Leaves;
+    TYPE Leaf = POINTER TO RECORD (NodeDesc) END;
+    PROCEDURE (m: Leaf) Size(): INTEGER;
+    BEGIN RETURN 0
+    END Size;
+    PROCEDURE (m: Leaf) Show*;
+    END Show;
+  END Leaves;
+
 BEGIN
   NEW(n); n.value := n.Size(); l.head := n; v.Show; Lib.global.f := 2; p := origin
 END Members.

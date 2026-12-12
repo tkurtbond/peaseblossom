@@ -902,7 +902,7 @@ END Args.
 ```
 
 **The name index** that `-check -index` prints is text, a line each, its
-first `poc-index 1`. Positions are line and column as poc's messages give
+first `poc-index 2`. Positions are line and column as poc's messages give
 them, from 1, a column counting bytes; `@L:C` is a declaration's.
 
 - `decl L C kind name mark scope [module]`: a declaration. `kind` is
@@ -911,11 +911,14 @@ them, from 1, a column counting bytes; `@L:C` is a declaration's.
   procedure it is declared in, or `-` for the module; `module`, for an
   import, the module it names.
 - `decl L C field name mark scope record` and `decl L C method name mark -
-  record`: a field, and a procedure bound to a record type. `record` is
-  the record's path, by which another module names it: `T` for the
-  record type `T`, `P.base` for the record `P` points to, `T.f` for the
-  record of `T`'s field `f`, `A.element` for an array's, or `-`, a
-  record that has none (in a procedure, or a variable's own type).
+  record [overrides target]`: a field, and a procedure bound to a record
+  type. `record` is the record's path, by which another module names
+  it: `T` for the record type `T`, `P.base` for the record `P` points
+  to, `T.f` for the record of `T`'s field `f`, `A.element` for an
+  array's, or `-`, a record that has none (in a procedure, or a
+  variable's own type). `overrides` names the procedure of a base type
+  that this one overrides, `target` as a member's use gives it (below),
+  or `-` for one of an imported record that has no path.
 - `use L C text target`: a use of a declared name, `text` as written (`x`
   or `M.x`); `target` is `@L:C`, a declaration in this module, or `M.x`,
   something the module `M` declares, by its own name. A name predeclared
