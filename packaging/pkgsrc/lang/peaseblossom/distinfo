@@ -1,5 +1,5 @@
 $NetBSD$
 
-BLAKE2s (peaseblossom-0.19.0.tar.gz) = f6fb5001a0f8fe852b88f5cac02f3a0d339bab2b0c2b5c8d2f2efb95daea8191
-SHA512 (peaseblossom-0.19.0.tar.gz) = 71c06a1f3b3e065421594d0f9ba00c4e478456d2e96c50cab810f708f09f907581d9d67322bfc7dcc6436536b295ff0965ea15dbe52ab375b25903436720649e
-Size (peaseblossom-0.19.0.tar.gz) = 15590714 bytes
+BLAKE2s (peaseblossom-0.20.0.tar.gz) = 1d71a3a098943b051b763d73c7a10b1194a8e55f72e263b127eaaf0308ffaf3e
+SHA512 (peaseblossom-0.20.0.tar.gz) = 1207580402d55463c62f764e683dc63297ffc01241fc7f0792a6a7ee1293207e31adb9c821414b25c869912463e096e6d5b51b2652d43fea7fe7c0b8b6f264d9
+Size (peaseblossom-0.20.0.tar.gz) = 15745951 bytes
