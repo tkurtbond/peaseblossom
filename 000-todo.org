@@ -5,6 +5,7 @@ Done 2026-12-01: recorded, with its cause and a proposal, as PLAN.md "Ongoing bu
 ** DONE NEW of a zero length array stops with an error?
 Done 2026-12-01: yes, on purpose, as voc does (doc/developer/language-extensions.md; the report says nothing).  Kept (the user, 2026-12-01); the trap's message, voc's "Too many, or negative number of, elements", now says zero too.
 * General Improvements
+** TODO Add a way to turn warnings off.  (warning about a library shadowing the installed library while it is being built.
 ** TODO Would ~/Reference/Computer/Languages/Oberon/eth-39386-02-Separate-compilation-and-module-extension.pdf help poc any
 ** DONE -verbose makes poc print files it is working on.
 Done 2026-12-03 (474f6fa1; PLAN.md "Ongoing implementation enhancements" 18): one -verbose prints each Oberon source and .sym file poc reads and each .sym it writes, and a second -verbose also every command poc runs.
