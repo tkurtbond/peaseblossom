@@ -25,7 +25,7 @@
 %global __provides_exclude_from ^%{_prefix}/lib/poc/.*$
 
 Name:           peaseblossom
-Version:        0.19.0
+Version:        0.20.0
 Release:        1%{?dist}
 Summary:        Oberon-2 compiler (poc) using LLVM
 
@@ -112,6 +112,18 @@ test/install/check-vax.sh %{buildroot}%{_bindir}/poc %{_builddir}/check-install-
 %{_docdir}/%{name}-vax/
 
 %changelog
+* Sat Dec 12 2026 T. Kurt Bond <tkurtbond@gmail.com> - 0.20.0-1
+- Update to 0.20.0: poc -check -index writes a name index, for a
+  language server such as pocls: each name's declaration, what each use
+  refers to, fields and type-bound procedures and which each overrides,
+  and where each procedure, record and module ends (not in poc on
+  VAX/VMS). The parser recovers after a mistake, with one message for
+  each, and reports an IF, CASE, WHILE, FOR, LOOP or WITH with no END
+  where the block's name is read. SIZE of a type that holds an
+  undeclared type no longer stops poc with a floating point exception,
+  and a record that holds an extension of itself with no pointer between
+  is refused.
+
 * Tue Dec 08 2026 T. Kurt Bond <tkurtbond@gmail.com> - 0.19.0-1
 - Update to 0.19.0: Out.Hex, Err.Hex and OutStr.Hex write a blank and
   the low 32 bits as eight hexadecimal digits, as voc 5.4.3's, and the

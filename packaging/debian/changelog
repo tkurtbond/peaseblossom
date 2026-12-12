@@ -1,3 +1,18 @@
+peaseblossom (0.20.0-1) unstable; urgency=medium
+
+  * Update to 0.20.0: poc -check -index writes a name index, for a
+    language server such as pocls: each name's declaration, what each
+    use refers to, fields and type-bound procedures and which each
+    overrides, and where each procedure, record and module ends (not in
+    poc on VAX/VMS). The parser recovers after a mistake, with one
+    message for each, and reports an IF, CASE, WHILE, FOR, LOOP or WITH
+    with no END where the block's name is read. SIZE of a type that
+    holds an undeclared type no longer stops poc with a floating point
+    exception, and a record that holds an extension of itself with no
+    pointer between is refused.
+
+ -- T. Kurt Bond <tkurtbond@gmail.com>  Sat, 12 Dec 2026 01:10:11 -0500
+
 peaseblossom (0.19.0-1) unstable; urgency=medium
 
   * Update to 0.19.0: Out.Hex, Err.Hex and OutStr.Hex write a blank and
