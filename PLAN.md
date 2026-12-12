@@ -1373,9 +1373,10 @@ Those done while Phase 18 was current, 5-7, are in
     pocls's `PLAN.md`, phase B, where it was designed). pocls, a
     language server for Oberon-2 that runs poc, needs to know what each
     name refers to and where each procedure ends; poc records neither.
-    Work on the `pocls` branch, in its own worktree, until it is merged.
-    - **Step 1, declarations, uses and ranges** (done on the branch, not
-      yet merged). Two hooks, `SymbolTable.recordInsert` and
+    Done on the `pocls` branch, in its own worktree, and merged into
+    `main` on 2026-12-11 (steps 1 to 4 and 2b).
+    - **Step 1, declarations, uses and ranges** (done on the branch,
+      merged). Two hooks, `SymbolTable.recordInsert` and
       `SemanticActions.recordUse`, NIL but under `-index`, are set by
       `src/driver/llvm/NameIndex.Mod`, which writes the index after the
       check (reference-guide.md, section 8, "The name index"), leaving
@@ -1389,7 +1390,7 @@ Those done while Phase 18 was current, 5-7, are in
       `test/conformance/poc-index`. Without `-index` a check costs one
       test of each hook at each declaration and lookup.
     - **Step 2, fields and type-bound procedures** (done on the branch,
-      not yet merged): a field's and a type-bound procedure's
+      merged): a field's and a type-bound procedure's
       declaration, with the path of its record (`RecordTypeDesc.initPath`),
       each use of one (`x.f`, `x.P()`, `x.P^`, a record literal's field)
       by its declaration or, imported, `M.record.name`, the receiver's
@@ -1517,7 +1518,7 @@ Those done while Phase 18 was current, 5-7, are in
         semantic errors after a parse error too, and every one of them
         would have to be worth reading. Until then the check after a
         parse error stays silent.
-    - **Also for the merge.** The feature is complete for main with
+    - **Also in the merge.** The feature was complete for main with
       steps 1 to 3 and these two, both small:
       - **Step 4, a module's and a record's `END`** in the index, as a
         procedure's is (`range`), for pocls's outline (built on the
