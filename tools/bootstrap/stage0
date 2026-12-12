@@ -99,6 +99,8 @@ voc -OC -s "$ROOT/rtl/voc/GarbageCollectedHeap.Mod"
 voc -OC -s "$ROOT/src/driver/MemoryCensus.Mod"
 # the LLVM back end as the driver sees it (Phase 17 step 7)
 voc -OC -s "$ROOT/src/driver/llvm/LLVMBackEnd.Mod"
+# -index's writer (src/driver/llvm/NameIndex.Mod)
+voc -OC -s "$ROOT/src/driver/llvm/NameIndex.Mod"
 # voc's collector misses a pointer held only in a callee-saved register
 # (doc/developer/bootstrapping-with-voc.md): poc is linked with a Heap_GC
 # that stores them on the stack first, then calls libvoc's. voc adds

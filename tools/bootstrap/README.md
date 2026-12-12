@@ -35,8 +35,8 @@ named V1-V3, run on the VAX/VMS development system:
   carry) or objects (`-vax-objects`, Phase 18 step 7) and `Poc.com` in
   `build/vax-bootstrap/v1`. It does not use the guest.
   poc for VMS has no LLVM back end (Phase 17 step 7): V1 is built with
-  `src/driver/no-llvm`'s `LLVMBackEnd` on the import path, and neither
-  `src/driver/llvm` nor `src/back/llvm`.
+  `src/driver/no-llvm`'s `LLVMBackEnd` and `NameIndex` (no `-index`) on
+  the import path, and neither `src/driver/llvm` nor `src/back/llvm`.
 - **V2 and V3** (`vax-stages [-way objects|macro32] [-to v1|v2|v3]
   [-install] [-keep]`): runs `vax-v1` in the way asked for (objects by
   default, Phase 18 step 7), then sends what it wrote and poc's sources

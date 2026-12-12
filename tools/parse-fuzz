@@ -1,0 +1,90 @@
+#!/bin/sh
+# tools/parse-fuzz [-poc POC] [-step N] [-out DIR] [-timeout S] FILE.mod...
+#
+# PLAN.md item 25, step 3: the parser's recovery must never make poc trap,
+# loop or crash on a text it did not expect. For each token of each FILE
+# (each Nth, with -step N; default 1), this writes four variants of the
+# file: the token deleted, and a stray ';', 'END' or ')' put before it;
+# and runs `POC -check -index` on each. poc must end with status 0 or 1
+# within the time limit (-timeout, seconds; default 10). A variant it does
+# not is kept in DIR (default build/parse-fuzz), with poc's messages, and
+# named on standard output; the status is 1 when there was any.
+#
+# Tokens are found by a rough scanner (names, numbers, strings, the
+# two-character symbols, any other character), good enough to cut and
+# insert at; comments are tokens of it too, which does no harm.
+#
+# Example, the whole conformance suite at every 7th token:
+#   tools/parse-fuzz -step 7 $(find test/conformance -name '*.mod')
+
+poc=build/bin/poc
+step=1
+out=build/parse-fuzz
+limit=10
+while [ $# -gt 0 ]; do
+  case $1 in
+    -poc) poc=$2; shift 2 ;;
+    -step) step=$2; shift 2 ;;
+    -out) out=$2; shift 2 ;;
+    -timeout) limit=$2; shift 2 ;;
+    -*) echo "parse-fuzz: unknown option $1" >&2; exit 2 ;;
+    *) break ;;
+  esac
+done
+[ $# -gt 0 ] || { echo "usage: parse-fuzz [-poc POC] [-step N] [-out DIR] [-timeout S] FILE.mod..." >&2; exit 2; }
+
+mkdir -p "$out/work" || exit 2
+work=$out/work
+trap 'rm -rf "$work"' EXIT
+trap 'exit 2' HUP INT TERM
+bad=0
+runs=0
+
+for file in "$@"; do
+  # byte offset (0-based) of the start of each Nth token
+  LC_ALL=C awk -v step="$step" '
+    BEGIN { RS = "\001"; n = 0 }
+    {
+      s = $0; pos = 0
+      while (length(s) > 0) {
+        if (match(s, /^[ \t\r\n]+/)) { pos += RLENGTH; s = substr(s, RLENGTH + 1); continue }
+        if (match(s, /^[A-Za-z][A-Za-z0-9_]*/) || match(s, /^[0-9][0-9A-Fa-f]*([.][0-9]*([EeDd][-+]?[0-9]+)?|[HhX])?/) ||
+            match(s, /^"[^"\n]*"?/) || match(s, /^\047[^\047\n]*\047?/) ||
+            match(s, /^(:=|\.\.|<=|>=)/)) len = RLENGTH
+        else len = 1
+        if (n % step == 0) print pos
+        n++; pos += len; s = substr(s, len + 1)
+      }
+    }' "$file" > "$work/offsets"
+  base=$(basename "$file" .mod)
+  while read offset; do
+    for m in delete semicolon end paren; do
+      v=$work/$base.mod
+      head -c "$offset" "$file" > "$v"
+      case $m in
+        delete)
+          # the token: up to the next offset the scanner gave is not known
+          # here at -step > 1, so delete up to the next blank or symbol
+          tail -c +"$((offset + 1))" "$file" |
+            LC_ALL=C awk 'BEGIN { RS = "\001"; ORS = "" }
+              { if (match($0, /^([A-Za-z0-9_.]+|"[^"\n]*"?|.)/)) print substr($0, RLENGTH + 1); else print $0 }' >> "$v" ;;
+        semicolon) printf ';' >> "$v"; tail -c +"$((offset + 1))" "$file" >> "$v" ;;
+        end) printf 'END ' >> "$v"; tail -c +"$((offset + 1))" "$file" >> "$v" ;;
+        paren) printf ')' >> "$v"; tail -c +"$((offset + 1))" "$file" >> "$v" ;;
+      esac
+      runs=$((runs + 1))
+      (cd "$work" && timeout "$limit" "$OLDPWD/$poc" -check -index "$base.mod") > "$work/messages" 2>&1
+      status=$?
+      case $status in
+        0|1) ;;
+        *)
+          bad=$((bad + 1))
+          keep=$out/$base-$offset-$m
+          mkdir -p "$keep" && cp "$v" "$work/messages" "$keep/" && echo "$status" > "$keep/status"
+          echo "$file: $m at byte $offset: status $status: $keep" ;;
+      esac
+    done
+  done < "$work/offsets"
+done
+echo "parse-fuzz: $runs runs, $bad failed"
+[ "$bad" -eq 0 ]

@@ -33,6 +33,12 @@ MODULE Names;
     Chains = POINTER TO ARRAY OF Entry;
 
   VAR
+    (* the name the parser gives where it expected an identifier and found
+       none (PLAN.md item 25, step 3d): "?", which no identifier is, so
+       that poc -check -index's check of what parsed, which runs after a
+       parse error, finds a name where the tree should have one. Not NIL,
+       which is no name at all. *)
+    missing*: Name;
     chains: Chains;
     nameCount: LONGINT;
 
@@ -129,7 +135,8 @@ MODULE Names;
   BEGIN
     NEW(chains, initialChains);
     FOR i := 0 TO initialChains - 1 DO chains[i] := NIL END;
-    nameCount := 0
+    nameCount := 0;
+    missing := Intern("?")
   END Init;
 
 BEGIN

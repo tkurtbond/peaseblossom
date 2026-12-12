@@ -565,6 +565,22 @@ Accept in the module named only the language of the report: each of
 .Nm Ns 's
 extensions is an error there.
 The modules it imports are not checked.
+.It Fl index
+With
+.Fl check ,
+print what each name in the module refers to, its name index, on the
+standard output in place of
+.Dq semantic OK ,
+for a language server: each declaration, each use of a declared name, and
+where the module, each procedure and each record ends.
+Its format is in section 8 of
+.Em The Peaseblossom Reference Guide .
+A module with semantic errors still has an index.
+So does one that does not parse: an index of what parsed, with only its
+parse errors reported.
+Not in
+.Nm
+for VAX/VMS.
 .It Fl static
 Link a fully static executable.
 .It Fl shared-libraries

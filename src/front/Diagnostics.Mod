@@ -54,6 +54,13 @@ MODULE Diagnostics;
        command it runs, before running it. Here, as strict is, so that the
        front end, both back ends and the driver can all report. *)
     verbosity*: INTEGER;
+    (* poc -check -index after a parse error (PLAN.md item 25, step 3d):
+       the semantic check of what parsed still runs, for the index, but its
+       messages are not printed, since many would be about the parser's
+       placeholders. They are still counted, so that the checker's own
+       tests of errorCount work as always; the driver restores the count
+       afterwards. *)
+    silent*: BOOLEAN;
 
   (* suffix appended to s, cut to s's length: for building a message *)
   PROCEDURE AppendText*(VAR s: ARRAY OF CHAR; suffix: ARRAY OF CHAR);
@@ -72,10 +79,11 @@ MODULE Diagnostics;
     END;
     lastLine := line; lastColumn := column;
     COPY(message, lastMessage); COPY(fileName, lastFileName);
+    INC(errorCount);
+    IF silent THEN RETURN END;
     Err.String(fileName); Err.Char(":");
     Err.Int(line, 0); Err.Char(":"); Err.Int(column, 0);
-    Err.String(": error: "); Err.String(message); Err.Ln;
-    INC(errorCount)
+    Err.String(": error: "); Err.String(message); Err.Ln
   END Error;
 
   (* An error that names what it is about (Phase 13 step 2): "message:
@@ -92,6 +100,7 @@ MODULE Diagnostics;
      import that was not found was looked for) *)
   PROCEDURE Note*(line, column: INTEGER; message: ARRAY OF CHAR);
   BEGIN
+    IF silent THEN RETURN END;
     Err.String(fileName);
     IF line > 0 THEN (* line 0: about no place in a file (poc -show-module) *)
       Err.Char(":"); Err.Int(line, 0); Err.Char(":"); Err.Int(column, 0)
@@ -149,6 +158,6 @@ MODULE Diagnostics;
   END ReportCommand;
 
 BEGIN
-  errorCount := 0; strict := FALSE; verbosity := 0;
+  errorCount := 0; strict := FALSE; verbosity := 0; silent := FALSE;
   fileName := ""
 END Diagnostics.

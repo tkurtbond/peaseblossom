@@ -82,30 +82,102 @@ MODULE Parser;
       (* Phase 14: a set constructor ParseLiteralElement has already read,
          "{1} + ...", which the next ParseFactor returns instead of reading
          a factor (and before which ParseSimpleExpr reads no sign) *)
-      pendingFactor: SyntaxTree.ExprNode
+      pendingFactor: SyntaxTree.ExprNode;
+      (* a syntax error was reported and no token has been taken since as
+         what the grammar expected: a further syntax error is not
+         reported, so one mistake gives one message (Report, Skip) *)
+      recovering: BOOLEAN
     END;
 
+  (* the next token, the current one having been taken as what the
+     grammar expected there *)
   PROCEDURE Advance(VAR p: Parser);
   BEGIN
-    Lexer.NextToken(p.scanner, p.current)
+    Lexer.NextToken(p.scanner, p.current); p.recovering := FALSE
   END Advance;
+
+  (* past a token that is not what the grammar expected: no end to
+     recovering *)
+  PROCEDURE Skip(VAR p: Parser);
+  BEGIN
+    Lexer.NextToken(p.scanner, p.current)
+  END Skip;
+
+  (* a syntax error at the current token, unless one was reported and
+     nothing has been read right since *)
+  PROCEDURE Report(VAR p: Parser; message: ARRAY OF CHAR);
+  BEGIN
+    IF ~p.recovering THEN
+      Diagnostics.Error(p.current.line, p.current.column, message);
+      p.recovering := TRUE
+    END
+  END Report;
+
+  (* Where the parser picks up again after a syntax error: a token that
+     begins or ends a declaration sequence, a statement sequence or a
+     module's parts. The parser never skips one of these to find the
+     token it expected, so that a missing ";" before BEGIN does not take
+     the BEGIN with it. *)
+  PROCEDURE IsStop(kind: INTEGER): BOOLEAN;
+  BEGIN
+    RETURN (kind = Lexer.beginKeyword) OR (kind = Lexer.endKeyword)
+      OR (kind = Lexer.procedureKeyword) OR (kind = Lexer.constKeyword)
+      OR (kind = Lexer.typeKeyword) OR (kind = Lexer.varKeyword)
+      OR (kind = Lexer.importKeyword) OR (kind = Lexer.elseKeyword)
+      OR (kind = Lexer.elsifKeyword) OR (kind = Lexer.untilKeyword)
+      OR (kind = Lexer.verticalBar) OR (kind = Lexer.eof)
+  END IsStop;
+
+  PROCEDURE BeginsStatement(kind: INTEGER): BOOLEAN;
+  BEGIN
+    RETURN (kind = Lexer.ident) OR (kind = Lexer.ifKeyword)
+      OR (kind = Lexer.caseKeyword) OR (kind = Lexer.whileKeyword)
+      OR (kind = Lexer.repeatKeyword) OR (kind = Lexer.forKeyword)
+      OR (kind = Lexer.loopKeyword) OR (kind = Lexer.withKeyword)
+      OR (kind = Lexer.exitKeyword) OR (kind = Lexer.returnKeyword)
+  END BeginsStatement;
+
+  (* After a syntax error, the token that should have been there is taken
+     to be missing, and the current one is kept, when it is one the parser
+     can go on from: a name, a statement's keyword or a stop token (IsStop).
+     Any other is skipped: a stray one, when the token expected follows
+     it, which is then taken, or else a wrong one in its place. *)
+  PROCEDURE KeepAfterError(kind: INTEGER): BOOLEAN;
+  BEGIN
+    RETURN BeginsStatement(kind) OR IsStop(kind)
+  END KeepAfterError;
+
+  (* past at least one token, up to a stop token (IsStop) or, if
+     atSemicolon, a ";" *)
+  PROCEDURE SkipTo(VAR p: Parser; atSemicolon: BOOLEAN);
+  BEGIN
+    REPEAT Skip(p)
+    UNTIL IsStop(p.current.kind) OR atSemicolon & (p.current.kind = Lexer.semicolon)
+  END SkipTo;
 
   PROCEDURE ExpectToken(VAR p: Parser; kind: INTEGER; message: ARRAY OF CHAR);
   BEGIN
-    IF p.current.kind # kind THEN
-      Diagnostics.Error(p.current.line, p.current.column, message)
-    END;
-    Advance(p)
+    IF p.current.kind = kind THEN
+      Advance(p)
+    ELSE
+      Report(p, message);
+      IF ~KeepAfterError(p.current.kind) THEN
+        Skip(p);
+        IF p.current.kind = kind THEN Advance(p) END
+      END
+    END
   END ExpectToken;
 
   (* a block whose END names another: "message: END Q, not END P"; nothing
      when the END or the block has no name, which ExpectIdent has reported
-     (bug 30) *)
+     (bug 30; Names.missing since step 3 of PLAN.md item 25) *)
   PROCEDURE ReportEndName(line, column: INTEGER; message: ARRAY OF CHAR;
                           endName, name: Names.Name);
     VAR what: ARRAY 520 OF CHAR; (* two identifiers and the words *)
   BEGIN
-    IF (endName = NIL) OR (name = NIL) THEN RETURN END;
+    IF (endName = NIL) OR (name = NIL) OR (endName = Names.missing) OR (name = Names.missing) THEN
+      RETURN
+    END;
     what := "END "; Diagnostics.AppendText(what, endName^);
     Diagnostics.AppendText(what, ", not END "); Diagnostics.AppendText(what, name^);
     Diagnostics.ErrorAbout(line, column, message, what)
@@ -114,12 +186,12 @@ MODULE Parser;
   PROCEDURE ExpectIdent(VAR p: Parser; VAR name: Names.Name);
   BEGIN
     IF p.current.kind = Lexer.ident THEN
-      name := Names.Intern(p.current.lexeme)
+      name := Names.Intern(p.current.lexeme); Advance(p)
     ELSE
-      name := NIL;
-      Diagnostics.Error(p.current.line, p.current.column, "expected an identifier")
-    END;
-    Advance(p)
+      name := Names.missing;
+      Report(p, "expected an identifier");
+      IF ~KeepAfterError(p.current.kind) THEN Skip(p) END
+    END
   END ExpectIdent;
 
   PROCEDURE IsAddOp(kind: INTEGER): BOOLEAN;
@@ -450,8 +522,7 @@ MODULE Parser;
       operand := ParseFactor(p);
       RETURN SemanticActions.NewUnaryExpr(Lexer.tilde, operand, line, column)
     ELSE
-      Diagnostics.Error(line, column, "expected an expression");
-      Advance(p);
+      Report(p, "expected an expression");
       RETURN SemanticActions.NewNilExpr(line, column)
     END
   END ParseFactor;
@@ -663,6 +734,7 @@ MODULE Parser;
       elementType, base: SyntaxTree.TypeNode;
       baseType: SyntaxTree.QualidentTypeNode;
       head, tail, field: SyntaxTree.FieldListNode;
+      record: SyntaxTree.RecordTypeNode;
       formals: SyntaxTree.FormalParsNode;
   BEGIN
     line := p.current.line; column := p.current.column;
@@ -698,8 +770,12 @@ MODULE Parser;
         field := ParseFieldList(p);
         tail.next := field; tail := field
       END;
+      record := SemanticActions.NewRecordType(baseType, head, line, column);
+      IF p.current.kind = Lexer.endKeyword THEN
+        record.endLine := p.current.line; record.endColumn := p.current.column
+      END;
       ExpectToken(p, Lexer.endKeyword, "expected 'END'");
-      RETURN SemanticActions.NewRecordType(baseType, head, line, column)
+      RETURN record
     ELSIF p.current.kind = Lexer.pointerKeyword THEN
       Advance(p);
       ExpectToken(p, Lexer.toKeyword, "expected 'TO'");
@@ -711,9 +787,8 @@ MODULE Parser;
       IF p.current.kind = Lexer.leftParen THEN formals := ParseFormalPars(p) END;
       RETURN SemanticActions.NewProcedureType(formals, line, column)
     ELSE
-      Diagnostics.Error(line, column, "expected a type");
-      Advance(p);
-      RETURN SemanticActions.NewQualidentType(NIL, NIL, line, column)
+      Report(p, "expected a type");
+      RETURN SemanticActions.NewQualidentType(NIL, Names.missing, line, column)
     END
   END ParseType;
 
@@ -921,12 +996,50 @@ MODULE Parser;
     END
   END ParseStatement;
 
-  PROCEDURE ParseStatementSeq(VAR p: Parser): SyntaxTree.StatementNode;
-    VAR head, tail, node: SyntaxTree.StatementNode;
+  (* TRUE when kind begins a statement that ends with END *)
+  PROCEDURE EndsWithEnd(kind: INTEGER): BOOLEAN;
   BEGIN
+    RETURN (kind = Lexer.ifKeyword) OR (kind = Lexer.caseKeyword)
+      OR (kind = Lexer.whileKeyword) OR (kind = Lexer.forKeyword)
+      OR (kind = Lexer.loopKeyword) OR (kind = Lexer.withKeyword)
+  END EndsWithEnd;
+
+  (* The current token is a name and the next is ";", "." or the end of
+     the text: what ends a procedure or a module, "END P;" *)
+  PROCEDURE AtBlockEndName(VAR p: Parser): BOOLEAN;
+    VAR saved: Parser; kind: INTEGER;
+  BEGIN
+    IF p.current.kind # Lexer.ident THEN RETURN FALSE END;
+    saved := p; Skip(p); kind := p.current.kind; p := saved;
+    RETURN (kind = Lexer.semicolon) OR (kind = Lexer.period) OR (kind = Lexer.eof)
+  END AtBlockEndName;
+
+  (* A statement that does not end in ";" or a stop token (IsStop) is
+     taken to be followed by a missing ";" when a statement can begin
+     there; otherwise what follows it is skipped up to one of them. But a
+     statement that ends with END followed by "P;" or "M." took the END
+     of the procedure or module around it: its own END is missing, and the
+     sequence ends there, so that the block's END is the one read. *)
+  PROCEDURE ParseStatementSeq(VAR p: Parser): SyntaxTree.StatementNode;
+    VAR head, tail, node: SyntaxTree.StatementNode; endsWithEnd: BOOLEAN;
+  BEGIN
+    endsWithEnd := EndsWithEnd(p.current.kind);
     head := ParseStatement(p); tail := head;
-    WHILE p.current.kind = Lexer.semicolon DO
-      Advance(p);
+    LOOP
+      WHILE (p.current.kind # Lexer.semicolon) & ~IsStop(p.current.kind)
+          & ~BeginsStatement(p.current.kind) DO
+        Report(p, "expected ';'"); SkipTo(p, TRUE)
+      END;
+      IF p.current.kind = Lexer.semicolon THEN
+        Advance(p)
+      ELSIF IsStop(p.current.kind) THEN
+        EXIT
+      ELSIF endsWithEnd & AtBlockEndName(p) THEN
+        Report(p, "expected 'END'"); EXIT
+      ELSE
+        Report(p, "expected ';'")
+      END;
+      endsWithEnd := EndsWithEnd(p.current.kind);
       node := ParseStatement(p);
       IF node # NIL THEN
         IF tail = NIL THEN head := node ELSE tail.next := node END;
@@ -1174,58 +1287,63 @@ MODULE Parser;
     tail := procNode
   END ParseProcedureInDeclSeq;
 
+  (* After a declaration that does not end in ";", or text that is not a
+     declaration, the parser skips to the next ";" or stop token (IsStop)
+     and goes on in the same CONST, TYPE or VAR section. The sequence ends
+     at BEGIN, END or the end of the text. *)
   PROCEDURE ParseDeclSeq(VAR p: Parser): SyntaxTree.DeclSeqNode;
     VAR
       constHead, constTail, constNode: SyntaxTree.ConstDeclNode;
       typeHead, typeTail, typeNode: SyntaxTree.TypeDeclNode;
       varHead, varTail, varNode: SyntaxTree.VarDeclNode;
       procHead, procTail: SyntaxTree.ProcDeclNode;
-      line, column: INTEGER;
+      line, column, section: INTEGER;
   BEGIN
     line := p.current.line; column := p.current.column;
     constHead := NIL; constTail := NIL;
     typeHead := NIL; typeTail := NIL;
     varHead := NIL; varTail := NIL;
     procHead := NIL; procTail := NIL;
+    section := Lexer.eof; (* the keyword of the section the parser is in, if any *)
     (* Oberon2.pdf 10 puts every CONST/TYPE/VAR section before the first
        procedure; poc also lets them follow procedures (doc/developer/language-
        extensions.md, "Declarations after procedures"), which -strict
        reports at the section's keyword *)
     LOOP
-      IF (procHead # NIL)
-          & ((p.current.kind = Lexer.constKeyword) OR (p.current.kind = Lexer.typeKeyword)
-             OR (p.current.kind = Lexer.varKeyword)) THEN
-        Diagnostics.NotInReport(p.current.line, p.current.column,
-          "a CONST, TYPE or VAR section after a procedure")
-      END;
-      IF p.current.kind = Lexer.constKeyword THEN
-        Advance(p);
-        WHILE p.current.kind = Lexer.ident DO
-          constNode := ParseConstDecl(p);
-          ExpectToken(p, Lexer.semicolon, "expected ';'");
-          IF constTail = NIL THEN constHead := constNode ELSE constTail.next := constNode END;
-          constTail := constNode
-        END
-      ELSIF p.current.kind = Lexer.typeKeyword THEN
-        Advance(p);
-        WHILE p.current.kind = Lexer.ident DO
-          typeNode := ParseTypeDecl(p);
-          ExpectToken(p, Lexer.semicolon, "expected ';'");
-          IF typeTail = NIL THEN typeHead := typeNode ELSE typeTail.next := typeNode END;
-          typeTail := typeNode
-        END
-      ELSIF p.current.kind = Lexer.varKeyword THEN
-        Advance(p);
-        WHILE (p.current.kind = Lexer.ident) OR (p.current.kind = Lexer.leftBracket) DO
-          varNode := ParseVarDecl(p);
-          ExpectToken(p, Lexer.semicolon, "expected ';'");
-          IF varTail = NIL THEN varHead := varNode ELSE varTail.next := varNode END;
-          varTail := varNode
-        END
+      IF (p.current.kind = Lexer.constKeyword) OR (p.current.kind = Lexer.typeKeyword)
+          OR (p.current.kind = Lexer.varKeyword) THEN
+        IF procHead # NIL THEN
+          Diagnostics.NotInReport(p.current.line, p.current.column,
+            "a CONST, TYPE or VAR section after a procedure")
+        END;
+        section := p.current.kind;
+        Advance(p)
+      ELSIF (section = Lexer.constKeyword) & (p.current.kind = Lexer.ident) THEN
+        constNode := ParseConstDecl(p);
+        ExpectToken(p, Lexer.semicolon, "expected ';'");
+        IF constTail = NIL THEN constHead := constNode ELSE constTail.next := constNode END;
+        constTail := constNode
+      ELSIF (section = Lexer.typeKeyword) & (p.current.kind = Lexer.ident) THEN
+        typeNode := ParseTypeDecl(p);
+        ExpectToken(p, Lexer.semicolon, "expected ';'");
+        IF typeTail = NIL THEN typeHead := typeNode ELSE typeTail.next := typeNode END;
+        typeTail := typeNode
+      ELSIF (section = Lexer.varKeyword)
+          & ((p.current.kind = Lexer.ident) OR (p.current.kind = Lexer.leftBracket)) THEN
+        varNode := ParseVarDecl(p);
+        ExpectToken(p, Lexer.semicolon, "expected ';'");
+        IF varTail = NIL THEN varHead := varNode ELSE varTail.next := varNode END;
+        varTail := varNode
       ELSIF p.current.kind = Lexer.procedureKeyword THEN
+        section := Lexer.eof;
         ParseProcedureInDeclSeq(p, procHead, procTail)
-      ELSE
+      ELSIF (p.current.kind = Lexer.beginKeyword) OR (p.current.kind = Lexer.endKeyword)
+          OR (p.current.kind = Lexer.eof) THEN
         EXIT
+      ELSE
+        Report(p, "expected a declaration, 'BEGIN' or 'END'");
+        SkipTo(p, TRUE);
+        IF p.current.kind = Lexer.semicolon THEN Skip(p) END
       END
     END;
     RETURN SemanticActions.NewDeclSeq(constHead, typeHead, varHead, procHead, line, column)
@@ -1265,7 +1383,8 @@ MODULE Parser;
   BEGIN
     Lexer.InitScanner(p.scanner, text, length);
     Lexer.NextToken(p.scanner, p.current);
-    p.aliases := NIL; p.interfaceText := FALSE; p.pendingFactor := NIL
+    p.aliases := NIL; p.interfaceText := FALSE; p.pendingFactor := NIL;
+    p.recovering := FALSE
   END InitParser;
 
   (* InitParser for the text of a .sym file (ModuleInterface.Mod) *)
@@ -1280,7 +1399,8 @@ MODULE Parser;
       imports: SyntaxTree.ImportNode;
       declarations: SyntaxTree.DeclSeqNode;
       statements: SyntaxTree.StatementNode;
-      line, column: INTEGER;
+      module: SyntaxTree.ModuleNode;
+      line, column, endLine, endColumn: INTEGER;
   BEGIN
     line := p.current.line; column := p.current.column;
     ExpectToken(p, Lexer.moduleKeyword, "expected 'MODULE'");
@@ -1294,19 +1414,23 @@ MODULE Parser;
       Advance(p); statements := ParseStatementSeq(p)
     END;
     statements := WithInitializers(declarations, statements);
+    endLine := 0; endColumn := 0;
+    IF p.current.kind = Lexer.endKeyword THEN
+      endLine := p.current.line; endColumn := p.current.column
+    END;
     ExpectToken(p, Lexer.endKeyword, "expected 'END'");
     ExpectIdent(p, endName);
     (* The module ends at its period, and nothing after it is read: an
        Oberon system text keeps its fonts and other data there (s3's
        ethUnicode.Mod), and Oberon compilers, voc among them, stop at
        the period. *)
-    IF p.current.kind # Lexer.period THEN
-      Diagnostics.Error(p.current.line, p.current.column, "expected '.'")
-    END;
+    IF p.current.kind # Lexer.period THEN Report(p, "expected '.'") END;
     IF endName # name THEN
       ReportEndName(line, column, "module END identifier does not match its name", endName, name)
     END;
-    RETURN SemanticActions.NewModule(name, imports, declarations, statements, endName, line, column)
+    module := SemanticActions.NewModule(name, imports, declarations, statements, endName, line, column);
+    module.endLine := endLine; module.endColumn := endColumn;
+    RETURN module
   END ParseModule;
 
   (* A module's name and import list, and nothing after them: what poc keeps

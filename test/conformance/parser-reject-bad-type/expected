@@ -1,3 +1,2 @@
 bad-type.mod:2:9: error: expected a type
-bad-type.mod:3:1: error: expected ';'
-2 error(s)
+1 error(s)

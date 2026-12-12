@@ -130,6 +130,15 @@ MODULE SemanticActions;
      without creating that cycle, so it supplies the actual adapter. *)
   TYPE ParseModuleProc* = PROCEDURE(buffer: Lexer.CharBuffer; length: LONGINT): SyntaxTree.ModuleNode;
 
+  (* recordUse's, below *)
+  TYPE UseHook* = PROCEDURE (line, column: INTEGER; qualifier, name: Names.Name;
+                             module, obj: SymbolTable.Object);
+
+  (* recordMember's, below: what it is called for *)
+  CONST memberUse* = 0; memberDecl* = 1; memberForward* = 2;
+  TYPE MemberHook* = PROCEDURE (line, column, what: INTEGER; rec: Types.RecordType;
+                                field: Types.Field; method: Types.Method);
+
   (* Phase 11 D17: a record field whose initializer is still to be checked,
      in the scope its record was declared in *)
   TYPE
@@ -178,6 +187,28 @@ MODULE SemanticActions;
        "not exported"), so a caller's own generic "undeclared identifier"
        does not pile a second, less precise error on the same position. *)
     lookupDiagnosed: BOOLEAN;
+    (* -index (src/driver/llvm/NameIndex.Mod): while it is not NIL,
+       FindQualified calls it with each name it finds, where the name was
+       used, its qualifier and name as written, the import the qualifier
+       names (NIL for no qualifier) and what the name refers to. The
+       position is the construct's, where the name is or some way before
+       it (a WITH guard's is its WITH). Its calls while importDepth > 0
+       are an imported module's. *)
+    recordUse*: UseHook;
+    (* -index, as recordUse, for the members of records: while it is not
+       NIL, it is called with each field and each type-bound procedure
+       declared (memberDecl; a type-bound procedure's forward declaration,
+       memberForward), at its name, and each one a designator's selector
+       or a record literal names (memberUse), at the selector's "." or
+       the literal's field name. rec is the record it was found in, field
+       or method the member (the other NIL). *)
+    recordMember*: MemberHook;
+    (* how many imported modules' .sym files ResolveImport is checking,
+       one inside another; 0 while the module named is checked. A count,
+       not the hooks saved in ResolveImport's frame: two more locals there
+       made poc compiling itself for VAX/VMS take 0.8 MB more, the
+       collector finding more in the deeper frames. *)
+    importDepth-: INTEGER;
     (* Phase 12 step 2e: the scope of an import that was not found. The
        name is still declared, with this empty scope, so that its uses are
        not each reported again ("not an imported module") after the error
@@ -263,7 +294,9 @@ MODULE SemanticActions;
   BEGIN
     what := "";
     IF qualifier # NIL THEN Diagnostics.AppendText(what, qualifier^); Diagnostics.AppendText(what, ".") END;
-    Diagnostics.AppendText(what, name^);
+    (* no name: the parser's placeholder after a parse error, met only by
+       poc -check -index's silent check (PLAN.md item 25, step 3d) *)
+    IF name # NIL THEN Diagnostics.AppendText(what, name^) END;
     Diagnostics.ErrorAbout(line, column, message, what)
   END ReportQualified;
 
@@ -288,6 +321,7 @@ MODULE SemanticActions;
     IF qualifier = NIL THEN
       obj := SymbolTable.Find(scope, name);
       NoteExtensionName(obj, qualifier, name, line, column);
+      IF (recordUse # NIL) & (obj # NIL) THEN recordUse(line, column, qualifier, name, NIL, obj) END;
       RETURN obj
     END;
     modObj := SymbolTable.Find(scope, qualifier);
@@ -311,6 +345,7 @@ MODULE SemanticActions;
       RETURN NIL
     END;
     NoteExtensionName(obj, qualifier, name, line, column);
+    IF (recordUse # NIL) & (obj # NIL) THEN recordUse(line, column, qualifier, name, modObj, obj) END;
     RETURN obj
   END FindQualified;
 
@@ -520,7 +555,7 @@ MODULE SemanticActions;
     VAR t: SyntaxTree.RecordTypeNode;
   BEGIN
     NEW(t); t.baseType := baseType; t.fields := fields;
-    t.line := line; t.column := column;
+    t.line := line; t.column := column; t.endLine := 0; t.endColumn := 0;
     RETURN t
   END NewRecordType;
 
@@ -819,7 +854,7 @@ MODULE SemanticActions;
     NEW(m);
     m.name := name; m.imports := imports; m.declarations := declarations;
     m.statements := statements; m.endName := endName;
-    m.line := line; m.column := column;
+    m.line := line; m.column := column; m.endLine := 0; m.endColumn := 0;
     RETURN m
   END NewModule;
 
@@ -1150,6 +1185,7 @@ MODULE SemanticActions;
                                       idents.exportMark = SyntaxTree.exportReadOnly,
                                       idents.line, idents.column);
         addedField.fieldList := fieldList;
+        IF recordMember # NIL THEN recordMember(idents.line, idents.column, memberDecl, rec, addedField, NIL) END;
         IF fieldList.initializerLine # 0 THEN
           (* Phase 11 D17: this field's own copy of the initializer; none
              in a .sym file ("f: T := ..") *)
@@ -1996,7 +2032,7 @@ MODULE SemanticActions;
       method: Types.Method;
       rec, fieldOwner: Types.RecordType;
       methodOwner: Types.RecordType;
-      methodName: Names.Name;
+      methodName: Names.Name; methodLine, methodColumn: INTEGER;
       idx: SyntaxTree.ExprNode;
       idxType: Types.Type; indexValue: Types.Value;
       ptr: Types.PointerType;
@@ -2077,6 +2113,7 @@ MODULE SemanticActions;
                 Diagnostics.ErrorAbout(sel.line, sel.column, "field is not exported by its module", sel.name^);
                 t := Types.Undefined
               ELSE
+                IF recordMember # NIL THEN recordMember(sel.line, sel.column, memberUse, rec, field, NIL) END;
                 t := field.type;
                 readOnly := readOnly OR (field.readOnly & ~IsLocalRecord(fieldOwner))
               END
@@ -2099,8 +2136,9 @@ MODULE SemanticActions;
                   Diagnostics.ErrorAbout(sel.line, sel.column,
                     "a read-only record cannot be the VAR receiver of a type-bound procedure", sel.name^)
                 END;
+                IF recordMember # NIL THEN recordMember(sel.line, sel.column, memberUse, rec, NIL, method) END;
                 t := method.procType; readOnly := TRUE; boundProc := TRUE;
-                methodOwner := rec; methodName := sel.name
+                methodOwner := rec; methodName := sel.name; methodLine := sel.line; methodColumn := sel.column
               END
             END
           END
@@ -2146,6 +2184,10 @@ MODULE SemanticActions;
                 "'^' has no base-type type-bound procedure to dispatch to");
               t := Types.Undefined
             ELSE
+              (* the name before the "^" is the base type's procedure *)
+              IF recordMember # NIL THEN
+                recordMember(methodLine, methodColumn, memberUse, methodOwner.baseType(Types.RecordType), NIL, method)
+              END;
               t := method.procType; boundProc := TRUE
             END;
             methodOwner := NIL
@@ -3076,6 +3118,7 @@ MODULE SemanticActions;
             Diagnostics.ErrorAbout(el.line, el.column, "this field is given twice in the literal", el.field^);
             CheckLiteralElement(scope, el, field.type)
           ELSE
+            IF (recordMember # NIL) & ~lit.fromInterface THEN recordMember(el.line, el.column, memberUse, rec, field, NIL) END;
             CheckLiteralElement(scope, el, field.type)
           END
         END;
@@ -3732,6 +3775,7 @@ MODULE SemanticActions;
     VAR obj: SymbolTable.Object; ptr: Types.PointerType;
   BEGIN
     obj := SymbolTable.Find(scope, r.typeName);
+    IF (recordUse # NIL) & (obj # NIL) THEN recordUse(r.line, r.column, NIL, r.typeName, NIL, obj) END;
     IF (obj = NIL) OR (obj.class # SymbolTable.typeClass) THEN
       Diagnostics.Error(r.line, r.column, "receiver type must be a declared type");
       receiverType := Types.Undefined;
@@ -4021,7 +4065,8 @@ MODULE SemanticActions;
           IF d.isForward THEN
             unused := CheckOverride(owner, d.name.name, pt, d.receiver.isVar, exported, d.line, d.column);
             method := Types.AddMethod(owner, d.name.name, pt, d.receiver.isVar, exported, TRUE,
-                                       d.receiver.typeName, d.line, d.column)
+                                       d.receiver.typeName, d.line, d.column);
+            IF recordMember # NIL THEN recordMember(d.name.line, d.name.column, memberForward, owner, NIL, method) END
           ELSE
             (* owner's *own* list only: FindMethod's walk up the base
                chain would find an *imported* base's forward-declared
@@ -4042,6 +4087,7 @@ MODULE SemanticActions;
               method := Types.AddMethod(owner, d.name.name, pt, d.receiver.isVar, exported, FALSE,
                                          d.receiver.typeName, d.line, d.column)
             END;
+            IF recordMember # NIL THEN recordMember(d.name.line, d.name.column, memberDecl, owner, NIL, method) END;
             CheckProcedureBody(d, scope, receiverType, pt)
           END
         END
@@ -4581,7 +4627,9 @@ MODULE SemanticActions;
           ModuleInterface.SymFileName(imp.moduleName^, symName);
           COPY(symName, Diagnostics.fileName);
           NEW(chain); chain.name := imp.moduleName; chain.next := resolving;
+          INC(importDepth);
           impScope := CheckModuleBody(impModule, parseModule, chain, cache);
+          DEC(importDepth);
           Diagnostics.strict := savedStrict;
           COPY(savedFileName, Diagnostics.fileName);
           AddLoadedModule(cache, imp.moduleName, impScope);
@@ -4631,4 +4679,6 @@ MODULE SemanticActions;
     RETURN CheckModuleBody(module, parseModule, NIL, cache)
   END CheckModule;
 
+BEGIN
+  recordUse := NIL; recordMember := NIL; importDepth := 0
 END SemanticActions.

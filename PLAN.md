@@ -1369,6 +1369,227 @@ Those done while Phase 18 was current, 5-7, are in
       MSYS2); whether a Windows host joins the gate or runs separately,
       as rackhir does.
 
+25. `poc -check -index`, a name index for pocls (the user, 2026-12-11;
+    pocls's `PLAN.md`, phase B, where it was designed). pocls, a
+    language server for Oberon-2 that runs poc, needs to know what each
+    name refers to and where each procedure ends; poc records neither.
+    Done on the `pocls` branch, in its own worktree, and merged into
+    `main` on 2026-12-11 (steps 1 to 4 and 2b).
+    - **Step 1, declarations, uses and ranges** (done on the branch,
+      merged). Two hooks, `SymbolTable.recordInsert` and
+      `SemanticActions.recordUse`, NIL but under `-index`, are set by
+      `src/driver/llvm/NameIndex.Mod`, which writes the index after the
+      check (reference-guide.md, section 8, "The name index"), leaving
+      out what they are called with while an import's `.sym` is checked
+      (`SemanticActions.importDepth`): only the module named is indexed.
+      (Saving the hooks in `ResolveImport`'s frame instead cost 0.8 MB in
+      `poc-memory.sh`'s compile of `Poc.Mod`: the collector, scanning
+      the deeper frames, kept more.)
+      `src/driver/no-llvm/NameIndex.Mod` leaves `-index` out of poc for
+      VAX/VMS, which pocls does not run on. Fixture
+      `test/conformance/poc-index`. Without `-index` a check costs one
+      test of each hook at each declaration and lookup.
+    - **Step 2, fields and type-bound procedures** (done on the branch,
+      merged): a field's and a type-bound procedure's
+      declaration, with the path of its record (`RecordTypeDesc.initPath`),
+      each use of one (`x.f`, `x.P()`, `x.P^`, a record literal's field)
+      by its declaration or, imported, `M.record.name`, the receiver's
+      type name as a use, and a type-bound procedure's forward
+      declaration as a use of its body. A third hook,
+      `SemanticActions.recordMember`, called from the selector's check,
+      `PopulateRecordFields`, `ResolveProcDecl` and the record literal's
+      check. The gate passed on atla, cymoril, artos and alerik
+      (2026-12-11). On the VAX/VMS guest (2026-12-11), main (352161ea)
+      against the branch, alternated A B B A A B, CPU time: poc compiling
+      itself 126.9, 115.4 and 149.2 s before, 128.0, 115.9 and 138.4 s
+      after; the 400-function module 19.2, 17.7 and 24.1 s before, 19.8,
+      18.7 and 20.6 s after (the guest's load moves single runs more than
+      the change). Virtual peak compiling poc was 28,492 pages before and
+      28,685 after, every run; for the 400-function module 20,282 before
+      and 24,067 after, every run. That step is not data the branch keeps:
+      with `POC_MEMORY_CENSUS` set, A B A B, the peaks were 20,795 and
+      20,801 pages, the heap 7,172,568 bytes for both, the live data at
+      "every module checked" the same (2,900,160 bytes), and at the end the
+      branch had less (1,158,400 against 1,317,216). As in step 1, the
+      peak follows when the collections fall.
+    - **Step 3, parser recovery** (built on the branch 2026-12-11; the
+      gate passed on atla, cymoril, artos and alerik; measured on the
+      VAX/VMS guest, below). Before it, a parse error gave no index, since `Check` ran
+      `CheckModule` only when `ParseModule` reported nothing, and one
+      mistake gave a cascade: in `poc-index`'s `Unparsed.mod`, a `;`
+      missing after `VAR a: INTEGER` gave ten messages, because
+      `ExpectToken` and `ExpectIdent` always advanced. Now it gives one,
+      and an index. As built, in `Parser.Mod`:
+      - **a. A token that begins or ends a construct is kept.** On a
+        mismatch, `ExpectToken` and `ExpectIdent` report the error and
+        skip the token only when it neither ends a construct (`IsStop`:
+        `BEGIN`, `END`, `PROCEDURE`, `CONST`, `TYPE`, `VAR`, `IMPORT`,
+        `ELSE`, `ELSIF`, `UNTIL`, `|`, end of file) nor begins a statement
+        (`BeginsStatement`: a name, `IF`, `CASE`, `WHILE`, `REPEAT`,
+        `FOR`, `LOOP`, `WITH`, `EXIT`, `RETURN`). This differs from the
+        design, which kept stop tokens only: a missing `THEN` or `;`
+        before a name lost the name. And after skipping a stray token,
+        `ExpectToken` takes the token it expected if it comes next, so
+        `x: INTEGER );` is one mistake, not two. `ParseFactor` and
+        `ParseType` report without advancing.
+      - **b. Sync points.** `ParseStatementSeq`: after a statement, a
+        token that is neither `;`, a stop token nor the start of a
+        statement is reported ("expected ';'") and skipped with the rest
+        up to a `;` or a stop token (`SkipTo`); one that starts a
+        statement is reported and read as one. An IF, CASE, WHILE, FOR,
+        LOOP or WITH whose `END` is missing took the block's `END` as its
+        own, and the block's name then read as a statement; now, when a
+        name followed by `;`, `.` or end of file comes where a statement
+        of one of these ended (`EndsWithEnd`, `AtBlockEndName`, which
+        peeks one token by copying the `Parser`, as
+        `TryParseGuardSelector` does), it reports "expected 'END'" there
+        and ends the sequence. `ParseDeclSeq` is one loop now, with the
+        section it is in: a token that is not a declaration where one can
+        be is reported ("expected a declaration, 'BEGIN' or 'END'") and
+        skipped up to and past a `;`, or to a stop token, so text between
+        procedures does not end the module. The design put that last in
+        `ParseModule`; in `ParseDeclSeq` it works in a procedure's
+        declarations too. `SkipTo` always consumes a token unless it is
+        at a stop token, so no loop runs forever.
+      - **c. One message per mistake**, by a flag, not by place as
+        designed: `Report` reports only when `Parser.recovering` is
+        FALSE, then sets it; only taking an expected token (`Advance`)
+        clears it, skipping (`Skip`) does not. A run of "expected"
+        messages while nothing is taken is one message. ORP's
+        `ORS.Mark` does it by place; a flag needed no positions kept.
+      - **d. The check after a parse error, under `-index` only, and
+        silent** (a change from the design, which had the checker report
+        nothing about a placeholder: finding every such message would
+        have meant reading the front end). `Check` runs `CheckModule`
+        after a parse error when `-index` is given, with
+        `Diagnostics.silent` set: the checker's errors and notes are
+        counted, as its own tests of `errorCount` need, but not printed,
+        and `Check` puts the count back to the parse errors'. Without
+        `-index` poc stops after a parse error as before. Where the
+        parser expected a name and found none it now gives
+        `Names.missing` ("?", which no identifier is) in place of NIL,
+        and `ParseType`'s placeholder type is named so too: NIL names
+        made the checker trap at five places the fuzz test found
+        (`ReportQualified`, `SymbolTable`'s "already declared", a field's
+        init path, the import of a module with no name, a selector's
+        "undeclared field"), and NIL stays "no name" as decided
+        (`Names.Mod`). `NameIndex` writes nothing for `Names.missing`.
+      - **Tests.** Fixture `parser-recovery`: a missing `;` between
+        declarations, between statements and before `BEGIN`, an IF with
+        no `END` in a procedure followed by another, a missing `THEN`,
+        stray tokens in a declaration and in a statement, and text
+        between procedures; one message each, and with `-index` the uses
+        after the mistake are indexed. `tools/parse-fuzz` (not in `make
+        check`): for each token of the files given (each Nth, with
+        `-step`), the token deleted, or a stray `;`, `END` or `)` put
+        before it; `poc -check -index` must end with status 0 or 1 within
+        a time limit. On every 17th token of the 795 `.mod` files under
+        `test/conformance` (2026-12-11), 81,888 runs, 2 failed, both
+        bugs of the checker that a module that parses reaches too:
+        bugs 48 and 49 under "Ongoing bug fixing", since fixed on main.
+        After main was merged, on the 798 files, 82,008 runs, 0 failed
+        (2026-12-11). The expected output of four fixtures
+        changed, each to fewer messages, its first message the same:
+        `parser-reject-bad-type`, `parser-reject-missing-end`,
+        `parser-reject-unnamed-end` (`stray-tokens.mod`,
+        `byte-order-mark.mod`) and `poc-index` (`Unparsed.mod`, now with
+        an index). The design expected three more to change
+        (`semantic-reject-call-of-result`,
+        `semantic-reject-field-initializers`,
+        `semantic-reject-mid-chain-guard-not-type`); they did not.
+        `poc.1` and the reference guide say a module that does not parse
+        has an index of what parsed.
+      - **VAX/VMS.** This is in the front end, so in the VMS image: a
+        BOOLEAN in `Parser`, the procedures above, and on the path
+        without errors one `EndsWithEnd` test per statement, the rest
+        only after a mismatch. Measured on the guest (2026-12-11), the
+        branch before step 3 (ea7ccf6a, A) against it (B), A B B A A B:
+        `POC.EXE` 2,366 blocks before, 2,371 after (+5, about 2.5 KB).
+        CPU for poc compiling itself (BUILDVIAOBJ's arguments, 45 objects
+        each run): A 115.6, 153.4, 129.6 s; B 118.3, 124.1, 118.6 s. The
+        400-function module: A 18.6, 23.2, 19.8 s; B 19.3, 24.3, 19.0 s.
+        The guest's load moves one run more than the change does; the
+        medians are no worse after. Virtual peak, every run: 28,938
+        pages before and 29,143 after compiling poc (+205), 24,067 and
+        24,072 for the 400-function module, 8,874 and 8,878 for hello.
+        As in steps 1 and 2 the peak follows when the collections fall.
+      - **To decide.** Whether d is for everyone later, once the fuzz
+        test has run clean for a while: then `poc -check` would report
+        semantic errors after a parse error too, and every one of them
+        would have to be worth reading. Until then the check after a
+        parse error stays silent.
+    - **Also in the merge.** The feature was complete for main with
+      steps 1 to 3 and these two, both small:
+      - **Step 4, a module's and a record's `END`** in the index, as a
+        procedure's is (`range`), for pocls's outline (built on the
+        branch 2026-12-11; the gate passed on atla, cymoril, artos and
+        alerik; measured on the VAX/VMS guest, below).
+        `RecordTypeNodeDesc` and `ModuleNodeDesc` have `endLine` and
+        `endColumn`, their `END`, set by the parser only when the `END`
+        is there (0 when a parse error left it out). `NameIndex` writes,
+        after the procedures' `range` lines, the module's, at its
+        `MODULE`, and one at each type, variable or field declared with
+        a record written there, `RECORD`, `POINTER TO RECORD` or `ARRAY
+        n OF RECORD` (`RecordOf`), to the record's `END`; the index stays
+        format 1. Fixture `poc-index`: `Ranges.mod`, and `Unfinished.mod`,
+        a record with no `END`; `parser-recovery`'s indexes gain the
+        module's range. On the VAX/VMS guest (2026-12-11), the branch
+        before it (5b943b09, A) against step 2b (3a21bd40, B, which on
+        VMS is step 4: 2b is the LLVM driver's), A B B A A B: `POC.EXE`
+        2,374 blocks before, 2,375 after (+1). CPU for poc compiling
+        itself (45 objects): A 104.8, 140.7, 123.7 s; B 108.0, 110.8,
+        112.2 s. The 400-function module: A 17.21, 21.87, 18.07 s; B
+        17.49, 22.72, 17.03 s. Hello: 0.17-0.65 s against 0.35-0.53 s.
+        No slower; the guest's load moves single runs more. Virtual
+        peak: compiling poc 29,662 pages before, 28,586 after; hello
+        8,881 and 8,882; the 400-function module 20,295 before and
+        24,075 after (step 3's 24,072), which has no `RECORD`, so the
+        step adds only the module node's 8 bytes there. With
+        `POC_MEMORY_CENSUS`, A B A B, its peaks were 20,808 and 20,809
+        pages, the heap 7,172,602 bytes for both, the live data with
+        every module checked 2,044,868 and 2,044,916 bytes (+48), and at
+        the end B had less (1,085,696 bytes in 15,524 blocks against
+        1,131,184 in 16,871). As in steps 1 to 3, the peak follows when
+        the collections fall.
+      - **Step 2b, which procedure overrides which**: a type-bound
+        procedure's declaration names the one it overrides, as `decl ...
+        overrides target`, for pocls to rename a type-bound procedure
+        (built on the branch 2026-12-11; the gate passed on atla,
+        cymoril, artos and alerik). `NameIndex` finds it when it writes
+        the index, as `SemanticActions.CheckOverride` does
+        (`Types.FindOverridable` from the receiver's base record, with
+        the module's name), so the checker is unchanged: `target` is
+        `@L:C` for one declared in the module, `M.record.name` for an
+        import's, `-` for an imported record without a path. The index
+        is format 2 (`poc-index 2`), so that pocls knows a type-bound
+        procedure without `overrides` overrides nothing. `NameIndex` is
+        in the LLVM driver only, not in the VAX/VMS image, so there is
+        nothing to measure there. Fixture `poc-index`: `Members.mod`
+        overrides `Lib`'s `Show`, and a type in a procedure overrides
+        `Members`'s own `Size` and `Show`.
+    - **Measure** with `tools/bench/poc-memory.sh`, on the host and the
+      VAX/VMS guest, that a plain check is no bigger or slower than
+      before step 1. On atla (2026-12-11), three runs each, alternated:
+      all of poc 16.5-16.6 MB before, 16.4-17.1 MB after; `Poc` alone
+      14.5-15.4 MB before, 14.7-14.8 MB after. The gate passed on atla,
+      cymoril, artos and alerik. On the VAX/VMS guest (2026-12-11),
+      main (352161ea) against the branch (5d7cc63a), alternated: poc
+      compiling itself (BUILDVIAOBJ's arguments) took 106.2 s before and
+      105.9 s after (medians of three), the 400-function module 16.12 s
+      and 16.65 s (the last pair; the guest was busy for the others).
+      Virtual peak was 28,492 pages before and 28,985 after, every run.
+      Those 493 pages are not data the branch keeps: with
+      `POC_MEMORY_CENSUS` set, it had about 3 KB less live data at each of
+      the 45 censuses, but its heap grew one step more during the check
+      (8,201,596 bytes against 7,819,436), and at the end of the run it
+      was 16 KB larger.
+      Turning the census on alone moved the peaks to 28,971 and 29,009
+      pages. The collector grows to twice the live data at whichever
+      collection leaves under a third free, so the peak depends on when
+      the collections fall, not on what the branch keeps. On cymoril the
+      census of all of poc is the same before and after, but for the
+      version string's 9 bytes.
+
 ## Open design questions
 
 None at present.
