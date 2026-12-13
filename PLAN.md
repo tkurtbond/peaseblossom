@@ -590,7 +590,17 @@ inventory):
 Record and array literals, candidate 1 here until 2026-10-02 (Phase 11
 A24, moved here 2026-09-26), are Phase 14 now.
 
-1. **Slices of one-dimensional arrays** (`000-todo.org`).
+1. **Slices of one-dimensional arrays** (`000-todo.org`). Surveyed
+   2026-12-13 (`doc/research/slices-survey.md`): no Oberon slices an
+   ordinary array (Active Oberon's ranges are on its math arrays only);
+   Modula-3's `SUBARRAY`, Ada's slices and Free Pascal's open-array
+   actuals are views, not copies, and need equal lengths where a slice is
+   a target. Its section 6 proposes S1-S9: `a[lo..hi]`, inclusive, open
+   ends; a writable-if-the-base-is view typed `ARRAY OF T`, from 0;
+   wherever an open array may go and as a target of equal length; overlap
+   as through a copy (the VAX's forward `MOVC3` pieces must go backward);
+   bounds always checked, an empty slice allowed; the first dimension
+   only. **Undecided.**
 2. *voc's read-only parameters, `x-`*, were candidate 2 here until
    2026-10-05, when they were adopted and moved to "Ongoing language
    enhancements", to be done now.
