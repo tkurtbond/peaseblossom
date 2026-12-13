@@ -737,9 +737,13 @@ A24, moved here 2026-09-26), are Phase 14 now.
    multi-dimensional `++` (along the first dimension, element types
    identical); how it meets candidate 3 (which also decides whether a
    character array's 0X matters) and candidate 1 (slices). `-strict`
-   rejects both. Undecided; a survey of other dialects (Active Oberon,
-   Oberon+, Component Pascal's `+` on strings, Modula-2 and -3) comes
-   first.
+   rejects both. Undecided. The dialect survey was done 2026-12-13
+   (`doc/research/concatenation-survey.md`): only Component Pascal
+   (BlackBox) and Oberon+ concatenate non-constant `CHAR` arrays, with
+   `+` (oo2c and ISO Modula-2 fold constants only; voc, obc, Active
+   Oberon and Oberon-07 have none); no Oberon has array concatenation.
+   Its section 6 proposes answers C1-C7 for the list above, to be
+   decided with the user.
 
 **Exit gate**: every candidate has a recorded decision; each adopted one has
 fixtures, is rejected by `-strict`, and passes `make check` on Linux and the
