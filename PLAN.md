@@ -625,7 +625,20 @@ A24, moved here 2026-09-26), are Phase 14 now.
    2026-10-05, when they were adopted and moved to "Ongoing language
    enhancements", to be done now.
 3. **The terminator-based `ARRAY OF CHAR` assignment rule** (`000-todo.org`;
-   decided against in Phase 11 A21, to reconsider).
+   decided against in Phase 11 A21, to reconsider). Surveyed 2026-12-13
+   (`doc/research/terminator-assignment-survey.md`): Component Pascal
+   applies it only to strings, a character array becoming one only through
+   `a$`; Oberon+ and OfrontPlus's Oberon-07 mode apply it to every `CHAR`
+   array, voc, OBNC and poc never; the two rules differ on programs poc
+   takes today (the bytes after the 0X, an unterminated source), and
+   candidate 8's `v := s + ""` is already the rule. Its section 6 proposes
+   T1-T7: A21 unchanged for a bare array, and a string (constant or `+`
+   result) into any `CHAR` array, open and slices included, trapping 9
+   as C4. `COPY` already is the rule but truncates instead of trapping
+   (point 4.6). Component Pascal's `a$` is out, a legal VMS identifier
+   (the user, 2026-12-13); a predeclared `STR(a)` is T2, and the
+   recommended T2' adds no expression, a checked copy being `v := s +
+   ""`; undecided.
 4. **`QUOT(x, y)` and `REM(x, y)`**, truncated integer division and its
    remainder (the user, 2026-10-05): Ada's `/` and `rem`, C's `/` and `%`,
    beside the floor `DIV` and `MOD`, as predeclared function procedures
