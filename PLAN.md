@@ -692,17 +692,54 @@ A24, moved here 2026-09-26), are Phase 14 now.
    day (`doc/developer/tasks.md`; "Ongoing library enhancements", 5;
    `language-extensions.md`, "Tasks"). **Undecided**: a heap re-entry
    trap on LLVM like the VAX's trap 15.
-8. **Concatenation operators `++` and `+++`** (`000-todo.org`; added
-   2026-12-03): `++` concatenates strings (arrays of characters), each
-   piece stopping at its 0X; `+++` concatenates arrays, always copying
-   each whole, arrays of characters included. To decide: where the result
-   lives (a value of what length, and whether it may be assigned only to a
-   variable long enough, or passed as an open-array value parameter), how
-   it meets the array assignment rule and candidate 3 (which also decides
-   whether a character array's 0X matters), and constant folding of
-   string constants. Undecided; a survey of other dialects (Active
-   Oberon, Oberon+, Component Pascal's `+` on strings, Modula-2 and -3)
-   comes first.
+8. **Concatenation operators `+` and `++`** (`000-todo.org`; added
+   2026-12-03 as `++` and `+++`; the symbols changed with the user
+   2026-12-13): `+` concatenates strings (arrays of characters, string
+   constants, perhaps `CHAR` values), each piece stopping at its 0X (an
+   array without one read to its end, as `COPY` does) and the result
+   always 0X-terminated; `++` concatenates arrays, always copying each
+   whole, arrays of characters included.
+   **Symbols.** `+` on strings is Component Pascal's, Pascal's and ISO
+   Modula-2's (for constants), and is an error on arrays of characters
+   now, so nothing changes meaning; `++` is Haskell's, Erlang's and
+   Elixir's list append. A run of `+` is free: Oberon-2 allows a sign only
+   at the start of a SimpleExpression, so `++` never occurs in a valid
+   program today. `+++` was dropped as too easy to misread beside `++`.
+   Ruled out: Component Pascal's `a$` (`$` is an identifier character in
+   poc, A25), `||` (ambiguous with an empty `CASE` arm: `x := a || 2:`),
+   `&`/`&&` (AND). The cost: `+` on arrays can never mean element-wise
+   addition.
+   **Tiers**, each building on the one before:
+   (a) *Constant folding*: `CONST banner = "poc " + version + 0AX;`, and
+   `++` on structured constants (`Vector{1, 2} ++ Vector{3}`). Lexer,
+   Parser (one more AddOperator), SemanticActions, ConstantEvaluator;
+   the result is an ordinary string or structured constant, so the
+   `.sym` file and both back ends are unchanged. About a day.
+   (b) *Right side of an assignment*: `s := a + b + c`, `s := s + t`,
+   `v := x ++ y`. Each operand copied straight into the destination, no
+   temporaries (LLVM loops or `memcpy`; the VAX's `LOCC` and `MOVC3`,
+   within R0-R5). `++` of fixed arrays has type `ARRAY m+n OF T`, under
+   A21's rule unchanged (compile-time error, or trap 9 from an open
+   source). A few days per back end.
+   (c) *A general expression*: `Out.String(a + b)`, a comparison operand,
+   an `ARRAY OF CHAR` value or `x-` actual. Needs a temporary of a
+   run-time length when an operand is open: candidate 6's machinery
+   (LLVM dynamic `alloca` with `stacksave`/`stackrestore` in loops, an SP
+   adjustment on the VAX), with its stack-exhaustion risk; the entry-block
+   slots of record and array literals do not cover it. A week or two
+   over both back ends; decide with candidate 6.
+   **To decide**: a string result too long for its destination (trap 9
+   as an open-array assignment, leaving truncation to `COPY`, or
+   truncate); aliasing (`s := s + t` is safe, `s := t + s` and `s := s
+   ++ s` need a temporary or are refused); whether `+` takes `CHAR`
+   values (`s + ch`); `++` on string constants, which index as `ARRAY m+1
+   OF CHAR`, so `"ab" ++ "cd"` would be 6 characters with a 0X inside;
+   multi-dimensional `++` (along the first dimension, element types
+   identical); how it meets candidate 3 (which also decides whether a
+   character array's 0X matters) and candidate 1 (slices). `-strict`
+   rejects both. Undecided; a survey of other dialects (Active Oberon,
+   Oberon+, Component Pascal's `+` on strings, Modula-2 and -3) comes
+   first.
 
 **Exit gate**: every candidate has a recorded decision; each adopted one has
 fixtures, is rejected by `-strict`, and passes `make check` on Linux and the
