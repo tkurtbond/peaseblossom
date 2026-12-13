@@ -234,7 +234,7 @@ Open, for Phase 14 (PLAN.md), a phase of its own since 2026-10-02 (user); before
 ** DONE Underscores and dollarsigns in names.  (Useful for VMS.)
 Decided 2026-09-26 (user): both, anywhere a letter may be, first included; -strict rejects them.  A first verdict the same day took neither (a routine's VMS name goes in a linkage-name string), reversed because STARLET's values and fields (SS$_NORMAL, DSC$W_LENGTH) need their names in a module of constants.  (doc/history/phase-11-inventory.md A25; doc/developer/language-extensions.md.)
 ** TODO Slices for one dimensional arrays.
-Open, for Phase 19 (candidate 1, PLAN.md). Surveyed 2026-12-13 (doc/research/slices-survey.md, proposal S1-S9); undecided.
+Adopted 2026-12-13 (Phase 19 candidate 1, PLAN.md: S1-S9 of doc/research/slices-survey.md); not implemented.
 ** DONE Unsigned types.
 Done 2026-10-14 (Phase 19 candidate 5, released in Peaseblossom 0.6.0) as SYSTEM.CARD8, CARD16, CARD32, CARD64 and SYSTEM.CARD (as wide as ADDRESS) rather than UINT8..UINT64: a family apart from the signed integers, arithmetic wraps, comparison, DIV and MOD unsigned; the VAX backend has them too (Phase 17).  doc/developer/language-extensions.md, "Unsigned integer types".  Original note follows.
 SYSTEM.UINT8, UINT16, UINT32, UINT64.  These silently wrap going both directions.

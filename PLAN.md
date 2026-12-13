@@ -600,7 +600,27 @@ A24, moved here 2026-09-26), are Phase 14 now.
    wherever an open array may go and as a target of equal length; overlap
    as through a copy (the VAX's forward `MOVC3` pieces must go backward);
    bounds always checked, an empty slice allowed; the first dimension
-   only. **Undecided.**
+   only. **Adopted 2026-12-13** with the user, S1-S9 whole. S1:
+   `a[lo..hi]`, inclusive, `a[lo..]` and `a[..hi]`, no step or `*`, a
+   range only as the last element of an index list. S2: a view of type
+   `ARRAY OF T` (inner dimensions kept), indexed from 0, length `hi - lo
+   + 1`, writable if `a` is; no slice variables; `LEN` constant when the
+   bounds are. S3: wherever an open-array designator may go (value,
+   `VAR`, `x-`, `["C"]` and `["VMS"]` actuals, `LEN`, indexing, an A21
+   source, `COPY`'s source and destination, `+` and `++` operands and
+   targets) and as an assignment target. S4: a target slice needs a
+   source of equal length (trap 9; a compile-time error when both are
+   constant), except a string source, which follows C4 (fits with its
+   0X, the rest untouched). S5: overlap as through a copy; the VAX's
+   `MoveCounted` moves backward when the destination starts after the
+   source (or calls `POC_MOVE`); two slices of one array as `VAR` actuals
+   are allowed. S6: `0 <= lo`, `hi < LEN(a)`, `lo <= hi + 1`, always
+   checked, trap 2; an empty slice allowed, constant bounds with `hi < lo
+   - 1` an error; a fixture with a zero-length open array wherever one is
+   taken. S7: the first dimension of the indexed array only; `p[lo..hi]`
+   dereferences. S8: a slice of a string constant is a read-only view,
+   not folded. S9: `-strict` rejects it; no `.sym` change. Not
+   implemented.
 2. *voc's read-only parameters, `x-`*, were candidate 2 here until
    2026-10-05, when they were adopted and moved to "Ongoing language
    enhancements", to be done now.
@@ -754,9 +774,10 @@ A24, moved here 2026-09-26), are Phase 14 now.
    error, or trap 9 from an open source), a run-time length otherwise,
    with C3's temporaries; no string constants and no single elements as
    operands at first; `++` on structured constants folds. C7: `-strict`
-   rejects both; no `.sym` change. Still open: how it meets candidate 3
-   (whether a character array's 0X matters) and candidate 1 (slices).
-   Not implemented.
+   rejects both; no `.sym` change. Slices (candidate 1, adopted the same
+   day) are `+` and `++` operands and targets (S3), and S5 is C5's
+   address-range test. Still open: how it meets candidate 3 (whether a
+   character array's 0X matters). Not implemented.
 
 **Exit gate**: every candidate has a recorded decision; each adopted one has
 fixtures, is rejected by `-strict`, and passes `make check` on Linux and the

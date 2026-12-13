@@ -147,7 +147,7 @@ a view that can be stored and grown.
 
 ## 6. Proposal
 
-For the user to decide; numbered for reference.
+Adopted whole by the user 2026-12-13 (`PLAN.md`, Phase 19 candidate 1); numbered for reference.
 
 **S1. Syntax: `a[lo..hi]`, inclusive**, Active Oberon's and Ada's
 spelling and Oberon's own `..`. Open ends: `a[lo..]` to `LEN(a) - 1`,
