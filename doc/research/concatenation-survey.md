@@ -163,7 +163,7 @@ Things already in poc that the work can reuse:
 
 ## 6. Proposal
 
-For the user to decide; numbered for reference.
+Adopted whole by the user 2026-12-13 (`PLAN.md`, Phase 19 candidate 8); numbered for reference.
 
 **C1. Symbols: `+` for strings, `++` for arrays**, as candidate 8 now
 says. The survey supports `+` (point 4.1) and shows the need for a second

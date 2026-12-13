@@ -695,7 +695,7 @@ A24, moved here 2026-09-26), are Phase 14 now.
 8. **Concatenation operators `+` and `++`** (`000-todo.org`; added
    2026-12-03 as `++` and `+++`; the symbols changed with the user
    2026-12-13): `+` concatenates strings (arrays of characters, string
-   constants, perhaps `CHAR` values), each piece stopping at its 0X (an
+   and character constants), each piece stopping at its 0X (an
    array without one read to its end, as `COPY` does) and the result
    always 0X-terminated; `++` concatenates arrays, always copying each
    whole, arrays of characters included.
@@ -716,34 +716,37 @@ A24, moved here 2026-09-26), are Phase 14 now.
    the result is an ordinary string or structured constant, so the
    `.sym` file and both back ends are unchanged. About a day.
    (b) *Right side of an assignment*: `s := a + b + c`, `s := s + t`,
-   `v := x ++ y`. Each operand copied straight into the destination, no
-   temporaries (LLVM loops or `memcpy`; the VAX's `LOCC` and `MOVC3`,
-   within R0-R5). `++` of fixed arrays has type `ARRAY m+n OF T`, under
-   A21's rule unchanged (compile-time error, or trap 9 from an open
-   source). A few days per back end.
+   `v := x ++ y`. Each operand copied straight into the destination
+   (LLVM loops or `memcpy`; the VAX's `LOCC` and `MOVC3`, within R0-R5),
+   through a temporary only when the destination may overlap an operand
+   after the first. A few days per back end.
    (c) *A general expression*: `Out.String(a + b)`, a comparison operand,
-   an `ARRAY OF CHAR` value or `x-` actual. Needs a temporary of a
-   run-time length when an operand is open: candidate 6's machinery
-   (LLVM dynamic `alloca` with `stacksave`/`stackrestore` in loops, an SP
-   adjustment on the VAX), with its stack-exhaustion risk; the entry-block
-   slots of record and array literals do not cover it. A week or two
-   over both back ends; decide with candidate 6.
-   **To decide**: a string result too long for its destination (trap 9
-   as an open-array assignment, leaving truncation to `COPY`, or
-   truncate); aliasing (`s := s + t` is safe, `s := t + s` and `s := s
-   ++ s` need a temporary or are refused); whether `+` takes `CHAR`
-   values (`s + ch`); `++` on string constants, which index as `ARRAY m+1
-   OF CHAR`, so `"ab" ++ "cd"` would be 6 characters with a 0X inside;
-   multi-dimensional `++` (along the first dimension, element types
-   identical); how it meets candidate 3 (which also decides whether a
-   character array's 0X matters) and candidate 1 (slices). `-strict`
-   rejects both. Undecided. The dialect survey was done 2026-12-13
-   (`doc/research/concatenation-survey.md`): only Component Pascal
-   (BlackBox) and Oberon+ concatenate non-constant `CHAR` arrays, with
-   `+` (oo2c and ISO Modula-2 fold constants only; voc, obc, Active
-   Oberon and Oberon-07 have none); no Oberon has array concatenation.
-   Its section 6 proposes answers C1-C7 for the list above, to be
-   decided with the user.
+   a value or `x-` `ARRAY OF CHAR` actual, a `COPY` source. A temporary
+   of the static maximum length in the entry block when every operand is
+   fixed, a heap one when an operand is open, so it does not wait for
+   candidate 6. A week or two over both back ends.
+   **Adopted 2026-12-13** with the user: the proposal C1-C7 of
+   `doc/research/concatenation-survey.md`, section 6 (the dialect survey,
+   same day). C1: `+` for strings, `++` for arrays. C2: `+` takes string
+   constants, character constants and any `CHAR` array, fixed or open,
+   read to its first 0X (to its end without one, as `COPY`); no `CHAR`
+   variables at first; the result is a string, not an array (no `++`
+   operand, no variable, `LEN` of it an error at first). C3: all three
+   tiers, built in order, with BlackBox's temporaries as in (c). C4: a
+   result too long for its destination traps 9, as an open-array
+   assignment; `COPY(a + b, s)` truncates; an all-constant one too long
+   for a fixed destination is a compile-time error. C5: BlackBox's
+   aliasing rule, in place unless the destination may overlap an
+   operand after the first, then through a temporary; nothing refused
+   (`s := s + t` is in place). C6: `++` takes two arrays, fixed or open,
+   of the same element type, joined along the first dimension; `ARRAY
+   m+n OF T` when both are fixed, under A21 unchanged (compile-time
+   error, or trap 9 from an open source), a run-time length otherwise,
+   with C3's temporaries; no string constants and no single elements as
+   operands at first; `++` on structured constants folds. C7: `-strict`
+   rejects both; no `.sym` change. Still open: how it meets candidate 3
+   (whether a character array's 0X matters) and candidate 1 (slices).
+   Not implemented.
 
 **Exit gate**: every candidate has a recorded decision; each adopted one has
 fixtures, is rejected by `-strict`, and passes `make check` on Linux and the
