@@ -22,10 +22,10 @@ $ ! of an hour to three quarters of one on an emulated MicroVAX 3900. The
 $ ! objects' creation time is SOURCE_DATE_EPOCH's, in seconds since 1970,
 $ ! when that logical name is defined, else the time this starts, so that
 $ ! the two compilations' objects can be the same. Each step's start,
-$ ! end, status and CPU time are added to BUILD.LOG as well; the first
-$ ! that fails stops it, with its status. A symbol here is seen by the
-$ ! procedures it runs, so none is named as a command they use (CREATE,
-$ ! LINK, MACRO).
+$ ! end, status and CPU time are added to BUILD.LOG as well, and last
+$ ! the CPU and elapsed time in all; the first that fails stops it, with
+$ ! its status. A symbol here is seen by the procedures it runs, so none
+$ ! is named as a command they use (CREATE, LINK, MACRO).
 $ SET NOON
 $ MODE = F$EDIT(P1, "UPCASE,TRIM")
 $ IF MODE .EQS. "" .OR. MODE .EQS. "CHECK" .OR. MODE .EQS. "INSTALL" THEN GOTO P1_OK
@@ -72,6 +72,9 @@ $ !
 $ IF F$SEARCH(TOP + "BUILD.LOG") .EQS. "" THEN OPEN/WRITE BVO_LOG 'TOP'BUILD.LOG
 $ IF F$SEARCH(TOP + "BUILD.LOG") .NES. "" THEN OPEN/APPEND BVO_LOG 'TOP'BUILD.LOG
 $ STATUS = 1
+$ TOTAL_CPU_START = F$GETJPI("", "CPUTIM")
+$ GOSUB CLOCK_NOW
+$ TOTAL_START = CLOCK_SECONDS
 $ LINE = F$TIME() + " @BUILDVIAOBJ " + MODE
 $ GOSUB SAY
 $ IF F$TRNLNM("SOURCE_DATE_EPOCH") .NES. "" THEN GOTO EPOCH_SET
@@ -182,6 +185,7 @@ $FINISHED:
 $ IF MODE .EQS. "INSTALL" THEN LINE = F$TIME() + " installed poc built via objects; @" + TOP + "SETUP uses it"
 $ IF MODE .NES. "INSTALL" THEN LINE = F$TIME() + " built poc via objects in " + BUILD_DIR + "POC.EXE"
 $ GOSUB SAY
+$ GOSUB TOTAL
 $ GOSUB FORGET_EPOCH
 $ CLOSE BVO_LOG
 $ SET DEFAULT 'HOME'
@@ -189,6 +193,7 @@ $ EXIT 1
 $FAILED:
 $ LINE = F$TIME() + " " + STEP + ": failed, status " + F$FAO("%X!XL", STATUS)
 $ GOSUB SAY
+$ GOSUB TOTAL
 $ GOSUB FORGET_EPOCH
 $ CLOSE BVO_LOG
 $ SET DEFAULT 'HOME'
@@ -309,4 +314,36 @@ $ RETURN
 $SAY:
 $ WRITE SYS$OUTPUT LINE
 $ WRITE BVO_LOG LINE
+$ RETURN
+$ !
+$ ! LINE, the CPU time and the elapsed time since the start, in all
+$TOTAL:
+$ TOTAL_CPU = (F$GETJPI("", "CPUTIM") - TOTAL_CPU_START) / 100
+$ GOSUB CLOCK_NOW
+$ TOTAL_S = CLOCK_SECONDS - TOTAL_START
+$ LINE = F$TIME() + " total: " + F$STRING(TOTAL_CPU) + " s of CPU, " + -
+    F$STRING(TOTAL_S / 3600) + ":" + -
+    F$FAO("!2ZL", TOTAL_S / 60 - TOTAL_S / 3600 * 60) + ":" + -
+    F$FAO("!2ZL", TOTAL_S - TOTAL_S / 60 * 60) + " elapsed"
+$ GOSUB SAY
+$ RETURN
+$ !
+$ ! CLOCK_SECONDS, the time now in seconds since 1970, for the elapsed
+$ ! time: EPOCH_NOW's way, in names of its own
+$CLOCK_NOW:
+$ CLOCK_T = F$TIME()
+$ CLOCK_Y = F$INTEGER(F$CVTIME(CLOCK_T, , "YEAR"))
+$ CLOCK_M = F$INTEGER(F$CVTIME(CLOCK_T, , "MONTH"))
+$ CLOCK_D = F$INTEGER(F$CVTIME(CLOCK_T, , "DAY"))
+$ IF CLOCK_M .LE. 2 THEN CLOCK_Y = CLOCK_Y - 1
+$ CLOCK_ERA = CLOCK_Y / 400
+$ CLOCK_YEAR = CLOCK_Y - CLOCK_ERA * 400
+$ CLOCK_MP = CLOCK_M - 3
+$ IF CLOCK_M .LE. 2 THEN CLOCK_MP = CLOCK_M + 9
+$ CLOCK_DAY = CLOCK_YEAR * 365 + CLOCK_YEAR / 4 - CLOCK_YEAR / 100 + -
+    (153 * CLOCK_MP + 2) / 5 + CLOCK_D - 1
+$ CLOCK_SECONDS = (CLOCK_ERA * 146097 + CLOCK_DAY - 719468) * 86400 + -
+    F$INTEGER(F$CVTIME(CLOCK_T, , "HOUR")) * 3600 + -
+    F$INTEGER(F$CVTIME(CLOCK_T, , "MINUTE")) * 60 + -
+    F$INTEGER(F$CVTIME(CLOCK_T, , "SECOND"))
 $ RETURN

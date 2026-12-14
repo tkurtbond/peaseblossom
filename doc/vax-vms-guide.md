@@ -106,7 +106,8 @@ run in, and everything in it is text.
    objects made on VMS for poc on Unix (chapter 3, "From objects or from
    MACRO-32" and "Linking other objects and libraries"), then builds every
    library that is there, under both size models (chapter 3). It takes a
-   while; `BUILD.LOG` has each step's time. `@BUILD` builds only what is
+   while; `BUILD.LOG` has each step's time, and last the CPU and
+   elapsed time in all. `@BUILD` builds only what is
    not built yet, so after the STARLET kit is unpacked into a built
    installation, `@BUILD` builds just `VMSDEF` and `VMSLIB`. To build
    something again, delete it first (`POC.EXE`, or a library's `.OLB`).
@@ -3695,7 +3696,8 @@ with `[.OBJBUILD]`'s, by `CHECKSUM` and size; they are the same, and
 `[.OBJCHECK]` is deleted. `@BUILDVIAOBJ INSTALL` checks so too, and
 then copies the new `POC.EXE` into `[.BIN]`, with the old one's
 protection, keeping `@BUILD`'s as `[.BIN]POC-KIT.EXE`; `SETUP.COM`
-then uses the new one. Each step's time goes to `BUILD.LOG`. Each run
+then uses the new one. Each step's time goes to `BUILD.LOG`, and last
+the CPU and elapsed time in all. Each run
 empties `[.OBJBUILD]` and `[.OBJCHECK]` first; delete them once they
 are no longer wanted.
 

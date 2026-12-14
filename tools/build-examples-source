@@ -56,7 +56,9 @@ $ !                  than its source
 $ !   @BUILD ALL     builds every program
 $ !   @BUILD NAME    builds that program
 $ !
-$ ! Every program is tried; the status is an error when any failed.
+$ ! Every program is tried; the status is an error when any failed. Each
+$ ! program's start, end and CPU time are shown, and last the CPU and
+$ ! elapsed time in all.
 $ IF F$TYPE(POC) .EQS. ""
 $ THEN
 $   WRITE SYS$ERROR "POC is not defined: define the foreign command for the installed poc"
@@ -66,6 +68,9 @@ $ WHICH = F$EDIT(P1, "TRIM,UPCASE")
 $ BUILD_FOUND == 0
 $ BUILD_BUILT == 0
 $ BUILD_FAILED == 0
+$ TOTAL_CPU_START = F$GETJPI("", "CPUTIM")
+$ GOSUB CLOCK_NOW
+$ TOTAL_START = CLOCK_SECONDS
 $ GOTO START
 $ !
 $ ! PROGRAM name options file: builds NAME.EXE, compiling NAME.MOD and
@@ -90,14 +95,18 @@ $ IF .NOT. STALE THEN -
 $ IF .NOT. STALE .AND. P3 .NES. "" THEN -
     STALE = F$CVTIME(F$FILE_ATTRIBUTES(P3, "RDT"), "COMPARISON") .GTS. EXE
 $ IF .NOT. STALE THEN EXIT 1
-$ WRITE SYS$OUTPUT "building ''NAME'"
+$ WRITE SYS$OUTPUT F$TIME(), " ", NAME, ": started"
+$ CPU_START = F$GETJPI("", "CPUTIM")
 $ POC 'P2' 'NAME'.MOD 'P3'
 $ IF $STATUS THEN @'NAME'
-$ IF $STATUS
+$ BUILT = $STATUS
+$ CPU = (F$GETJPI("", "CPUTIM") - CPU_START) / 100
+$ IF BUILT
 $ THEN
 $   BUILD_BUILT == BUILD_BUILT + 1
+$   WRITE SYS$OUTPUT F$TIME(), " ", NAME, ": done, ", F$STRING(CPU), " s of CPU"
 $ ELSE
-$   WRITE SYS$ERROR "''NAME' failed to build"
+$   WRITE SYS$ERROR F$TIME(), " ", NAME, ": failed to build, ", F$STRING(CPU), " s of CPU"
 $   BUILD_FAILED == BUILD_FAILED + 1
 $ ENDIF
 $ EXIT 1
@@ -126,7 +135,41 @@ $ ENDIF
 $ DELETE/SYMBOL/GLOBAL BUILD_FOUND
 $ DELETE/SYMBOL/GLOBAL BUILD_BUILT
 $ DELETE/SYMBOL/GLOBAL BUILD_FAILED
+$ GOSUB TOTAL
 $ EXIT STATUS
+$ !
+$ ! LINE, the CPU time and the elapsed time since the start, in all
+$TOTAL:
+$ TOTAL_CPU = (F$GETJPI("", "CPUTIM") - TOTAL_CPU_START) / 100
+$ GOSUB CLOCK_NOW
+$ TOTAL_S = CLOCK_SECONDS - TOTAL_START
+$ LINE = F$TIME() + " total: " + F$STRING(TOTAL_CPU) + " s of CPU, " + -
+    F$STRING(TOTAL_S / 3600) + ":" + -
+    F$FAO("!2ZL", TOTAL_S / 60 - TOTAL_S / 3600 * 60) + ":" + -
+    F$FAO("!2ZL", TOTAL_S - TOTAL_S / 60 * 60) + " elapsed"
+$ WRITE SYS$OUTPUT LINE
+$ RETURN
+$ !
+$ ! CLOCK_SECONDS, the time now in seconds since 1970, for the elapsed
+$ ! time: the days since 1970-01-01 by the Gregorian calendar's eras of
+$ ! 400 years, each year counted from March (as the poc kit's BUILD.COM)
+$CLOCK_NOW:
+$ CLOCK_T = F$TIME()
+$ CLOCK_Y = F$INTEGER(F$CVTIME(CLOCK_T, , "YEAR"))
+$ CLOCK_M = F$INTEGER(F$CVTIME(CLOCK_T, , "MONTH"))
+$ CLOCK_D = F$INTEGER(F$CVTIME(CLOCK_T, , "DAY"))
+$ IF CLOCK_M .LE. 2 THEN CLOCK_Y = CLOCK_Y - 1
+$ CLOCK_ERA = CLOCK_Y / 400
+$ CLOCK_YEAR = CLOCK_Y - CLOCK_ERA * 400
+$ CLOCK_MP = CLOCK_M - 3
+$ IF CLOCK_M .LE. 2 THEN CLOCK_MP = CLOCK_M + 9
+$ CLOCK_DAY = CLOCK_YEAR * 365 + CLOCK_YEAR / 4 - CLOCK_YEAR / 100 + -
+    (153 * CLOCK_MP + 2) / 5 + CLOCK_D - 1
+$ CLOCK_SECONDS = (CLOCK_ERA * 146097 + CLOCK_DAY - 719468) * 86400 + -
+    F$INTEGER(F$CVTIME(CLOCK_T, , "HOUR")) * 3600 + -
+    F$INTEGER(F$CVTIME(CLOCK_T, , "MINUTE")) * 60 + -
+    F$INTEGER(F$CVTIME(CLOCK_T, , "SECOND"))
+$ RETURN
 EOF
 } >"$work/BUILD.COM"
 

@@ -107,26 +107,84 @@ else
 $ ! BUILD.COM: builds the VAX/VMS Guide's example programs, each NAME.EXE,
 $ ! in the current directory, from the MACRO-32 poc wrote for them
 $ ! (tools/build-examples). It links them with the runtime assembled here,
-$ ! whatever POC$RTL says, and leaves POC$RTL as it found it.
+$ ! whatever POC$RTL says, and leaves POC$RTL as it found it. Each step's
+$ ! start, end and CPU time are shown, and last the CPU and elapsed time
+$ ! in all; the first that fails stops the build, with its status.
 $ OLD_RTL = F$TRNLNM("POC$RTL", "LNM$PROCESS")
 $ HERE = F$ENVIRONMENT("DEFAULT")
 $ DEFINE/NOLOG POC$RTL 'HERE'
-$ ON CONTROL_Y THEN GOTO DONE
-$ ON WARNING THEN GOTO DONE
+$ TOTAL_CPU_START = F$GETJPI("", "CPUTIM")
+$ GOSUB CLOCK_NOW
+$ TOTAL_START = CLOCK_SECONDS
+$ ON CONTROL_Y THEN GOTO FAILED
+$ ON WARNING THEN GOTO FAILED
+$ STEP = "the runtime"
+$ GOSUB START_STEP
 $ MACRO/OBJECT POCRTL.MAR
 $ MACRO/OBJECT COROUTINESWITCH.MAR
+$ GOSUB END_STEP
 EOF
     for p in $programs; do
-      echo "\$ WRITE SYS\$OUTPUT \"building $p\""
+      echo "\$ STEP = \"$p\""
+      echo "\$ GOSUB START_STEP"
       echo "\$ @$p"
+      echo "\$ GOSUB END_STEP"
     done
     cat <<'EOF'
-$ WRITE SYS$OUTPUT "built every program: RUN one, or see the guide for its foreign command"
+$ WRITE SYS$OUTPUT F$TIME(), " built every program: RUN one, or see the guide for its foreign command"
+$ STATUS = 1
+$ GOTO DONE
+$FAILED:
+$ STATUS = F$INTEGER($STATUS)
+$ WRITE SYS$OUTPUT F$TIME(), " ", STEP, ": failed, status ", F$FAO("%X!XL", STATUS)
 $DONE:
-$ STATUS = $STATUS
+$ SET NOON
+$ GOSUB TOTAL
 $ IF OLD_RTL .EQS. "" THEN DEASSIGN POC$RTL
 $ IF OLD_RTL .NES. "" THEN DEFINE/NOLOG POC$RTL "''OLD_RTL'"
 $ EXIT STATUS
+$ !
+$START_STEP:
+$ WRITE SYS$OUTPUT F$TIME(), " ", STEP, ": started"
+$ CPU_START = F$GETJPI("", "CPUTIM")
+$ RETURN
+$END_STEP:
+$ CPU = (F$GETJPI("", "CPUTIM") - CPU_START) / 100
+$ WRITE SYS$OUTPUT F$TIME(), " ", STEP, ": done, ", F$STRING(CPU), " s of CPU"
+$ RETURN
+$ !
+$ ! LINE, the CPU time and the elapsed time since the start, in all
+$TOTAL:
+$ TOTAL_CPU = (F$GETJPI("", "CPUTIM") - TOTAL_CPU_START) / 100
+$ GOSUB CLOCK_NOW
+$ TOTAL_S = CLOCK_SECONDS - TOTAL_START
+$ LINE = F$TIME() + " total: " + F$STRING(TOTAL_CPU) + " s of CPU, " + -
+    F$STRING(TOTAL_S / 3600) + ":" + -
+    F$FAO("!2ZL", TOTAL_S / 60 - TOTAL_S / 3600 * 60) + ":" + -
+    F$FAO("!2ZL", TOTAL_S - TOTAL_S / 60 * 60) + " elapsed"
+$ WRITE SYS$OUTPUT LINE
+$ RETURN
+$ !
+$ ! CLOCK_SECONDS, the time now in seconds since 1970, for the elapsed
+$ ! time: the days since 1970-01-01 by the Gregorian calendar's eras of
+$ ! 400 years, each year counted from March (as the poc kit's BUILD.COM)
+$CLOCK_NOW:
+$ CLOCK_T = F$TIME()
+$ CLOCK_Y = F$INTEGER(F$CVTIME(CLOCK_T, , "YEAR"))
+$ CLOCK_M = F$INTEGER(F$CVTIME(CLOCK_T, , "MONTH"))
+$ CLOCK_D = F$INTEGER(F$CVTIME(CLOCK_T, , "DAY"))
+$ IF CLOCK_M .LE. 2 THEN CLOCK_Y = CLOCK_Y - 1
+$ CLOCK_ERA = CLOCK_Y / 400
+$ CLOCK_YEAR = CLOCK_Y - CLOCK_ERA * 400
+$ CLOCK_MP = CLOCK_M - 3
+$ IF CLOCK_M .LE. 2 THEN CLOCK_MP = CLOCK_M + 9
+$ CLOCK_DAY = CLOCK_YEAR * 365 + CLOCK_YEAR / 4 - CLOCK_YEAR / 100 + -
+    (153 * CLOCK_MP + 2) / 5 + CLOCK_D - 1
+$ CLOCK_SECONDS = (CLOCK_ERA * 146097 + CLOCK_DAY - 719468) * 86400 + -
+    F$INTEGER(F$CVTIME(CLOCK_T, , "HOUR")) * 3600 + -
+    F$INTEGER(F$CVTIME(CLOCK_T, , "MINUTE")) * 60 + -
+    F$INTEGER(F$CVTIME(CLOCK_T, , "SECOND"))
+$ RETURN
 EOF
   } >"$out/BUILD.COM"
 
