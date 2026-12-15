@@ -1679,6 +1679,26 @@ Those done while Phase 18 was current, 5-7, are in
       census of all of poc is the same before and after, but for the
       version string's 9 bytes.
 
+27. poc-rtl optimized on 32-bit x86, but for its real arithmetic (found
+    by poroff's Phase 14.2, the user, 2026-12-15) [open]: on 32-bit x86
+    poc's default is `-opt 0` (`DefaultOptimizationLevel`), since at
+    `-opt 2` LLVM keeps intermediate values in the x87's 80-bit
+    registers and real results are no longer IEEE's; and nothing passes
+    `-opt` when poc-rtl is built, so the installed runtime is
+    unoptimized there. On cymoril (OpenBSD 7.9 i386), in scratch copies
+    of the libraries, poc-rtl (e7fd1f17) built with `-opt 2` made poroff
+    take 466 ms where it took 687 on six of its corpus's runs (0.68;
+    nroff on a long document 137 to 92 ms, troff on another 467 to
+    309), its tests passing (it formats its reals itself); pounicode and
+    pounix at `-opt 2` made no difference. The proposal: build the
+    runtime's modules that do no real arithmetic (the collector, strings,
+    files, texts) at `-opt 2` on 32-bit x86, and keep `Math`, `MathL`,
+    `Reals`, `RealDigits` and any other that computes with reals at
+    `-opt 0`, which needs either a per-module level within one
+    `-library` build or the library made in two parts. Which modules
+    hold the time (most likely `GarbageCollectedHeap`) is not yet
+    measured: there is no profiler for poc's code on i386.
+
 ## Open design questions
 
 None at present.
