@@ -1810,6 +1810,28 @@ Those done while Phase 18 was current, 5-7, are in
       other two failures are not reals but bug 51 (fixtures that expect
       a finalizer to run in `Collect`), which `-opt 2` as the default on
       i386 would need fixed too.
+    - **SSE2 where the program's machine has it** (proposed
+      2026-12-15): what decides is the CPU the program runs on, not the
+      one poc runs on; programs and poc-rtl are often built on one
+      machine (a package host) and run on another (the Pentium II).
+      Proposed: an option naming the target CPU (`-cpu pentium4`, `-cpu
+      native`), passed to clang as `-march`; the default stays each
+      system's floor (`doc/developer/32-bit-x86-cpu.md`). poc learns
+      whether that CPU has SSE2 from clang itself (`__SSE2__` among
+      `clang -march=<cpu> -dM -E`'s macros, `native` included), so it
+      keeps no CPU table: with SSE2 LLVM computes reals in SSE
+      registers, IEEE's with no help, and poc drops store and reload, so
+      `-opt 2` is both fast and right; without it, store and reload.
+      Mixing links: i386's calling convention passes reals the same way
+      for every CPU, so a program built for pentium4 links with the
+      default i686 poc-rtl, whose real code just stays on the x87 path.
+      Rejected: (1) detecting the CPU where poc compiles, as a default -
+      what a modern build host makes would die of an illegal instruction
+      on the Pentium II (fine as `-cpu native`, asked for); (3) choosing
+      at run time (each real-using function compiled twice, picked by
+      `cpuid` at startup) - doubles that code, GNU `ifunc` is not on
+      OpenBSD so poc would dispatch itself, and it pays only for one
+      binary shipped to old and new CPUs alike.
 28. A setting for the collector's growth factor (found by poroff's
     Phase 14.3, the user, 2026-12-15) [open]: after a collection,
     `GrowAfterCollection` grows the heap until its block area is twice
