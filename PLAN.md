@@ -1732,6 +1732,52 @@ Those done while Phase 18 was current, 5-7, are in
     `-library` build or the library made in two parts. Which modules
     hold the time (most likely `GarbageCollectedHeap`) is not yet
     measured: there is no profiler for poc's code on i386.
+    - **Against the split** (2026-12-15): reals are in 15 of `rtl/llvm`'s
+      modules, not 4: `Out`, `Err`, `OutStr`, `In`, `InStr`, `Strings`,
+      `Texts`, `FormattedText`, `FormattedOutput`, `FormattedInput` and
+      `Files` too (`Files.ReadReal` only moves bytes; `Out.Ten`,
+      `FormattedText.RealP` and `Texts`' scanner compute), so `Out` and
+      `Texts` would stay at `-opt 0`. poc has no per-file level: an
+      option after a file name applies to the whole command
+      (`Poc.IsCommand`). And the split speeds up only the runtime: the
+      program's own modules, and poc itself, stay at `-opt 0` on i386.
+    - **Store and reload instead** (proposed 2026-12-15): make `-opt 2`
+      IEEE-correct on x87, as GCC's `-ffloat-store` does. On an x87
+      target only, the LLVM backend writes each `REAL`/`LONGREAL`
+      arithmetic result and conversion to a volatile stack slot and
+      reloads it, so each is rounded to single or double as `-opt 0`'s
+      spills round it now; code without reals is optimized as usual.
+      Then `DefaultOptimizationLevel` could be 2 on every target, and
+      the runtime, programs and poc all gain, with no split library and
+      no per-module levels; no other target pays anything, and no SSE2
+      is needed (the Pentium II). To be shown, not assumed: comparisons,
+      results returned in `st(0)`, arguments, constant folding. The test
+      is `check-opt2` passing on cymoril (and yishana); run it first
+      without the change, to list what `-opt 2` breaks there now.
+    - **Measuring without a profiler**: build the library twice and
+      bisect - only `GarbageCollectedHeap` (and its imports) at `-opt 2`,
+      then `Strings`, `Files`, `Texts`, and so on - timing poroff's
+      corpus each time. The split stays the fallback if store and reload
+      fails.
+    - **What store and reload should cost** (estimated, not measured,
+      2026-12-15): code without reals gets all of `-opt 2` (registers,
+      inlining, hoisting; perhaps 1.5-3 times faster than `-opt 0`, the
+      usual `-O0` to `-O2` range, and more than poroff's 0.68, which
+      optimized only the runtime). Real code keeps only `-opt 0`'s
+      round trips of real results and loses its spills of everything
+      else, so it should still beat `-opt 0`, but a chain of dependent
+      real operations waits on memory at each step (a few cycles on a
+      P6), perhaps 1.5-2 times slower than plain `-opt 2` in a tight
+      loop; volatile accesses also keep a loop-invariant real
+      computation in its loop and an unused one alive. Results are
+      rounded where `-opt 0` rounds them now, x87's double rounding
+      included, so output does not change; other targets are untouched.
+    - **Three measurements** on cymoril: (1) plain `-opt 2`, the ceiling
+      (its real results not IEEE's); (2) `-opt 2` with store and reload,
+      what poc would give; (3) today's `-opt 0`. Each times poroff's
+      corpus, poc compiling itself (Stage 1 on cymoril) and a
+      real-heavy benchmark, so the cost on real code is known, not
+      guessed.
 
 ## Open design questions
 
