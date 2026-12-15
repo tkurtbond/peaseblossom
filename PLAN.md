@@ -1015,6 +1015,24 @@ Those fixed while Phase 18 was current, 8-10, are in
     the digits with a `WHILE` that accepts none. The appendix gives the
     report's rule; the lexer should report a missing exponent.
 
+51. `llvm-coroutines-traps` (case 6) and `llvm-tasks-traps` (case 13)
+    fail at `-opt 2` on 32-bit x86 (found running `check-opt2` on
+    cymoril for item 27 of "Ongoing implementation enhancements",
+    2026-12-15). Each makes an object whose finalizer transfers in
+    `DropFinalizedObject`, so that no copy of its pointer is left in a
+    frame the collector scans, then calls `GarbageCollectedHeap.Collect`
+    and expects the finalizer to run there (trap 17). Optimized on i386
+    the pointer survives somewhere the conservative stack scan sees
+    (most likely `DropFinalizedObject` inlined into the module body, or
+    a dead spill slot), so `Collect` keeps the object, the body prints
+    "not reached", and the finalizer runs only at exit, where it traps
+    before `kept`'s "finalized 1". A fixture weakness, not a runtime
+    bug: `check-opt2` runs only on atla (x86-64, where they pass), and
+    the gate's `-opt 0` passes everywhere. The fixtures should keep the
+    pointer out of any scanned frame however the code is optimized (for
+    example, the object made through a procedure value, or the stack
+    below the body overwritten by a deep call before `Collect`).
+
 ## Ongoing library enhancements
 
 Additions to the runtime library (`rtl/llvm`) that using poc on other
@@ -1778,6 +1796,22 @@ Those done while Phase 18 was current, 5-7, are in
       corpus, poc compiling itself (Stage 1 on cymoril) and a
       real-heavy benchmark, so the cost on real code is known, not
       guessed.
+28. A setting for the collector's growth factor (found by poroff's
+    Phase 14.3, the user, 2026-12-15) [open]: after a collection,
+    `GrowAfterCollection` grows the heap until its block area is twice
+    the live data. That headroom is most of the memory poroff takes
+    beyond the C reference's: over poroff's corpus, on atla, its tools
+    took 1.44 times the reference's peak resident memory. troff set
+    heirloom-doctools' `doc/troff` in TeX Gyre with 6.8 MB of live data,
+    a 16.7 MB heap and 19.4 MB resident, where the C took 10.7 MB. The
+    proposal: `GarbageCollectedHeap.SetGrowthFactor(percent)`, beside
+    `SetChunkSize` and `SetHeapLimit`, giving the block area after a
+    collection as a percentage of the live data (200 by default, as
+    now; at least, say, 125). A program that cares more about memory
+    than time (poroff's troff, a VMS process with a small quota) could
+    take 150 and pay in more collections. Not measured: what 150 would
+    cost poroff in time and save in memory; try it on poroff's corpus
+    with `tools/timecorpus` and `tools/memcorpus` once it exists.
 
 ## Open design questions
 
