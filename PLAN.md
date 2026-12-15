@@ -1796,6 +1796,20 @@ Those done while Phase 18 was current, 5-7, are in
       corpus, poc compiling itself (Stage 1 on cymoril) and a
       real-heavy benchmark, so the cost on real code is known, not
       guessed.
+    - **What `-opt 2` breaks on i386 now** (`check-opt2` on cymoril at
+      106fbf40, 2026-12-15, with `llvm-out-extra`, `llvm-math-extra` and
+      `llvm-i686-runtime` taken out of `OPT2_SKIP`): 406 passed, 5
+      failed, the same in both suites; Stage 1 and Stage 2 built at `-opt
+      2` reach a fixed point, so poc itself is right optimized. The real
+      results that change are few: `llvm-out-extra` prints
+      `9.9999999999999991D+039` for `9.9999999999999979D+039` (the 80-bit
+      intermediate before rounding), `llvm-math-extra` gets 0 from
+      `MathL.exp(-800)` and `MathL.power(2, -1080)` (subnormal results,
+      normal in 80 bits until stored), and `llvm-i686-runtime` fails on
+      the same two. Store and reload must make these three pass. The
+      other two failures are not reals but bug 51 (fixtures that expect
+      a finalizer to run in `Collect`), which `-opt 2` as the default on
+      i386 would need fixed too.
 28. A setting for the collector's growth factor (found by poroff's
     Phase 14.3, the user, 2026-12-15) [open]: after a collection,
     `GrowAfterCollection` grows the heap until its block area is twice
