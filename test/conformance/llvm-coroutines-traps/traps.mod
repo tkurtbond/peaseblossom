@@ -68,14 +68,22 @@ MODULE traps;
     ASSERT(which = 0, 77)
   END Asserts;
 
-  (* The object to be finalized is made here, not in the module body, so
-     that no copy of its pointer is left in a frame the collector scans
-     (i386 at -opt 0 keeps one). *)
-  PROCEDURE DropFinalizedObject;
+  PROCEDURE FinalizeQuietly(obj: SYSTEM.PTR);
+  END FinalizeQuietly;
+
+  (* Makes an object, registers finalize for it and drops it: here, not
+     in the module body, so that no copy of its pointer is left in the
+     body's frame. Its own frame and its callees' leave copies in slots
+     below the body's, where Collect's frames lie (i386 keeps one at
+     -opt 0 and -opt 2, PLAN.md bug 51), so the object to be found
+     unreachable is dropped first, and a second, with a finalizer that
+     does nothing, after it: the same code at the same depth writes the
+     second's pointer over every slot that held the first's. *)
+  PROCEDURE DropFinalizedObject(finalize: GarbageCollectedHeap.Finalizer);
     VAR dropped: Object;
   BEGIN
     NEW(dropped); dropped.value := 2;
-    GarbageCollectedHeap.RegisterFinalizer(dropped, FinalizeAndTransfer)
+    GarbageCollectedHeap.RegisterFinalizer(dropped, finalize)
   END DropFinalizedObject;
 
   PROCEDURE Start(body: Coroutines.Body);
@@ -96,7 +104,7 @@ BEGIN
   | 4: Start(FreesItself)
   | 5: Start(FreesMain)
   | 6: Coroutines.Init(Parked, 0, worker);
-       DropFinalizedObject;
+       DropFinalizedObject(FinalizeAndTransfer); DropFinalizedObject(FinalizeQuietly);
        GarbageCollectedHeap.Collect
   | 7: Coroutines.Init(Parked, 0, worker);
        Platform.SetInterruptHandler(Handler);

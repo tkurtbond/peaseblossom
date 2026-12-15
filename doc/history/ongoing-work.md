@@ -1098,6 +1098,38 @@ were current are in those phases' records, `doc/history/phases/`.
     or a forward `POINTER TO`, it is accepted as before. Fixture
     `semantic-reject-direct-self-extension`.
 
+51. **[fixed] `llvm-coroutines-traps` (case 6) and `llvm-tasks-traps`
+    (case 13) fail at `-opt 2` on 32-bit x86.** Found 2026-12-15
+    running `check-opt2` on cymoril for item 27 of "Ongoing
+    implementation enhancements". Each makes an object whose finalizer
+    transfers (or yields) in `DropFinalizedObject`, so that no copy of
+    its pointer is left in the module body's frame, then calls
+    `GarbageCollectedHeap.Collect` and expects the finalizer to run
+    there (trap 17). Optimized on i386 the object survived: the body
+    printed "not reached", and the finalizer ran only at exit, where it
+    trapped before `kept`'s "finalized 1".
+
+    The cause, found by searching the stack for the pointer from
+    `Coroutines.ScanStacks` (it was nowhere else, and on the idle
+    coroutine's stack not at all): a dead slot of
+    `DropFinalizedObject`'s frame (its argument to `RegisterFinalizer`),
+    below the body's frame, at the depth where `Collect`'s frame lies,
+    which `Collect` never writes and `MarkFromStack` scans. Neither
+    inlining nor the runtime: the conservative scan seeing stale stack,
+    which a fixture cannot rule out by where it makes the object alone.
+    Overwriting the stack below the body first with a large local array
+    fixed the coroutines case but not the tasks one, since the wiping
+    procedure's own frame header (saved registers, alignment) covers
+    other slots than the dropping procedure's.
+
+    Fixed 2026-12-15 in the fixtures alone: `DropFinalizedObject` takes
+    the finalizer, and the body calls it twice, first with the one that
+    traps and then with `FinalizeQuietly`, which does nothing. The same
+    code at the same depth writes the second object's pointer over every
+    slot that held the first's, so the first is unreachable at any
+    optimization level, and the second, kept or not, prints nothing.
+    Both fixtures pass on cymoril at `-opt 2` and `-opt 0`, and on atla.
+
 ## Ongoing library enhancements
 
 3.  OutStr should have versions of the appropriate procedures that

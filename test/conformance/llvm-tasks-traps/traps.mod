@@ -65,13 +65,22 @@ MODULE traps;
     Tasks.Lock(lock); Out.String("locker holds the mutex"); Out.Ln
   END Run;
 
-  (* made here, not in the module body, so that no copy of its pointer is
-     left in a frame the collector scans *)
-  PROCEDURE DropFinalizedObject;
+  PROCEDURE FinalizeQuietly(obj: SYSTEM.PTR);
+  END FinalizeQuietly;
+
+  (* Makes an object, registers finalize for it and drops it: here, not
+     in the module body, so that no copy of its pointer is left in the
+     body's frame. Its own frame and its callees' leave copies in slots
+     below the body's, where Collect's frames lie (i386 keeps one at
+     -opt 0 and -opt 2, PLAN.md bug 51), so the object to be found
+     unreachable is dropped first, and a second, with a finalizer that
+     does nothing, after it: the same code at the same depth writes the
+     second's pointer over every slot that held the first's. *)
+  PROCEDURE DropFinalizedObject(finalize: GarbageCollectedHeap.Finalizer);
     VAR dropped: Object;
   BEGIN
     NEW(dropped); dropped.value := 2;
-    GarbageCollectedHeap.RegisterFinalizer(dropped, FinalizeAndYield)
+    GarbageCollectedHeap.RegisterFinalizer(dropped, finalize)
   END DropFinalizedObject;
 
 BEGIN
@@ -102,7 +111,7 @@ BEGIN
   | 11: NEW(idle); Tasks.Start(idle, Tasks.DefaultStackSize); Tasks.Start(idle, Tasks.DefaultStackSize)
   | 12: ch := Tasks.NewChannel(-1)
   | 13: NEW(idle); Tasks.Start(idle, Tasks.DefaultStackSize);
-        DropFinalizedObject;
+        DropFinalizedObject(FinalizeAndYield); DropFinalizedObject(FinalizeQuietly);
         GarbageCollectedHeap.Collect
   | 14: NEW(idle); Tasks.Start(idle, Tasks.DefaultStackSize);
         Platform.SetInterruptHandler(Handler);

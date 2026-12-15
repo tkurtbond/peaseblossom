@@ -1016,22 +1016,7 @@ Those fixed while Phase 18 was current, 8-10, are in
     report's rule; the lexer should report a missing exponent.
 
 51. `llvm-coroutines-traps` (case 6) and `llvm-tasks-traps` (case 13)
-    fail at `-opt 2` on 32-bit x86 (found running `check-opt2` on
-    cymoril for item 27 of "Ongoing implementation enhancements",
-    2026-12-15). Each makes an object whose finalizer transfers in
-    `DropFinalizedObject`, so that no copy of its pointer is left in a
-    frame the collector scans, then calls `GarbageCollectedHeap.Collect`
-    and expects the finalizer to run there (trap 17). Optimized on i386
-    the pointer survives somewhere the conservative stack scan sees
-    (most likely `DropFinalizedObject` inlined into the module body, or
-    a dead spill slot), so `Collect` keeps the object, the body prints
-    "not reached", and the finalizer runs only at exit, where it traps
-    before `kept`'s "finalized 1". A fixture weakness, not a runtime
-    bug: `check-opt2` runs only on atla (x86-64, where they pass), and
-    the gate's `-opt 0` passes everywhere. The fixtures should keep the
-    pointer out of any scanned frame however the code is optimized (for
-    example, the object made through a procedure value, or the stack
-    below the body overwritten by a deep call before `Collect`).
+    fail at `-opt 2` on 32-bit x86 [fixed]: `doc/history/ongoing-work.md`.
 
 ## Ongoing library enhancements
 
