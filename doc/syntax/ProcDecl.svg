@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="674" height="99" viewBox="0 0 674 99" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" font-size="13">
+<title>ProcDecl</title>
+<rect width="100%" height="100%" fill="#ffffff"/>
+<g fill="none" stroke-width="1.5">
+<path stroke="#222222" d="M10 22 V38"/>
+<path stroke="#222222" d="M10 30 H30"/>
+<path stroke="#222222" d="M30 30 H40"/>
+<rect x="40" y="19" width="92" height="22" rx="11" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="86" y="34">PROCEDURE</text>
+<path stroke="#222222" d="M132 30 H142"/>
+<path stroke="#222222" d="M142 30 a10 10 0 0 0 10 -10 V20 a10 10 0 0 1 10 -10 H246 a10 10 0 0 1 10 10 V20 a10 10 0 0 0 10 10"/>
+<path stroke="#222222" d="M142 30 H162"/>
+<path stroke="#222222" d="M246 30 H266"/>
+<rect x="162" y="19" width="84" height="22" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="204" y="34">Receiver</text>
+<path stroke="#222222" d="M266 30 H276"/>
+<rect x="276" y="19" width="84" height="22" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="318" y="34">IdentDef</text>
+<path stroke="#222222" d="M360 30 H370"/>
+<path stroke="#222222" d="M370 30 a10 10 0 0 0 10 -10 V20 a10 10 0 0 1 10 -10 H490 a10 10 0 0 1 10 10 V20 a10 10 0 0 0 10 10"/>
+<path stroke="#222222" d="M370 30 H390"/>
+<path stroke="#222222" d="M490 30 H510"/>
+<rect x="390" y="19" width="100" height="22" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="440" y="34">FormalPars</text>
+<path stroke="#222222" d="M510 30 H520"/>
+<rect x="520" y="19" width="28" height="22" rx="11" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="534" y="34">;</text>
+<path stroke="#222222" d="M548 30 H558"/>
+<rect x="558" y="19" width="76" height="22" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="596" y="34">DeclSeq</text>
+<path stroke="#222222" d="M634 30 H634 a10 10 0 0 1 10 10 V40 a10 10 0 0 1 -10 10 H40 a10 10 0 0 0 -10 10 V68 a10 10 0 0 0 10 10"/>
+<path stroke="none" fill="#222222" d="M333 50 l8 -4 v8 z"/>
+<path stroke="#222222" d="M40 78 a10 10 0 0 0 10 -10 V68 a10 10 0 0 1 10 -10 H246 a10 10 0 0 1 10 10 V68 a10 10 0 0 0 10 10"/>
+<path stroke="#222222" d="M40 78 H60"/>
+<path stroke="#222222" d="M246 78 H266"/>
+<rect x="60" y="67" width="60" height="22" rx="11" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="90" y="82">BEGIN</text>
+<path stroke="#222222" d="M120 78 H130"/>
+<rect x="130" y="67" width="116" height="22" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="188" y="82">StatementSeq</text>
+<path stroke="#222222" d="M266 78 H276"/>
+<rect x="276" y="67" width="44" height="22" rx="11" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="298" y="82">END</text>
+<path stroke="#222222" d="M320 78 H330"/>
+<rect x="330" y="67" width="60" height="22" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="360" y="82">ident</text>
+<path stroke="#222222" d="M390 78 H644"/>
+<path stroke="#222222" d="M644 78 H664"/>
+<path stroke="#222222" d="M664 70 V86"/>
+</g>
+</svg>

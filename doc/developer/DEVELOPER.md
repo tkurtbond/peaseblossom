@@ -58,8 +58,9 @@ clean` removes `build/` and what the fixtures left (`clean-build`,
 Guide, poc(1) and the documents in `doc/developer/` as HTML and PDF, in
 `build/doc/html` and `build/doc/pdf`. It needs pandoc (from GitHub's
 Markdown, so they read as GitHub shows them), xelatex with the DejaVu fonts
-(`DOC_MAIN_FONT`, `DOC_MONO_FONT`), mandoc for poc(1)'s HTML and groff for
-its PDF. The PDFs are US Letter with 1-inch margins; `tools/doc/pdf.lua`
+(`DOC_MAIN_FONT`, `DOC_MONO_FONT`), rsvg-convert for the Reference Guide's
+syntax diagrams in its PDF, mandoc for poc(1)'s HTML and groff for its
+PDF. The PDFs are US Letter with 1-inch margins; `tools/doc/pdf.lua`
 gives a wide table's columns widths, breaks code lines longer than a line
 (after a `↪`), and lets long names and paths in code break. Section 7 puts
 them all in the tarball; `make install`, and so each package, installs only
@@ -400,7 +401,7 @@ host, real or virtual, needs:
   lldb (`llvm-debug-info`): without them those fixtures skip, still
   passing, so a host without them does not check what they check;
 - on the machine that makes the tarball, `make doc`'s tools (section 2):
-  pandoc, xelatex with the DejaVu fonts, mandoc and groff.
+  pandoc, xelatex with the DejaVu fonts, rsvg-convert, mandoc and groff.
 
 Then name your hosts: `tools/check-hosts <host>...`, or `CHECK_HOSTS`. The
 host the command runs on (by `hostname -s`) runs `make check

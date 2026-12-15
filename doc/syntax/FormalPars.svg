@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="628" height="68" viewBox="0 0 628 68" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" font-size="13">
+<title>FormalPars</title>
+<rect width="100%" height="100%" fill="#ffffff"/>
+<g fill="none" stroke-width="1.5">
+<path stroke="#222222" d="M10 30 V46"/>
+<path stroke="#222222" d="M10 38 H30"/>
+<rect x="30" y="27" width="28" height="22" rx="11" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="44" y="42">(</text>
+<path stroke="#222222" d="M58 38 H68"/>
+<path stroke="#222222" d="M68 38 a10 10 0 0 0 10 -10 V20 a10 10 0 0 1 10 -10 H360 a10 10 0 0 1 10 10 V28 a10 10 0 0 0 10 10"/>
+<path stroke="#222222" d="M68 38 H88"/>
+<path stroke="#222222" d="M360 38 H380"/>
+<rect x="88" y="27" width="92" height="22" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="134" y="42">FPSection</text>
+<path stroke="#222222" d="M180 38 H190"/>
+<path stroke="#222222" d="M190 38 a10 10 0 0 0 10 -10 V28 a10 10 0 0 1 10 -10 H340 a10 10 0 0 1 10 10 V28 a10 10 0 0 0 10 10"/>
+<path stroke="#222222" d="M190 38 H210"/>
+<path stroke="#222222" d="M340 38 H360"/>
+<path stroke="#222222" d="M340 38 a10 10 0 0 1 10 10 V48 a10 10 0 0 1 -10 10 H210 a10 10 0 0 1 -10 -10 V48 a10 10 0 0 1 10 -10"/>
+<path stroke="none" fill="#222222" d="M271 58 l8 -4 v8 z"/>
+<rect x="210" y="27" width="28" height="22" rx="11" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="224" y="42">;</text>
+<path stroke="#222222" d="M238 38 H248"/>
+<rect x="248" y="27" width="92" height="22" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="294" y="42">FPSection</text>
+<path stroke="#222222" d="M380 38 H390"/>
+<rect x="390" y="27" width="28" height="22" rx="11" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="404" y="42">)</text>
+<path stroke="#222222" d="M418 38 H428"/>
+<path stroke="#222222" d="M428 38 a10 10 0 0 0 10 -10 V28 a10 10 0 0 1 10 -10 H578 a10 10 0 0 1 10 10 V28 a10 10 0 0 0 10 10"/>
+<path stroke="#222222" d="M428 38 H448"/>
+<path stroke="#222222" d="M578 38 H598"/>
+<rect x="448" y="27" width="28" height="22" rx="11" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="462" y="42">:</text>
+<path stroke="#222222" d="M476 38 H486"/>
+<rect x="486" y="27" width="92" height="22" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="532" y="42">Qualident</text>
+<path stroke="#222222" d="M598 38 H618"/>
+<path stroke="#222222" d="M618 30 V46"/>
+</g>
+</svg>

@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="51" viewBox="0 0 360 51" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" font-size="13">
+<title>Attribute</title>
+<rect width="100%" height="100%" fill="#ffffff"/>
+<g fill="none" stroke-width="1.5">
+<path stroke="#222222" d="M10 22 V38"/>
+<path stroke="#222222" d="M10 30 H30"/>
+<rect x="30" y="19" width="28" height="22" rx="11" fill="#fff1e0" stroke="#b35400" stroke-dasharray="6 3"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="44" y="34">[</text>
+<path stroke="#b35400" stroke-dasharray="6 3" d="M58 30 H68"/>
+<rect x="68" y="19" width="68" height="22" fill="#fff1e0" stroke="#b35400" stroke-dasharray="6 3"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="102" y="34">string</text>
+<path stroke="#b35400" stroke-dasharray="6 3" d="M136 30 H146"/>
+<path stroke="#b35400" stroke-dasharray="6 3" d="M146 30 a10 10 0 0 0 10 -10 V20 a10 10 0 0 1 10 -10 H272 a10 10 0 0 1 10 10 V20 a10 10 0 0 0 10 10"/>
+<path stroke="#b35400" stroke-dasharray="6 3" d="M146 30 H166"/>
+<path stroke="#b35400" stroke-dasharray="6 3" d="M272 30 H292"/>
+<rect x="166" y="19" width="28" height="22" rx="11" fill="#fff1e0" stroke="#b35400" stroke-dasharray="6 3"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="180" y="34">,</text>
+<path stroke="#b35400" stroke-dasharray="6 3" d="M194 30 H204"/>
+<rect x="204" y="19" width="68" height="22" fill="#fff1e0" stroke="#b35400" stroke-dasharray="6 3"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="238" y="34">string</text>
+<path stroke="#b35400" stroke-dasharray="6 3" d="M292 30 H302"/>
+<rect x="302" y="19" width="28" height="22" rx="11" fill="#fff1e0" stroke="#b35400" stroke-dasharray="6 3"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="316" y="34">]</text>
+<path stroke="#222222" d="M330 30 H350"/>
+<path stroke="#222222" d="M350 22 V38"/>
+</g>
+</svg>

@@ -1,0 +1,266 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="698" height="691" viewBox="0 0 698 691" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" font-size="13">
+<title>Statement</title>
+<rect width="100%" height="100%" fill="#ffffff"/>
+<g fill="none" stroke-width="1.5">
+<path stroke="#222222" d="M10 22 V38"/>
+<path stroke="#222222" d="M10 30 H30"/>
+<path stroke="#222222" d="M30 30 a10 10 0 0 0 10 -10 V20 a10 10 0 0 1 10 -10 H648 a10 10 0 0 1 10 10 V20 a10 10 0 0 0 10 10"/>
+<path stroke="#222222" d="M30 30 H50"/>
+<path stroke="#222222" d="M648 30 H668"/>
+<path stroke="#222222" d="M50 30 a10 10 0 0 1 10 10 V660 a10 10 0 0 0 10 10"/>
+<path stroke="#222222" d="M240 670 H628 a10 10 0 0 0 10 -10 V40 a10 10 0 0 1 10 -10"/>
+<path stroke="#222222" d="M50 30 a10 10 0 0 1 10 10 V621 a10 10 0 0 0 10 10"/>
+<path stroke="#222222" d="M122 631 H628 a10 10 0 0 0 10 -10 V40 a10 10 0 0 1 10 -10"/>
+<path stroke="#222222" d="M50 30 a10 10 0 0 1 10 10 V495 a10 10 0 0 0 10 10"/>
+<path stroke="#222222" d="M628 601 H628 a10 10 0 0 0 10 -10 V40 a10 10 0 0 1 10 -10"/>
+<path stroke="#222222" d="M50 30 a10 10 0 0 1 10 10 V465 a10 10 0 0 0 10 10"/>
+<path stroke="#222222" d="M302 475 H628 a10 10 0 0 0 10 -10 V40 a10 10 0 0 1 10 -10"/>
+<path stroke="#222222" d="M50 30 a10 10 0 0 1 10 10 V395 a10 10 0 0 0 10 10"/>
+<path stroke="#222222" d="M608 445 H628 a10 10 0 0 0 10 -10 V40 a10 10 0 0 1 10 -10"/>
+<path stroke="#222222" d="M50 30 a10 10 0 0 1 10 10 V356 a10 10 0 0 0 10 10"/>
+<path stroke="#222222" d="M396 366 H628 a10 10 0 0 0 10 -10 V40 a10 10 0 0 1 10 -10"/>
+<path stroke="#222222" d="M50 30 a10 10 0 0 1 10 10 V326 a10 10 0 0 0 10 10"/>
+<path stroke="#222222" d="M418 336 H628 a10 10 0 0 0 10 -10 V40 a10 10 0 0 1 10 -10"/>
+<path stroke="#222222" d="M50 30 a10 10 0 0 1 10 10 V240 a10 10 0 0 0 10 10"/>
+<path stroke="#222222" d="M452 306 H628 a10 10 0 0 0 10 -10 V40 a10 10 0 0 1 10 -10"/>
+<path stroke="#222222" d="M50 30 a10 10 0 0 1 10 10 V97 a10 10 0 0 0 10 10"/>
+<path stroke="#222222" d="M440 211 H628 a10 10 0 0 0 10 -10 V40 a10 10 0 0 1 10 -10"/>
+<path stroke="#222222" d="M50 30 a10 10 0 0 1 10 10 V67 a10 10 0 0 0 10 10"/>
+<path stroke="#222222" d="M420 77 H628 a10 10 0 0 0 10 -10 V40 a10 10 0 0 1 10 -10"/>
+<path stroke="#222222" d="M50 30 H70"/>
+<path stroke="#222222" d="M278 30 H648"/>
+<rect x="70" y="19" width="100" height="22" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="120" y="34">Designator</text>
+<path stroke="#222222" d="M170 30 H180"/>
+<rect x="180" y="19" width="36" height="22" rx="11" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="198" y="34">:=</text>
+<path stroke="#222222" d="M216 30 H226"/>
+<rect x="226" y="19" width="52" height="22" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="252" y="34">Expr</text>
+<rect x="70" y="66" width="100" height="22" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="120" y="81">Designator</text>
+<path stroke="#222222" d="M170 77 H180"/>
+<path stroke="#222222" d="M180 77 a10 10 0 0 0 10 -10 V59 a10 10 0 0 1 10 -10 H400 a10 10 0 0 1 10 10 V67 a10 10 0 0 0 10 10"/>
+<path stroke="#222222" d="M180 77 H200"/>
+<path stroke="#222222" d="M400 77 H420"/>
+<rect x="200" y="66" width="28" height="22" rx="11" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="214" y="81">(</text>
+<path stroke="#222222" d="M228 77 H238"/>
+<path stroke="#222222" d="M238 77 a10 10 0 0 0 10 -10 V67 a10 10 0 0 1 10 -10 H342 a10 10 0 0 1 10 10 V67 a10 10 0 0 0 10 10"/>
+<path stroke="#222222" d="M238 77 H258"/>
+<path stroke="#222222" d="M342 77 H362"/>
+<rect x="258" y="66" width="84" height="22" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="300" y="81">ExprList</text>
+<path stroke="#222222" d="M362 77 H372"/>
+<rect x="372" y="66" width="28" height="22" rx="11" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="386" y="81">)</text>
+<path stroke="#222222" d="M70 107 H80"/>
+<rect x="80" y="96" width="36" height="22" rx="11" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="98" y="111">IF</text>
+<path stroke="#222222" d="M116 107 H126"/>
+<rect x="126" y="96" width="52" height="22" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="152" y="111">Expr</text>
+<path stroke="#222222" d="M178 107 H188"/>
+<rect x="188" y="96" width="52" height="22" rx="11" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="214" y="111">THEN</text>
+<path stroke="#222222" d="M240 107 H250"/>
+<rect x="250" y="96" width="116" height="22" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="308" y="111">StatementSeq</text>
+<path stroke="#222222" d="M366 107 H430 a10 10 0 0 1 10 10 V117 a10 10 0 0 1 -10 10 H80 a10 10 0 0 0 -10 10 V145 a10 10 0 0 0 10 10"/>
+<path stroke="none" fill="#222222" d="M251 127 l8 -4 v8 z"/>
+<path stroke="#222222" d="M80 155 a10 10 0 0 0 10 -10 V145 a10 10 0 0 1 10 -10 H410 a10 10 0 0 1 10 10 V145 a10 10 0 0 0 10 10"/>
+<path stroke="#222222" d="M80 155 H100"/>
+<path stroke="#222222" d="M410 155 H430"/>
+<path stroke="#222222" d="M410 155 a10 10 0 0 1 10 10 V165 a10 10 0 0 1 -10 10 H100 a10 10 0 0 1 -10 -10 V165 a10 10 0 0 1 10 -10"/>
+<path stroke="none" fill="#222222" d="M251 175 l8 -4 v8 z"/>
+<rect x="100" y="144" width="60" height="22" rx="11" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="130" y="159">ELSIF</text>
+<path stroke="#222222" d="M160 155 H170"/>
+<rect x="170" y="144" width="52" height="22" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="196" y="159">Expr</text>
+<path stroke="#222222" d="M222 155 H232"/>
+<rect x="232" y="144" width="52" height="22" rx="11" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="258" y="159">THEN</text>
+<path stroke="#222222" d="M284 155 H294"/>
+<rect x="294" y="144" width="116" height="22" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="352" y="159">StatementSeq</text>
+<path stroke="#222222" d="M430 155 H430 a10 10 0 0 1 10 10 V173 a10 10 0 0 1 -10 10 H80 a10 10 0 0 0 -10 10 V201 a10 10 0 0 0 10 10"/>
+<path stroke="none" fill="#222222" d="M251 183 l8 -4 v8 z"/>
+<path stroke="#222222" d="M80 211 a10 10 0 0 0 10 -10 V201 a10 10 0 0 1 10 -10 H278 a10 10 0 0 1 10 10 V201 a10 10 0 0 0 10 10"/>
+<path stroke="#222222" d="M80 211 H100"/>
+<path stroke="#222222" d="M278 211 H298"/>
+<rect x="100" y="200" width="52" height="22" rx="11" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="126" y="215">ELSE</text>
+<path stroke="#222222" d="M152 211 H162"/>
+<rect x="162" y="200" width="116" height="22" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="220" y="215">StatementSeq</text>
+<path stroke="#222222" d="M298 211 H308"/>
+<rect x="308" y="200" width="44" height="22" rx="11" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="330" y="215">END</text>
+<path stroke="#222222" d="M352 211 H440"/>
+<path stroke="#222222" d="M70 250 H80"/>
+<rect x="80" y="239" width="52" height="22" rx="11" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="106" y="254">CASE</text>
+<path stroke="#222222" d="M132 250 H142"/>
+<rect x="142" y="239" width="52" height="22" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="168" y="254">Expr</text>
+<path stroke="#222222" d="M194 250 H204"/>
+<rect x="204" y="239" width="36" height="22" rx="11" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="222" y="254">OF</text>
+<path stroke="#222222" d="M240 250 H250"/>
+<rect x="250" y="239" width="52" height="22" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="276" y="254">Case</text>
+<path stroke="#222222" d="M302 250 H312"/>
+<path stroke="#222222" d="M312 250 a10 10 0 0 0 10 -10 V240 a10 10 0 0 1 10 -10 H422 a10 10 0 0 1 10 10 V240 a10 10 0 0 0 10 10"/>
+<path stroke="#222222" d="M312 250 H332"/>
+<path stroke="#222222" d="M422 250 H442"/>
+<path stroke="#222222" d="M422 250 a10 10 0 0 1 10 10 V260 a10 10 0 0 1 -10 10 H332 a10 10 0 0 1 -10 -10 V260 a10 10 0 0 1 10 -10"/>
+<path stroke="none" fill="#222222" d="M373 270 l8 -4 v8 z"/>
+<rect x="332" y="239" width="28" height="22" rx="11" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="346" y="254">|</text>
+<path stroke="#222222" d="M360 250 H370"/>
+<rect x="370" y="239" width="52" height="22" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="396" y="254">Case</text>
+<path stroke="#222222" d="M442 250 H442 a10 10 0 0 1 10 10 V268 a10 10 0 0 1 -10 10 H80 a10 10 0 0 0 -10 10 V296 a10 10 0 0 0 10 10"/>
+<path stroke="none" fill="#222222" d="M257 278 l8 -4 v8 z"/>
+<path stroke="#222222" d="M80 306 a10 10 0 0 0 10 -10 V296 a10 10 0 0 1 10 -10 H278 a10 10 0 0 1 10 10 V296 a10 10 0 0 0 10 10"/>
+<path stroke="#222222" d="M80 306 H100"/>
+<path stroke="#222222" d="M278 306 H298"/>
+<rect x="100" y="295" width="52" height="22" rx="11" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="126" y="310">ELSE</text>
+<path stroke="#222222" d="M152 306 H162"/>
+<rect x="162" y="295" width="116" height="22" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="220" y="310">StatementSeq</text>
+<path stroke="#222222" d="M298 306 H308"/>
+<rect x="308" y="295" width="44" height="22" rx="11" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="330" y="310">END</text>
+<path stroke="#222222" d="M352 306 H452"/>
+<rect x="70" y="325" width="60" height="22" rx="11" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="100" y="340">WHILE</text>
+<path stroke="#222222" d="M130 336 H140"/>
+<rect x="140" y="325" width="52" height="22" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="166" y="340">Expr</text>
+<path stroke="#222222" d="M192 336 H202"/>
+<rect x="202" y="325" width="36" height="22" rx="11" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="220" y="340">DO</text>
+<path stroke="#222222" d="M238 336 H248"/>
+<rect x="248" y="325" width="116" height="22" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="306" y="340">StatementSeq</text>
+<path stroke="#222222" d="M364 336 H374"/>
+<rect x="374" y="325" width="44" height="22" rx="11" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="396" y="340">END</text>
+<rect x="70" y="355" width="68" height="22" rx="11" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="104" y="370">REPEAT</text>
+<path stroke="#222222" d="M138 366 H148"/>
+<rect x="148" y="355" width="116" height="22" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="206" y="370">StatementSeq</text>
+<path stroke="#222222" d="M264 366 H274"/>
+<rect x="274" y="355" width="60" height="22" rx="11" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="304" y="370">UNTIL</text>
+<path stroke="#222222" d="M334 366 H344"/>
+<rect x="344" y="355" width="52" height="22" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="370" y="370">Expr</text>
+<path stroke="#222222" d="M70 405 H80"/>
+<rect x="80" y="394" width="44" height="22" rx="11" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="102" y="409">FOR</text>
+<path stroke="#222222" d="M124 405 H134"/>
+<rect x="134" y="394" width="60" height="22" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="164" y="409">ident</text>
+<path stroke="#222222" d="M194 405 H204"/>
+<rect x="204" y="394" width="36" height="22" rx="11" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="222" y="409">:=</text>
+<path stroke="#222222" d="M240 405 H250"/>
+<rect x="250" y="394" width="52" height="22" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="276" y="409">Expr</text>
+<path stroke="#222222" d="M302 405 H312"/>
+<rect x="312" y="394" width="36" height="22" rx="11" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="330" y="409">TO</text>
+<path stroke="#222222" d="M348 405 H358"/>
+<rect x="358" y="394" width="52" height="22" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="384" y="409">Expr</text>
+<path stroke="#222222" d="M410 405 H420"/>
+<path stroke="#222222" d="M420 405 a10 10 0 0 0 10 -10 V395 a10 10 0 0 1 10 -10 H578 a10 10 0 0 1 10 10 V395 a10 10 0 0 0 10 10"/>
+<path stroke="#222222" d="M420 405 H440"/>
+<path stroke="#222222" d="M578 405 H598"/>
+<rect x="440" y="394" width="36" height="22" rx="11" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="458" y="409">BY</text>
+<path stroke="#222222" d="M476 405 H486"/>
+<rect x="486" y="394" width="92" height="22" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="532" y="409">ConstExpr</text>
+<path stroke="#222222" d="M598 405 H598 a10 10 0 0 1 10 10 V415 a10 10 0 0 1 -10 10 H80 a10 10 0 0 0 -10 10 V435 a10 10 0 0 0 10 10"/>
+<path stroke="none" fill="#222222" d="M335 425 l8 -4 v8 z"/>
+<rect x="80" y="434" width="36" height="22" rx="11" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="98" y="449">DO</text>
+<path stroke="#222222" d="M116 445 H126"/>
+<rect x="126" y="434" width="116" height="22" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="184" y="449">StatementSeq</text>
+<path stroke="#222222" d="M242 445 H252"/>
+<rect x="252" y="434" width="44" height="22" rx="11" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="274" y="449">END</text>
+<path stroke="#222222" d="M296 445 H608"/>
+<rect x="70" y="464" width="52" height="22" rx="11" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="96" y="479">LOOP</text>
+<path stroke="#222222" d="M122 475 H132"/>
+<rect x="132" y="464" width="116" height="22" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="190" y="479">StatementSeq</text>
+<path stroke="#222222" d="M248 475 H258"/>
+<rect x="258" y="464" width="44" height="22" rx="11" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="280" y="479">END</text>
+<path stroke="#222222" d="M70 505 H80"/>
+<rect x="80" y="494" width="52" height="22" rx="11" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="106" y="509">WITH</text>
+<path stroke="#222222" d="M132 505 H142"/>
+<rect x="142" y="494" width="60" height="22" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="172" y="509">Guard</text>
+<path stroke="#222222" d="M202 505 H212"/>
+<rect x="212" y="494" width="36" height="22" rx="11" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="230" y="509">DO</text>
+<path stroke="#222222" d="M248 505 H258"/>
+<rect x="258" y="494" width="116" height="22" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="316" y="509">StatementSeq</text>
+<path stroke="#222222" d="M374 505 H618 a10 10 0 0 1 10 10 V515 a10 10 0 0 1 -10 10 H80 a10 10 0 0 0 -10 10 V543 a10 10 0 0 0 10 10"/>
+<path stroke="none" fill="#222222" d="M345 525 l8 -4 v8 z"/>
+<path stroke="#222222" d="M80 553 a10 10 0 0 0 10 -10 V543 a10 10 0 0 1 10 -10 H370 a10 10 0 0 1 10 10 V543 a10 10 0 0 0 10 10"/>
+<path stroke="#222222" d="M80 553 H100"/>
+<path stroke="#222222" d="M370 553 H390"/>
+<path stroke="#222222" d="M370 553 a10 10 0 0 1 10 10 V563 a10 10 0 0 1 -10 10 H100 a10 10 0 0 1 -10 -10 V563 a10 10 0 0 1 10 -10"/>
+<path stroke="none" fill="#222222" d="M231 573 l8 -4 v8 z"/>
+<rect x="100" y="542" width="28" height="22" rx="11" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="114" y="557">|</text>
+<path stroke="#222222" d="M128 553 H138"/>
+<rect x="138" y="542" width="60" height="22" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="168" y="557">Guard</text>
+<path stroke="#222222" d="M198 553 H208"/>
+<rect x="208" y="542" width="36" height="22" rx="11" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="226" y="557">DO</text>
+<path stroke="#222222" d="M244 553 H254"/>
+<rect x="254" y="542" width="116" height="22" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="312" y="557">StatementSeq</text>
+<path stroke="#222222" d="M390 553 H400"/>
+<path stroke="#222222" d="M400 553 a10 10 0 0 0 10 -10 V543 a10 10 0 0 1 10 -10 H598 a10 10 0 0 1 10 10 V543 a10 10 0 0 0 10 10"/>
+<path stroke="#222222" d="M400 553 H420"/>
+<path stroke="#222222" d="M598 553 H618"/>
+<rect x="420" y="542" width="52" height="22" rx="11" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="446" y="557">ELSE</text>
+<path stroke="#222222" d="M472 553 H482"/>
+<rect x="482" y="542" width="116" height="22" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="540" y="557">StatementSeq</text>
+<path stroke="#222222" d="M618 553 H618 a10 10 0 0 1 10 10 V571 a10 10 0 0 1 -10 10 H80 a10 10 0 0 0 -10 10 V591 a10 10 0 0 0 10 10"/>
+<path stroke="none" fill="#222222" d="M345 581 l8 -4 v8 z"/>
+<rect x="80" y="590" width="44" height="22" rx="11" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="102" y="605">END</text>
+<path stroke="#222222" d="M124 601 H628"/>
+<rect x="70" y="620" width="52" height="22" rx="11" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="96" y="635">EXIT</text>
+<rect x="70" y="659" width="68" height="22" rx="11" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="104" y="674">RETURN</text>
+<path stroke="#222222" d="M138 670 H148"/>
+<path stroke="#222222" d="M148 670 a10 10 0 0 0 10 -10 V660 a10 10 0 0 1 10 -10 H220 a10 10 0 0 1 10 10 V660 a10 10 0 0 0 10 10"/>
+<path stroke="#222222" d="M148 670 H168"/>
+<path stroke="#222222" d="M220 670 H240"/>
+<rect x="168" y="659" width="52" height="22" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="194" y="674">Expr</text>
+<path stroke="#222222" d="M668 30 H688"/>
+<path stroke="#222222" d="M688 22 V38"/>
+</g>
+</svg>

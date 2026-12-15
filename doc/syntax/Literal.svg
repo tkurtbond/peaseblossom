@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="254" height="42" viewBox="0 0 254 42" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" font-size="13">
+<title>Literal</title>
+<rect width="100%" height="100%" fill="#ffffff"/>
+<g fill="none" stroke-width="1.5">
+<path stroke="#222222" d="M10 13 V29"/>
+<path stroke="#222222" d="M10 21 H30"/>
+<rect x="30" y="10" width="92" height="22" fill="#fff1e0" stroke="#b35400" stroke-dasharray="6 3"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="76" y="25">Qualident</text>
+<path stroke="#b35400" stroke-dasharray="6 3" d="M122 21 H132"/>
+<rect x="132" y="10" width="92" height="22" fill="#fff1e0" stroke="#b35400" stroke-dasharray="6 3"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="178" y="25">Aggregate</text>
+<path stroke="#222222" d="M224 21 H244"/>
+<path stroke="#222222" d="M244 13 V29"/>
+</g>
+</svg>

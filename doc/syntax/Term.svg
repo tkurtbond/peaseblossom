@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="316" height="60" viewBox="0 0 316 60" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" font-size="13">
+<title>Term</title>
+<rect width="100%" height="100%" fill="#ffffff"/>
+<g fill="none" stroke-width="1.5">
+<path stroke="#222222" d="M10 22 V38"/>
+<path stroke="#222222" d="M10 30 H30"/>
+<rect x="30" y="19" width="68" height="22" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="64" y="34">Factor</text>
+<path stroke="#222222" d="M98 30 H108"/>
+<path stroke="#222222" d="M108 30 a10 10 0 0 0 10 -10 V20 a10 10 0 0 1 10 -10 H266 a10 10 0 0 1 10 10 V20 a10 10 0 0 0 10 10"/>
+<path stroke="#222222" d="M108 30 H128"/>
+<path stroke="#222222" d="M266 30 H286"/>
+<path stroke="#222222" d="M266 30 a10 10 0 0 1 10 10 V40 a10 10 0 0 1 -10 10 H128 a10 10 0 0 1 -10 -10 V40 a10 10 0 0 1 10 -10"/>
+<path stroke="none" fill="#222222" d="M193 50 l8 -4 v8 z"/>
+<rect x="128" y="19" width="60" height="22" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="158" y="34">MulOp</text>
+<path stroke="#222222" d="M188 30 H198"/>
+<rect x="198" y="19" width="68" height="22" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="232" y="34">Factor</text>
+<path stroke="#222222" d="M286 30 H306"/>
+<path stroke="#222222" d="M306 22 V38"/>
+</g>
+</svg>

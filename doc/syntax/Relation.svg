@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="136" height="252" viewBox="0 0 136 252" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" font-size="13">
+<title>Relation</title>
+<rect width="100%" height="100%" fill="#ffffff"/>
+<g fill="none" stroke-width="1.5">
+<path stroke="#222222" d="M10 13 V29"/>
+<path stroke="#222222" d="M10 21 H30"/>
+<path stroke="#222222" d="M30 21 a10 10 0 0 1 10 10 V221 a10 10 0 0 0 10 10"/>
+<path stroke="#222222" d="M86 231 H86 a10 10 0 0 0 10 -10 V31 a10 10 0 0 1 10 -10"/>
+<path stroke="#222222" d="M30 21 a10 10 0 0 1 10 10 V191 a10 10 0 0 0 10 10"/>
+<path stroke="#222222" d="M86 201 H86 a10 10 0 0 0 10 -10 V31 a10 10 0 0 1 10 -10"/>
+<path stroke="#222222" d="M30 21 a10 10 0 0 1 10 10 V161 a10 10 0 0 0 10 10"/>
+<path stroke="#222222" d="M86 171 H86 a10 10 0 0 0 10 -10 V31 a10 10 0 0 1 10 -10"/>
+<path stroke="#222222" d="M30 21 a10 10 0 0 1 10 10 V131 a10 10 0 0 0 10 10"/>
+<path stroke="#222222" d="M78 141 H86 a10 10 0 0 0 10 -10 V31 a10 10 0 0 1 10 -10"/>
+<path stroke="#222222" d="M30 21 a10 10 0 0 1 10 10 V101 a10 10 0 0 0 10 10"/>
+<path stroke="#222222" d="M86 111 H86 a10 10 0 0 0 10 -10 V31 a10 10 0 0 1 10 -10"/>
+<path stroke="#222222" d="M30 21 a10 10 0 0 1 10 10 V71 a10 10 0 0 0 10 10"/>
+<path stroke="#222222" d="M78 81 H86 a10 10 0 0 0 10 -10 V31 a10 10 0 0 1 10 -10"/>
+<path stroke="#222222" d="M30 21 a10 10 0 0 1 10 10 V41 a10 10 0 0 0 10 10"/>
+<path stroke="#222222" d="M78 51 H86 a10 10 0 0 0 10 -10 V31 a10 10 0 0 1 10 -10"/>
+<path stroke="#222222" d="M30 21 H50"/>
+<path stroke="#222222" d="M78 21 H106"/>
+<rect x="50" y="10" width="28" height="22" rx="11" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="64" y="25">=</text>
+<rect x="50" y="40" width="28" height="22" rx="11" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="64" y="55">#</text>
+<rect x="50" y="70" width="28" height="22" rx="11" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="64" y="85">&lt;</text>
+<rect x="50" y="100" width="36" height="22" rx="11" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="68" y="115">&lt;=</text>
+<rect x="50" y="130" width="28" height="22" rx="11" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="64" y="145">&gt;</text>
+<rect x="50" y="160" width="36" height="22" rx="11" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="68" y="175">&gt;=</text>
+<rect x="50" y="190" width="36" height="22" rx="11" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="68" y="205">IN</text>
+<rect x="50" y="220" width="36" height="22" rx="11" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="68" y="235">IS</text>
+<path stroke="#222222" d="M106 21 H126"/>
+<path stroke="#222222" d="M126 13 V29"/>
+</g>
+</svg>

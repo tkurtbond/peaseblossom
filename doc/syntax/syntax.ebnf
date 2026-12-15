@@ -1,0 +1,81 @@
+(* The syntax of the language poc accepts, in the style of Oberon2.pdf,
+   Appendix B: the report's productions, with poc's extensions marked
+   << >> for tools/syntax-diagrams, which draws them in a second colour
+   and leaves the marks out of the Reference Guide's Appendix A. A
+   production an extension changes is followed by a comment naming the
+   extension's section in the guide's chapter 3. Lines are kept under 80
+   characters, the continuation of a production aligned under its first. *)
+Module       = MODULE ident ";" [ImportList] DeclSeq
+               [BEGIN StatementSeq] END ident ".".
+ImportList   = IMPORT [ident ":="] ident {"," [ident ":="] ident} ";".
+DeclSeq      = {CONST {ConstDecl ";"} | TYPE {TypeDecl ";"}
+               | VAR {VarDecl ";"}}
+               {ProcDecl ";" | ForwardDecl ";" <<| ExternalDecl ";"
+               | CONST {ConstDecl ";"} | TYPE {TypeDecl ";"}
+               | VAR {VarDecl ";"}>>}.
+(* Extensions: Declarations after procedures; External procedures *)
+ConstDecl    = IdentDef "=" ConstExpr.
+TypeDecl     = IdentDef "=" Type.
+VarDecl      = <<[Attribute]>> IdentList ":" Type <<[":=" Expr]>>.
+(* Extensions: External variables; Variable initializers *)
+Attribute    = <<"[" string ["," string] "]">>.
+(* Extensions: External procedures; External variables *)
+ProcDecl     = PROCEDURE [Receiver] IdentDef [FormalPars] ";" DeclSeq
+               [BEGIN StatementSeq] END ident.
+ForwardDecl  = PROCEDURE "^" [Receiver] IdentDef [FormalPars].
+ExternalDecl = <<PROCEDURE Attribute IdentDef [FormalPars]>>.
+(* Extension: External procedures *)
+FormalPars   = "(" [FPSection {";" FPSection}] ")" [":" Qualident].
+FPSection    = [VAR] ident <<["-"]>> {"," ident <<["-"]>>} ":" Type.
+(* Extension: Read-only parameters *)
+Receiver     = "(" [VAR] ident ":" ident ")".
+Type         = Qualident
+               | ARRAY [ConstExpr {"," ConstExpr}] OF Type
+               | RECORD ["(" Qualident ")"] FieldList {";" FieldList} END
+               | POINTER TO Type
+               | PROCEDURE [FormalPars].
+FieldList    = [IdentList ":" Type <<[":=" Expr]>>].
+(* Extension: Record field initializers *)
+StatementSeq = Statement {";" Statement}.
+Statement    = [Designator ":=" Expr
+               | Designator ["(" [ExprList] ")"]
+               | IF Expr THEN StatementSeq {ELSIF Expr THEN StatementSeq}
+                 [ELSE StatementSeq] END
+               | CASE Expr OF Case {"|" Case} [ELSE StatementSeq] END
+               | WHILE Expr DO StatementSeq END
+               | REPEAT StatementSeq UNTIL Expr
+               | FOR ident ":=" Expr TO Expr [BY ConstExpr] DO StatementSeq END
+               | LOOP StatementSeq END
+               | WITH Guard DO StatementSeq {"|" Guard DO StatementSeq}
+                 [ELSE StatementSeq] END
+               | EXIT
+               | RETURN [Expr]
+               ].
+Case         = [CaseLabels {"," CaseLabels} ":" StatementSeq].
+CaseLabels   = ConstExpr [".." ConstExpr].
+Guard        = Qualident ":" Qualident.
+ConstExpr    = Expr.
+Expr         = SimpleExpr [Relation SimpleExpr].
+SimpleExpr   = ["+" | "-"] Term {AddOp Term}.
+Term         = Factor {MulOp Factor}.
+Factor       = Designator ["(" [ExprList] ")"] | number | character | string
+               | NIL | Set | "(" Expr ")" | "~" Factor <<| Literal>>.
+(* Extension: Record and array literals *)
+Literal      = <<Qualident Aggregate>>.
+(* Extension: Record and array literals *)
+Aggregate    = <<"{" [Component {"," Component}] "}">>.
+(* Extension: Record and array literals *)
+Component    = <<[ident ":=" | "[" CaseLabels {"," CaseLabels} "]" ":"]
+               (Aggregate | Expr) [".." Expr]>>.
+(* Extension: Record and array literals *)
+Set          = "{" [Element {"," Element}] "}".
+Element      = Expr [".." Expr].
+Relation     = "=" | "#" | "<" | "<=" | ">" | ">=" | IN | IS.
+AddOp        = "+" | "-" | OR.
+MulOp        = "*" | "/" | DIV | MOD | "&".
+Designator   = Qualident {"." ident | "[" ExprList "]" | "^"
+               | "(" Qualident ")"}.
+ExprList     = Expr {"," Expr}.
+IdentList    = IdentDef {"," IdentDef}.
+Qualident    = [ident "."] ident.
+IdentDef     = ident ["*" | "-"].

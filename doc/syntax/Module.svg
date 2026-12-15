@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="492" height="99" viewBox="0 0 492 99" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" font-size="13">
+<title>Module</title>
+<rect width="100%" height="100%" fill="#ffffff"/>
+<g fill="none" stroke-width="1.5">
+<path stroke="#222222" d="M10 22 V38"/>
+<path stroke="#222222" d="M10 30 H30"/>
+<path stroke="#222222" d="M30 30 H40"/>
+<rect x="40" y="19" width="68" height="22" rx="11" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="74" y="34">MODULE</text>
+<path stroke="#222222" d="M108 30 H118"/>
+<rect x="118" y="19" width="60" height="22" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="148" y="34">ident</text>
+<path stroke="#222222" d="M178 30 H188"/>
+<rect x="188" y="19" width="28" height="22" rx="11" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="202" y="34">;</text>
+<path stroke="#222222" d="M216 30 H226"/>
+<path stroke="#222222" d="M226 30 a10 10 0 0 0 10 -10 V20 a10 10 0 0 1 10 -10 H346 a10 10 0 0 1 10 10 V20 a10 10 0 0 0 10 10"/>
+<path stroke="#222222" d="M226 30 H246"/>
+<path stroke="#222222" d="M346 30 H366"/>
+<rect x="246" y="19" width="100" height="22" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="296" y="34">ImportList</text>
+<path stroke="#222222" d="M366 30 H376"/>
+<rect x="376" y="19" width="76" height="22" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="414" y="34">DeclSeq</text>
+<path stroke="#222222" d="M452 30 H452 a10 10 0 0 1 10 10 V40 a10 10 0 0 1 -10 10 H40 a10 10 0 0 0 -10 10 V68 a10 10 0 0 0 10 10"/>
+<path stroke="none" fill="#222222" d="M242 50 l8 -4 v8 z"/>
+<path stroke="#222222" d="M40 78 a10 10 0 0 0 10 -10 V68 a10 10 0 0 1 10 -10 H246 a10 10 0 0 1 10 10 V68 a10 10 0 0 0 10 10"/>
+<path stroke="#222222" d="M40 78 H60"/>
+<path stroke="#222222" d="M246 78 H266"/>
+<rect x="60" y="67" width="60" height="22" rx="11" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="90" y="82">BEGIN</text>
+<path stroke="#222222" d="M120 78 H130"/>
+<rect x="130" y="67" width="116" height="22" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="188" y="82">StatementSeq</text>
+<path stroke="#222222" d="M266 78 H276"/>
+<rect x="276" y="67" width="44" height="22" rx="11" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="298" y="82">END</text>
+<path stroke="#222222" d="M320 78 H330"/>
+<rect x="330" y="67" width="60" height="22" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="360" y="82">ident</text>
+<path stroke="#222222" d="M390 78 H400"/>
+<rect x="400" y="67" width="28" height="22" rx="11" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="414" y="82">.</text>
+<path stroke="#222222" d="M428 78 H462"/>
+<path stroke="#222222" d="M462 78 H482"/>
+<path stroke="#222222" d="M482 70 V86"/>
+</g>
+</svg>

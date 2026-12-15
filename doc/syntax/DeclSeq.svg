@@ -1,0 +1,135 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="431" viewBox="0 0 400 431" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" font-size="13">
+<title>DeclSeq</title>
+<rect width="100%" height="100%" fill="#ffffff"/>
+<g fill="none" stroke-width="1.5">
+<path stroke="#222222" d="M10 30 V46"/>
+<path stroke="#222222" d="M10 38 H30"/>
+<path stroke="#222222" d="M30 38 H40"/>
+<path stroke="#222222" d="M40 38 a10 10 0 0 0 10 -10 V20 a10 10 0 0 1 10 -10 H340 a10 10 0 0 1 10 10 V28 a10 10 0 0 0 10 10"/>
+<path stroke="#222222" d="M40 38 H60"/>
+<path stroke="#222222" d="M340 38 H360"/>
+<path stroke="#222222" d="M340 38 a10 10 0 0 1 10 10 V152 a10 10 0 0 1 -10 10 H60 a10 10 0 0 1 -10 -10 V48 a10 10 0 0 1 10 -10"/>
+<path stroke="none" fill="#222222" d="M196 162 l8 -4 v8 z"/>
+<path stroke="#222222" d="M60 38 a10 10 0 0 1 10 10 V124 a10 10 0 0 0 10 10"/>
+<path stroke="#222222" d="M288 134 H320 a10 10 0 0 0 10 -10 V48 a10 10 0 0 1 10 -10"/>
+<path stroke="#222222" d="M60 38 a10 10 0 0 1 10 10 V76 a10 10 0 0 0 10 10"/>
+<path stroke="#222222" d="M304 86 H320 a10 10 0 0 0 10 -10 V48 a10 10 0 0 1 10 -10"/>
+<path stroke="#222222" d="M60 38 H80"/>
+<path stroke="#222222" d="M320 38 H340"/>
+<rect x="80" y="27" width="60" height="22" rx="11" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="110" y="42">CONST</text>
+<path stroke="#222222" d="M140 38 H150"/>
+<path stroke="#222222" d="M150 38 a10 10 0 0 0 10 -10 V28 a10 10 0 0 1 10 -10 H300 a10 10 0 0 1 10 10 V28 a10 10 0 0 0 10 10"/>
+<path stroke="#222222" d="M150 38 H170"/>
+<path stroke="#222222" d="M300 38 H320"/>
+<path stroke="#222222" d="M300 38 a10 10 0 0 1 10 10 V48 a10 10 0 0 1 -10 10 H170 a10 10 0 0 1 -10 -10 V48 a10 10 0 0 1 10 -10"/>
+<path stroke="none" fill="#222222" d="M231 58 l8 -4 v8 z"/>
+<rect x="170" y="27" width="92" height="22" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="216" y="42">ConstDecl</text>
+<path stroke="#222222" d="M262 38 H272"/>
+<rect x="272" y="27" width="28" height="22" rx="11" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="286" y="42">;</text>
+<rect x="80" y="75" width="52" height="22" rx="11" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="106" y="90">TYPE</text>
+<path stroke="#222222" d="M132 86 H142"/>
+<path stroke="#222222" d="M142 86 a10 10 0 0 0 10 -10 V76 a10 10 0 0 1 10 -10 H284 a10 10 0 0 1 10 10 V76 a10 10 0 0 0 10 10"/>
+<path stroke="#222222" d="M142 86 H162"/>
+<path stroke="#222222" d="M284 86 H304"/>
+<path stroke="#222222" d="M284 86 a10 10 0 0 1 10 10 V96 a10 10 0 0 1 -10 10 H162 a10 10 0 0 1 -10 -10 V96 a10 10 0 0 1 10 -10"/>
+<path stroke="none" fill="#222222" d="M219 106 l8 -4 v8 z"/>
+<rect x="162" y="75" width="84" height="22" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="204" y="90">TypeDecl</text>
+<path stroke="#222222" d="M246 86 H256"/>
+<rect x="256" y="75" width="28" height="22" rx="11" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="270" y="90">;</text>
+<rect x="80" y="123" width="44" height="22" rx="11" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="102" y="138">VAR</text>
+<path stroke="#222222" d="M124 134 H134"/>
+<path stroke="#222222" d="M134 134 a10 10 0 0 0 10 -10 V124 a10 10 0 0 1 10 -10 H268 a10 10 0 0 1 10 10 V124 a10 10 0 0 0 10 10"/>
+<path stroke="#222222" d="M134 134 H154"/>
+<path stroke="#222222" d="M268 134 H288"/>
+<path stroke="#222222" d="M268 134 a10 10 0 0 1 10 10 V144 a10 10 0 0 1 -10 10 H154 a10 10 0 0 1 -10 -10 V144 a10 10 0 0 1 10 -10"/>
+<path stroke="none" fill="#222222" d="M207 154 l8 -4 v8 z"/>
+<rect x="154" y="123" width="76" height="22" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="192" y="138">VarDecl</text>
+<path stroke="#222222" d="M230 134 H240"/>
+<rect x="240" y="123" width="28" height="22" rx="11" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="254" y="138">;</text>
+<path stroke="#222222" d="M360 38 H360 a10 10 0 0 1 10 10 V160 a10 10 0 0 1 -10 10 H40 a10 10 0 0 0 -10 10 V188 a10 10 0 0 0 10 10"/>
+<path stroke="none" fill="#222222" d="M196 170 l8 -4 v8 z"/>
+<path stroke="#222222" d="M40 198 a10 10 0 0 0 10 -10 V188 a10 10 0 0 1 10 -10 H340 a10 10 0 0 1 10 10 V188 a10 10 0 0 0 10 10"/>
+<path stroke="#222222" d="M40 198 H60"/>
+<path stroke="#222222" d="M340 198 H360"/>
+<path stroke="#222222" d="M340 198 a10 10 0 0 1 10 10 V411 a10 10 0 0 1 -10 10 H60 a10 10 0 0 1 -10 -10 V208 a10 10 0 0 1 10 -10"/>
+<path stroke="none" fill="#222222" d="M196 421 l8 -4 v8 z"/>
+<path stroke="#b35400" stroke-dasharray="6 3" d="M60 198 a10 10 0 0 1 10 10 V383 a10 10 0 0 0 10 10"/>
+<path stroke="#b35400" stroke-dasharray="6 3" d="M288 393 H320 a10 10 0 0 0 10 -10 V208 a10 10 0 0 1 10 -10"/>
+<path stroke="#b35400" stroke-dasharray="6 3" d="M60 198 a10 10 0 0 1 10 10 V335 a10 10 0 0 0 10 10"/>
+<path stroke="#b35400" stroke-dasharray="6 3" d="M304 345 H320 a10 10 0 0 0 10 -10 V208 a10 10 0 0 1 10 -10"/>
+<path stroke="#b35400" stroke-dasharray="6 3" d="M60 198 a10 10 0 0 1 10 10 V287 a10 10 0 0 0 10 10"/>
+<path stroke="#b35400" stroke-dasharray="6 3" d="M320 297 H320 a10 10 0 0 0 10 -10 V208 a10 10 0 0 1 10 -10"/>
+<path stroke="#b35400" stroke-dasharray="6 3" d="M60 198 a10 10 0 0 1 10 10 V248 a10 10 0 0 0 10 10"/>
+<path stroke="#b35400" stroke-dasharray="6 3" d="M234 258 H320 a10 10 0 0 0 10 -10 V208 a10 10 0 0 1 10 -10"/>
+<path stroke="#222222" d="M60 198 a10 10 0 0 1 10 10 V218 a10 10 0 0 0 10 10"/>
+<path stroke="#222222" d="M226 228 H320 a10 10 0 0 0 10 -10 V208 a10 10 0 0 1 10 -10"/>
+<path stroke="#222222" d="M60 198 H80"/>
+<path stroke="#222222" d="M202 198 H340"/>
+<rect x="80" y="187" width="84" height="22" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="122" y="202">ProcDecl</text>
+<path stroke="#222222" d="M164 198 H174"/>
+<rect x="174" y="187" width="28" height="22" rx="11" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="188" y="202">;</text>
+<rect x="80" y="217" width="108" height="22" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="134" y="232">ForwardDecl</text>
+<path stroke="#222222" d="M188 228 H198"/>
+<rect x="198" y="217" width="28" height="22" rx="11" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="212" y="232">;</text>
+<rect x="80" y="247" width="116" height="22" fill="#fff1e0" stroke="#b35400" stroke-dasharray="6 3"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="138" y="262">ExternalDecl</text>
+<path stroke="#b35400" stroke-dasharray="6 3" d="M196 258 H206"/>
+<rect x="206" y="247" width="28" height="22" rx="11" fill="#fff1e0" stroke="#b35400" stroke-dasharray="6 3"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="220" y="262">;</text>
+<rect x="80" y="286" width="60" height="22" rx="11" fill="#fff1e0" stroke="#b35400" stroke-dasharray="6 3"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="110" y="301">CONST</text>
+<path stroke="#b35400" stroke-dasharray="6 3" d="M140 297 H150"/>
+<path stroke="#b35400" stroke-dasharray="6 3" d="M150 297 a10 10 0 0 0 10 -10 V287 a10 10 0 0 1 10 -10 H300 a10 10 0 0 1 10 10 V287 a10 10 0 0 0 10 10"/>
+<path stroke="#b35400" stroke-dasharray="6 3" d="M150 297 H170"/>
+<path stroke="#b35400" stroke-dasharray="6 3" d="M300 297 H320"/>
+<path stroke="#b35400" stroke-dasharray="6 3" d="M300 297 a10 10 0 0 1 10 10 V307 a10 10 0 0 1 -10 10 H170 a10 10 0 0 1 -10 -10 V307 a10 10 0 0 1 10 -10"/>
+<path stroke="none" fill="#b35400" d="M231 317 l8 -4 v8 z"/>
+<rect x="170" y="286" width="92" height="22" fill="#fff1e0" stroke="#b35400" stroke-dasharray="6 3"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="216" y="301">ConstDecl</text>
+<path stroke="#b35400" stroke-dasharray="6 3" d="M262 297 H272"/>
+<rect x="272" y="286" width="28" height="22" rx="11" fill="#fff1e0" stroke="#b35400" stroke-dasharray="6 3"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="286" y="301">;</text>
+<rect x="80" y="334" width="52" height="22" rx="11" fill="#fff1e0" stroke="#b35400" stroke-dasharray="6 3"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="106" y="349">TYPE</text>
+<path stroke="#b35400" stroke-dasharray="6 3" d="M132 345 H142"/>
+<path stroke="#b35400" stroke-dasharray="6 3" d="M142 345 a10 10 0 0 0 10 -10 V335 a10 10 0 0 1 10 -10 H284 a10 10 0 0 1 10 10 V335 a10 10 0 0 0 10 10"/>
+<path stroke="#b35400" stroke-dasharray="6 3" d="M142 345 H162"/>
+<path stroke="#b35400" stroke-dasharray="6 3" d="M284 345 H304"/>
+<path stroke="#b35400" stroke-dasharray="6 3" d="M284 345 a10 10 0 0 1 10 10 V355 a10 10 0 0 1 -10 10 H162 a10 10 0 0 1 -10 -10 V355 a10 10 0 0 1 10 -10"/>
+<path stroke="none" fill="#b35400" d="M219 365 l8 -4 v8 z"/>
+<rect x="162" y="334" width="84" height="22" fill="#fff1e0" stroke="#b35400" stroke-dasharray="6 3"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="204" y="349">TypeDecl</text>
+<path stroke="#b35400" stroke-dasharray="6 3" d="M246 345 H256"/>
+<rect x="256" y="334" width="28" height="22" rx="11" fill="#fff1e0" stroke="#b35400" stroke-dasharray="6 3"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="270" y="349">;</text>
+<rect x="80" y="382" width="44" height="22" rx="11" fill="#fff1e0" stroke="#b35400" stroke-dasharray="6 3"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="102" y="397">VAR</text>
+<path stroke="#b35400" stroke-dasharray="6 3" d="M124 393 H134"/>
+<path stroke="#b35400" stroke-dasharray="6 3" d="M134 393 a10 10 0 0 0 10 -10 V383 a10 10 0 0 1 10 -10 H268 a10 10 0 0 1 10 10 V383 a10 10 0 0 0 10 10"/>
+<path stroke="#b35400" stroke-dasharray="6 3" d="M134 393 H154"/>
+<path stroke="#b35400" stroke-dasharray="6 3" d="M268 393 H288"/>
+<path stroke="#b35400" stroke-dasharray="6 3" d="M268 393 a10 10 0 0 1 10 10 V403 a10 10 0 0 1 -10 10 H154 a10 10 0 0 1 -10 -10 V403 a10 10 0 0 1 10 -10"/>
+<path stroke="none" fill="#b35400" d="M207 413 l8 -4 v8 z"/>
+<rect x="154" y="382" width="76" height="22" fill="#fff1e0" stroke="#b35400" stroke-dasharray="6 3"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="192" y="397">VarDecl</text>
+<path stroke="#b35400" stroke-dasharray="6 3" d="M230 393 H240"/>
+<rect x="240" y="382" width="28" height="22" rx="11" fill="#fff1e0" stroke="#b35400" stroke-dasharray="6 3"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="254" y="397">;</text>
+<path stroke="#222222" d="M360 198 H370"/>
+<path stroke="#222222" d="M370 198 H390"/>
+<path stroke="#222222" d="M390 190 V206"/>
+</g>
+</svg>

@@ -480,8 +480,12 @@ DOC_NAMES := $(patsubst doc/%.md,%,$(DOC_MARKDOWN)) poc.1
 DOC_INSTALL_NAMES := users-guide reference-guide poc.1
 DOC_HTML := $(DOC_NAMES:%=$(DOC_DIR)/html/%.html)
 DOC_PDF := $(DOC_NAMES:%=$(DOC_DIR)/pdf/%.pdf)
-# a table of contents, unless the document has its own (## Contents)
-PANDOC_FLAGS = -f gfm --shift-heading-level-by=-1 -s $$(grep -q '^\#\# Contents' $< || echo --toc)
+# a table of contents, unless the document has its own (## Contents); an
+# image's path is from the document's directory, and the HTML carries its
+# images in itself (the Reference Guide's syntax diagrams, doc/syntax's,
+# which the PDF has from rsvg-convert, which pandoc calls)
+PANDOC_FLAGS = -f gfm --shift-heading-level-by=-1 -s --resource-path=$(<D) \
+  $$(grep -q '^\#\# Contents' $< || echo --toc)
 
 doc: doc-html doc-pdf
 doc-html: $(DOC_HTML)
@@ -497,7 +501,7 @@ $(DOC_DIR)/pdf/poc.1.pdf: doc/poc.1
 
 $(DOC_DIR)/html/%.html: doc/%.md tools/doc/html-header.html
 	@mkdir -p $(@D)
-	$(PANDOC) $(PANDOC_FLAGS) -H tools/doc/html-header.html -t html5 $< -o $@
+	$(PANDOC) $(PANDOC_FLAGS) --embed-resources -H tools/doc/html-header.html -t html5 $< -o $@
 
 $(DOC_DIR)/pdf/%.pdf: doc/%.md tools/doc/pdf.lua tools/doc/pdf-header.tex
 	@mkdir -p $(@D)
@@ -505,6 +509,8 @@ $(DOC_DIR)/pdf/%.pdf: doc/%.md tools/doc/pdf.lua tools/doc/pdf-header.tex
 	  -H tools/doc/pdf-header.tex --lua-filter=tools/doc/pdf.lua \
 	  -V papersize=letter -V geometry:margin=1in \
 	  -V mainfont="$(DOC_MAIN_FONT)" -V monofont="$(DOC_MONO_FONT)" $< -o $@
+
+$(DOC_DIR)/html/reference-guide.html $(DOC_DIR)/pdf/reference-guide.pdf: $(wildcard doc/syntax/*.svg)
 
 # The other documents, for reading here and never in the tarball:
 # doc/README.md, doc/research's and doc/history's, made as make doc makes

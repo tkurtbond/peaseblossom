@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="144" height="162" viewBox="0 0 144 162" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" font-size="13">
+<title>MulOp</title>
+<rect width="100%" height="100%" fill="#ffffff"/>
+<g fill="none" stroke-width="1.5">
+<path stroke="#222222" d="M10 13 V29"/>
+<path stroke="#222222" d="M10 21 H30"/>
+<path stroke="#222222" d="M30 21 a10 10 0 0 1 10 10 V131 a10 10 0 0 0 10 10"/>
+<path stroke="#222222" d="M78 141 H94 a10 10 0 0 0 10 -10 V31 a10 10 0 0 1 10 -10"/>
+<path stroke="#222222" d="M30 21 a10 10 0 0 1 10 10 V101 a10 10 0 0 0 10 10"/>
+<path stroke="#222222" d="M94 111 H94 a10 10 0 0 0 10 -10 V31 a10 10 0 0 1 10 -10"/>
+<path stroke="#222222" d="M30 21 a10 10 0 0 1 10 10 V71 a10 10 0 0 0 10 10"/>
+<path stroke="#222222" d="M94 81 H94 a10 10 0 0 0 10 -10 V31 a10 10 0 0 1 10 -10"/>
+<path stroke="#222222" d="M30 21 a10 10 0 0 1 10 10 V41 a10 10 0 0 0 10 10"/>
+<path stroke="#222222" d="M78 51 H94 a10 10 0 0 0 10 -10 V31 a10 10 0 0 1 10 -10"/>
+<path stroke="#222222" d="M30 21 H50"/>
+<path stroke="#222222" d="M78 21 H114"/>
+<rect x="50" y="10" width="28" height="22" rx="11" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="64" y="25">*</text>
+<rect x="50" y="40" width="28" height="22" rx="11" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="64" y="55">/</text>
+<rect x="50" y="70" width="44" height="22" rx="11" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="72" y="85">DIV</text>
+<rect x="50" y="100" width="44" height="22" rx="11" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="72" y="115">MOD</text>
+<rect x="50" y="130" width="28" height="22" rx="11" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="64" y="145">&amp;</text>
+<path stroke="#222222" d="M114 21 H134"/>
+<path stroke="#222222" d="M134 13 V29"/>
+</g>
+</svg>

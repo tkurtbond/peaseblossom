@@ -1007,6 +1007,14 @@ Those fixed while Phase 18 was current, 8-10, are in
     is accepted, and a constant of it overflows poc's stack [fixed]:
     `doc/history/ongoing-work.md`.
 
+50. A real constant with an empty scale factor is accepted (found
+    writing the Reference Guide's syntax appendix, item 26 of "Ongoing
+    implementation enhancements", 2026-12-14). `x := 1.0E; y := 2.D;`
+    checks with no error, where `Oberon2.pdf` §3 requires `ScaleFactor =
+    ("E" | "D") ["+" | "-"] digit {digit}`: `Lexer.ScanRealTail` reads
+    the digits with a `WHILE` that accepts none. The appendix gives the
+    report's rule; the lexer should report a missing exponent.
+
 ## Ongoing library enhancements
 
 Additions to the runtime library (`rtl/llvm`) that using poc on other
@@ -1678,6 +1686,32 @@ Those done while Phase 18 was current, 5-7, are in
       the collections fall, not on what the branch keeps. On cymoril the
       census of all of poc is the same before and after, but for the
       version string's 9 bytes.
+
+26. The Reference Guide's syntax appendices (the user, 2026-12-14) [done]:
+    poc's lexer and grammar as EBNF, with every extension, and railroad
+    diagrams. Decided with the user:
+    - **One grammar**, `Oberon2.pdf`'s Appendix B merged with poc's
+      extensions, in the report's style (one production a line, the `=`
+      signs aligned, keywords bare, other terminals quoted). A production
+      poc changes is followed by `(* Extension: <section> *)`, naming
+      the chapter 3 section, and its diagram draws the added parts in a
+      second colour and dashed. The grammar is what poc accepts: no
+      error recovery, no `.sym`-only `:= ..`; `-strict` is said in prose.
+      A leniency found goes under "Ongoing bug fixing" (bug 50).
+    - **Two appendices**: A, "Syntax" (the whole EBNF to copy: tokens,
+      then syntax); B, "Syntax diagrams" (each production's EBNF and its
+      diagram), generated between markers as chapter 9 is.
+    - **The generator is Oberon**, built by poc: `tools/syntax-diagrams`
+      (a shell script, `check|update` as `tools/rtl-reference`) and
+      `SyntaxDiagrams.Mod`, reading `doc/syntax/{tokens,syntax}.ebnf`.
+      The SVGs are committed in `doc/syntax/` so GitHub shows them; the
+      fixture `doc-syntax-diagrams` checks they and the appendices are up
+      to date. `make doc` embeds them in the HTML and converts them for
+      the PDF with `rsvg-convert`.
+    - Done 2026-12-14: 49 productions (9 tokens, 40 syntax), each with
+      its diagram; after editing an `.ebnf` file, run
+      `tools/syntax-diagrams update doc/reference-guide.md doc/syntax
+      <scratch dir>` with `build/bin` on `PATH`.
 
 27. poc-rtl optimized on 32-bit x86, but for its real arithmetic (found
     by poroff's Phase 14.2, the user, 2026-12-15) [open]: on 32-bit x86

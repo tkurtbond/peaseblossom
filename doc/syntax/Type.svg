@@ -1,0 +1,97 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="688" height="254" viewBox="0 0 688 254" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" font-size="13">
+<title>Type</title>
+<rect width="100%" height="100%" fill="#ffffff"/>
+<g fill="none" stroke-width="1.5">
+<path stroke="#222222" d="M10 13 V29"/>
+<path stroke="#222222" d="M10 21 H30"/>
+<path stroke="#222222" d="M30 21 a10 10 0 0 1 10 10 V223 a10 10 0 0 0 10 10"/>
+<path stroke="#222222" d="M292 233 H638 a10 10 0 0 0 10 -10 V31 a10 10 0 0 1 10 -10"/>
+<path stroke="#222222" d="M30 21 a10 10 0 0 1 10 10 V184 a10 10 0 0 0 10 10"/>
+<path stroke="#222222" d="M234 194 H638 a10 10 0 0 0 10 -10 V31 a10 10 0 0 1 10 -10"/>
+<path stroke="#222222" d="M30 21 a10 10 0 0 1 10 10 V106 a10 10 0 0 0 10 10"/>
+<path stroke="#222222" d="M638 164 H638 a10 10 0 0 0 10 -10 V31 a10 10 0 0 1 10 -10"/>
+<path stroke="#222222" d="M30 21 a10 10 0 0 1 10 10 V58 a10 10 0 0 0 10 10"/>
+<path stroke="#222222" d="M540 68 H638 a10 10 0 0 0 10 -10 V31 a10 10 0 0 1 10 -10"/>
+<path stroke="#222222" d="M30 21 H50"/>
+<path stroke="#222222" d="M142 21 H658"/>
+<rect x="50" y="10" width="92" height="22" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="96" y="25">Qualident</text>
+<rect x="50" y="57" width="60" height="22" rx="11" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="80" y="72">ARRAY</text>
+<path stroke="#222222" d="M110 68 H120"/>
+<path stroke="#222222" d="M120 68 a10 10 0 0 0 10 -10 V50 a10 10 0 0 1 10 -10 H412 a10 10 0 0 1 10 10 V58 a10 10 0 0 0 10 10"/>
+<path stroke="#222222" d="M120 68 H140"/>
+<path stroke="#222222" d="M412 68 H432"/>
+<rect x="140" y="57" width="92" height="22" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="186" y="72">ConstExpr</text>
+<path stroke="#222222" d="M232 68 H242"/>
+<path stroke="#222222" d="M242 68 a10 10 0 0 0 10 -10 V58 a10 10 0 0 1 10 -10 H392 a10 10 0 0 1 10 10 V58 a10 10 0 0 0 10 10"/>
+<path stroke="#222222" d="M242 68 H262"/>
+<path stroke="#222222" d="M392 68 H412"/>
+<path stroke="#222222" d="M392 68 a10 10 0 0 1 10 10 V78 a10 10 0 0 1 -10 10 H262 a10 10 0 0 1 -10 -10 V78 a10 10 0 0 1 10 -10"/>
+<path stroke="none" fill="#222222" d="M323 88 l8 -4 v8 z"/>
+<rect x="262" y="57" width="28" height="22" rx="11" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="276" y="72">,</text>
+<path stroke="#222222" d="M290 68 H300"/>
+<rect x="300" y="57" width="92" height="22" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="346" y="72">ConstExpr</text>
+<path stroke="#222222" d="M432 68 H442"/>
+<rect x="442" y="57" width="36" height="22" rx="11" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="460" y="72">OF</text>
+<path stroke="#222222" d="M478 68 H488"/>
+<rect x="488" y="57" width="52" height="22" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="514" y="72">Type</text>
+<path stroke="#222222" d="M50 116 H60"/>
+<rect x="60" y="105" width="68" height="22" rx="11" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="94" y="120">RECORD</text>
+<path stroke="#222222" d="M128 116 H138"/>
+<path stroke="#222222" d="M138 116 a10 10 0 0 0 10 -10 V106 a10 10 0 0 1 10 -10 H326 a10 10 0 0 1 10 10 V106 a10 10 0 0 0 10 10"/>
+<path stroke="#222222" d="M138 116 H158"/>
+<path stroke="#222222" d="M326 116 H346"/>
+<rect x="158" y="105" width="28" height="22" rx="11" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="172" y="120">(</text>
+<path stroke="#222222" d="M186 116 H196"/>
+<rect x="196" y="105" width="92" height="22" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="242" y="120">Qualident</text>
+<path stroke="#222222" d="M288 116 H298"/>
+<rect x="298" y="105" width="28" height="22" rx="11" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="312" y="120">)</text>
+<path stroke="#222222" d="M346 116 H356"/>
+<rect x="356" y="105" width="92" height="22" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="402" y="120">FieldList</text>
+<path stroke="#222222" d="M448 116 H458"/>
+<path stroke="#222222" d="M458 116 a10 10 0 0 0 10 -10 V106 a10 10 0 0 1 10 -10 H608 a10 10 0 0 1 10 10 V106 a10 10 0 0 0 10 10"/>
+<path stroke="#222222" d="M458 116 H478"/>
+<path stroke="#222222" d="M608 116 H628"/>
+<path stroke="#222222" d="M608 116 a10 10 0 0 1 10 10 V126 a10 10 0 0 1 -10 10 H478 a10 10 0 0 1 -10 -10 V126 a10 10 0 0 1 10 -10"/>
+<path stroke="none" fill="#222222" d="M539 136 l8 -4 v8 z"/>
+<rect x="478" y="105" width="28" height="22" rx="11" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="492" y="120">;</text>
+<path stroke="#222222" d="M506 116 H516"/>
+<rect x="516" y="105" width="92" height="22" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="562" y="120">FieldList</text>
+<path stroke="#222222" d="M628 116 H628 a10 10 0 0 1 10 10 V134 a10 10 0 0 1 -10 10 H60 a10 10 0 0 0 -10 10 V154 a10 10 0 0 0 10 10"/>
+<path stroke="none" fill="#222222" d="M340 144 l8 -4 v8 z"/>
+<rect x="60" y="153" width="44" height="22" rx="11" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="82" y="168">END</text>
+<path stroke="#222222" d="M104 164 H638"/>
+<rect x="50" y="183" width="76" height="22" rx="11" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="88" y="198">POINTER</text>
+<path stroke="#222222" d="M126 194 H136"/>
+<rect x="136" y="183" width="36" height="22" rx="11" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="154" y="198">TO</text>
+<path stroke="#222222" d="M172 194 H182"/>
+<rect x="182" y="183" width="52" height="22" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="208" y="198">Type</text>
+<rect x="50" y="222" width="92" height="22" rx="11" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="96" y="237">PROCEDURE</text>
+<path stroke="#222222" d="M142 233 H152"/>
+<path stroke="#222222" d="M152 233 a10 10 0 0 0 10 -10 V223 a10 10 0 0 1 10 -10 H272 a10 10 0 0 1 10 10 V223 a10 10 0 0 0 10 10"/>
+<path stroke="#222222" d="M152 233 H172"/>
+<path stroke="#222222" d="M272 233 H292"/>
+<rect x="172" y="222" width="100" height="22" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="222" y="237">FormalPars</text>
+<path stroke="#222222" d="M658 21 H678"/>
+<path stroke="#222222" d="M678 13 V29"/>
+</g>
+</svg>

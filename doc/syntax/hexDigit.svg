@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="160" height="222" viewBox="0 0 160 222" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" font-size="13">
+<title>hexDigit</title>
+<rect width="100%" height="100%" fill="#ffffff"/>
+<g fill="none" stroke-width="1.5">
+<path stroke="#222222" d="M10 13 V29"/>
+<path stroke="#222222" d="M10 21 H30"/>
+<path stroke="#222222" d="M30 21 a10 10 0 0 1 10 10 V191 a10 10 0 0 0 10 10"/>
+<path stroke="#222222" d="M78 201 H110 a10 10 0 0 0 10 -10 V31 a10 10 0 0 1 10 -10"/>
+<path stroke="#222222" d="M30 21 a10 10 0 0 1 10 10 V161 a10 10 0 0 0 10 10"/>
+<path stroke="#222222" d="M78 171 H110 a10 10 0 0 0 10 -10 V31 a10 10 0 0 1 10 -10"/>
+<path stroke="#222222" d="M30 21 a10 10 0 0 1 10 10 V131 a10 10 0 0 0 10 10"/>
+<path stroke="#222222" d="M78 141 H110 a10 10 0 0 0 10 -10 V31 a10 10 0 0 1 10 -10"/>
+<path stroke="#222222" d="M30 21 a10 10 0 0 1 10 10 V101 a10 10 0 0 0 10 10"/>
+<path stroke="#222222" d="M78 111 H110 a10 10 0 0 0 10 -10 V31 a10 10 0 0 1 10 -10"/>
+<path stroke="#222222" d="M30 21 a10 10 0 0 1 10 10 V71 a10 10 0 0 0 10 10"/>
+<path stroke="#222222" d="M78 81 H110 a10 10 0 0 0 10 -10 V31 a10 10 0 0 1 10 -10"/>
+<path stroke="#222222" d="M30 21 a10 10 0 0 1 10 10 V41 a10 10 0 0 0 10 10"/>
+<path stroke="#222222" d="M78 51 H110 a10 10 0 0 0 10 -10 V31 a10 10 0 0 1 10 -10"/>
+<path stroke="#222222" d="M30 21 H50"/>
+<path stroke="#222222" d="M110 21 H130"/>
+<rect x="50" y="10" width="60" height="22" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="80" y="25">digit</text>
+<rect x="50" y="40" width="28" height="22" rx="11" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="64" y="55">A</text>
+<rect x="50" y="70" width="28" height="22" rx="11" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="64" y="85">B</text>
+<rect x="50" y="100" width="28" height="22" rx="11" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="64" y="115">C</text>
+<rect x="50" y="130" width="28" height="22" rx="11" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="64" y="145">D</text>
+<rect x="50" y="160" width="28" height="22" rx="11" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="64" y="175">E</text>
+<rect x="50" y="190" width="28" height="22" rx="11" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="64" y="205">F</text>
+<path stroke="#222222" d="M130 21 H150"/>
+<path stroke="#222222" d="M150 13 V29"/>
+</g>
+</svg>

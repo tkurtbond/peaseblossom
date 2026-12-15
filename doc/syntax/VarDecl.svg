@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="542" height="51" viewBox="0 0 542 51" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" font-size="13">
+<title>VarDecl</title>
+<rect width="100%" height="100%" fill="#ffffff"/>
+<g fill="none" stroke-width="1.5">
+<path stroke="#222222" d="M10 22 V38"/>
+<path stroke="#222222" d="M10 30 H30"/>
+<path stroke="#b35400" stroke-dasharray="6 3" d="M30 30 a10 10 0 0 0 10 -10 V20 a10 10 0 0 1 10 -10 H142 a10 10 0 0 1 10 10 V20 a10 10 0 0 0 10 10"/>
+<path stroke="#b35400" stroke-dasharray="6 3" d="M30 30 H50"/>
+<path stroke="#b35400" stroke-dasharray="6 3" d="M142 30 H162"/>
+<rect x="50" y="19" width="92" height="22" fill="#fff1e0" stroke="#b35400" stroke-dasharray="6 3"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="96" y="34">Attribute</text>
+<path stroke="#222222" d="M162 30 H172"/>
+<rect x="172" y="19" width="92" height="22" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="218" y="34">IdentList</text>
+<path stroke="#222222" d="M264 30 H274"/>
+<rect x="274" y="19" width="28" height="22" rx="11" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="288" y="34">:</text>
+<path stroke="#222222" d="M302 30 H312"/>
+<rect x="312" y="19" width="52" height="22" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="338" y="34">Type</text>
+<path stroke="#222222" d="M364 30 H374"/>
+<path stroke="#b35400" stroke-dasharray="6 3" d="M374 30 a10 10 0 0 0 10 -10 V20 a10 10 0 0 1 10 -10 H492 a10 10 0 0 1 10 10 V20 a10 10 0 0 0 10 10"/>
+<path stroke="#b35400" stroke-dasharray="6 3" d="M374 30 H394"/>
+<path stroke="#b35400" stroke-dasharray="6 3" d="M492 30 H512"/>
+<rect x="394" y="19" width="36" height="22" rx="11" fill="#fff1e0" stroke="#b35400" stroke-dasharray="6 3"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="412" y="34">:=</text>
+<path stroke="#b35400" stroke-dasharray="6 3" d="M430 30 H440"/>
+<rect x="440" y="19" width="52" height="22" fill="#fff1e0" stroke="#b35400" stroke-dasharray="6 3"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="466" y="34">Expr</text>
+<path stroke="#222222" d="M512 30 H532"/>
+<path stroke="#222222" d="M532 22 V38"/>
+</g>
+</svg>

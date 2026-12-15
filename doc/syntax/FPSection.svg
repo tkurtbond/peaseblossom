@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="618" height="68" viewBox="0 0 618 68" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" font-size="13">
+<title>FPSection</title>
+<rect width="100%" height="100%" fill="#ffffff"/>
+<g fill="none" stroke-width="1.5">
+<path stroke="#222222" d="M10 30 V46"/>
+<path stroke="#222222" d="M10 38 H30"/>
+<path stroke="#222222" d="M30 38 a10 10 0 0 0 10 -10 V28 a10 10 0 0 1 10 -10 H94 a10 10 0 0 1 10 10 V28 a10 10 0 0 0 10 10"/>
+<path stroke="#222222" d="M30 38 H50"/>
+<path stroke="#222222" d="M94 38 H114"/>
+<rect x="50" y="27" width="44" height="22" rx="11" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="72" y="42">VAR</text>
+<path stroke="#222222" d="M114 38 H124"/>
+<rect x="124" y="27" width="60" height="22" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="154" y="42">ident</text>
+<path stroke="#222222" d="M184 38 H194"/>
+<path stroke="#b35400" stroke-dasharray="6 3" d="M194 38 a10 10 0 0 0 10 -10 V28 a10 10 0 0 1 10 -10 H242 a10 10 0 0 1 10 10 V28 a10 10 0 0 0 10 10"/>
+<path stroke="#b35400" stroke-dasharray="6 3" d="M194 38 H214"/>
+<path stroke="#b35400" stroke-dasharray="6 3" d="M242 38 H262"/>
+<rect x="214" y="27" width="28" height="22" rx="11" fill="#fff1e0" stroke="#b35400" stroke-dasharray="6 3"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="228" y="42">-</text>
+<path stroke="#222222" d="M262 38 H272"/>
+<path stroke="#222222" d="M272 38 a10 10 0 0 0 10 -10 V20 a10 10 0 0 1 10 -10 H468 a10 10 0 0 1 10 10 V28 a10 10 0 0 0 10 10"/>
+<path stroke="#222222" d="M272 38 H292"/>
+<path stroke="#222222" d="M468 38 H488"/>
+<path stroke="#222222" d="M468 38 a10 10 0 0 1 10 10 V48 a10 10 0 0 1 -10 10 H292 a10 10 0 0 1 -10 -10 V48 a10 10 0 0 1 10 -10"/>
+<path stroke="none" fill="#222222" d="M376 58 l8 -4 v8 z"/>
+<rect x="292" y="27" width="28" height="22" rx="11" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="306" y="42">,</text>
+<path stroke="#222222" d="M320 38 H330"/>
+<rect x="330" y="27" width="60" height="22" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="360" y="42">ident</text>
+<path stroke="#222222" d="M390 38 H400"/>
+<path stroke="#b35400" stroke-dasharray="6 3" d="M400 38 a10 10 0 0 0 10 -10 V28 a10 10 0 0 1 10 -10 H448 a10 10 0 0 1 10 10 V28 a10 10 0 0 0 10 10"/>
+<path stroke="#b35400" stroke-dasharray="6 3" d="M400 38 H420"/>
+<path stroke="#b35400" stroke-dasharray="6 3" d="M448 38 H468"/>
+<rect x="420" y="27" width="28" height="22" rx="11" fill="#fff1e0" stroke="#b35400" stroke-dasharray="6 3"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="434" y="42">-</text>
+<path stroke="#222222" d="M488 38 H498"/>
+<rect x="498" y="27" width="28" height="22" rx="11" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="512" y="42">:</text>
+<path stroke="#222222" d="M526 38 H536"/>
+<rect x="536" y="27" width="52" height="22" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="562" y="42">Type</text>
+<path stroke="#222222" d="M588 38 H608"/>
+<path stroke="#222222" d="M608 30 V46"/>
+</g>
+</svg>

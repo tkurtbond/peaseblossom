@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="136" height="102" viewBox="0 0 136 102" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" font-size="13">
+<title>AddOp</title>
+<rect width="100%" height="100%" fill="#ffffff"/>
+<g fill="none" stroke-width="1.5">
+<path stroke="#222222" d="M10 13 V29"/>
+<path stroke="#222222" d="M10 21 H30"/>
+<path stroke="#222222" d="M30 21 a10 10 0 0 1 10 10 V71 a10 10 0 0 0 10 10"/>
+<path stroke="#222222" d="M86 81 H86 a10 10 0 0 0 10 -10 V31 a10 10 0 0 1 10 -10"/>
+<path stroke="#222222" d="M30 21 a10 10 0 0 1 10 10 V41 a10 10 0 0 0 10 10"/>
+<path stroke="#222222" d="M78 51 H86 a10 10 0 0 0 10 -10 V31 a10 10 0 0 1 10 -10"/>
+<path stroke="#222222" d="M30 21 H50"/>
+<path stroke="#222222" d="M78 21 H106"/>
+<rect x="50" y="10" width="28" height="22" rx="11" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="64" y="25">+</text>
+<rect x="50" y="40" width="28" height="22" rx="11" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="64" y="55">-</text>
+<rect x="50" y="70" width="36" height="22" rx="11" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="68" y="85">OR</text>
+<path stroke="#222222" d="M106 21 H126"/>
+<path stroke="#222222" d="M126 13 V29"/>
+</g>
+</svg>

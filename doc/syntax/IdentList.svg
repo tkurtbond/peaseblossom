@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="316" height="60" viewBox="0 0 316 60" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" font-size="13">
+<title>IdentList</title>
+<rect width="100%" height="100%" fill="#ffffff"/>
+<g fill="none" stroke-width="1.5">
+<path stroke="#222222" d="M10 22 V38"/>
+<path stroke="#222222" d="M10 30 H30"/>
+<rect x="30" y="19" width="84" height="22" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="72" y="34">IdentDef</text>
+<path stroke="#222222" d="M114 30 H124"/>
+<path stroke="#222222" d="M124 30 a10 10 0 0 0 10 -10 V20 a10 10 0 0 1 10 -10 H266 a10 10 0 0 1 10 10 V20 a10 10 0 0 0 10 10"/>
+<path stroke="#222222" d="M124 30 H144"/>
+<path stroke="#222222" d="M266 30 H286"/>
+<path stroke="#222222" d="M266 30 a10 10 0 0 1 10 10 V40 a10 10 0 0 1 -10 10 H144 a10 10 0 0 1 -10 -10 V40 a10 10 0 0 1 10 -10"/>
+<path stroke="none" fill="#222222" d="M201 50 l8 -4 v8 z"/>
+<rect x="144" y="19" width="28" height="22" rx="11" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="158" y="34">,</text>
+<path stroke="#222222" d="M172 30 H182"/>
+<rect x="182" y="19" width="84" height="22" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="224" y="34">IdentDef</text>
+<path stroke="#222222" d="M286 30 H306"/>
+<path stroke="#222222" d="M306 22 V38"/>
+</g>
+</svg>

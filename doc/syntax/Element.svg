@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="260" height="51" viewBox="0 0 260 51" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" font-size="13">
+<title>Element</title>
+<rect width="100%" height="100%" fill="#ffffff"/>
+<g fill="none" stroke-width="1.5">
+<path stroke="#222222" d="M10 22 V38"/>
+<path stroke="#222222" d="M10 30 H30"/>
+<rect x="30" y="19" width="52" height="22" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="56" y="34">Expr</text>
+<path stroke="#222222" d="M82 30 H92"/>
+<path stroke="#222222" d="M92 30 a10 10 0 0 0 10 -10 V20 a10 10 0 0 1 10 -10 H210 a10 10 0 0 1 10 10 V20 a10 10 0 0 0 10 10"/>
+<path stroke="#222222" d="M92 30 H112"/>
+<path stroke="#222222" d="M210 30 H230"/>
+<rect x="112" y="19" width="36" height="22" rx="11" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="130" y="34">..</text>
+<path stroke="#222222" d="M148 30 H158"/>
+<rect x="158" y="19" width="52" height="22" fill="#f2f2f2" stroke="#222222"/>
+<text text-anchor="middle" stroke="none" fill="#000000" x="184" y="34">Expr</text>
+<path stroke="#222222" d="M230 30 H250"/>
+<path stroke="#222222" d="M250 22 V38"/>
+</g>
+</svg>
