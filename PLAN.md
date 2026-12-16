@@ -1814,6 +1814,29 @@ Those done while Phase 18 was current, 5-7, are in
       binary shipped to old and new CPUs alike.
 28. A setting for the collector's growth factor [done]:
     `doc/history/ongoing-work.md`.
+29. The collector's settings from the environment (the user,
+    2026-12-15, after item 28 was measured on poroff). Proposed: whoever
+    runs a program can change its collector's settings without
+    rebuilding it, as Go's `GOGC` does. `GarbageCollectedHeap`'s body
+    reads one name per setting: on POSIX an environment variable
+    (`getenv`), on VMS a logical name (`$TRNLNM` through `LNM$FILE_DEV`,
+    so a process, job, group or system definition). Decided (#1b #2a
+    #3a):
+    - Every setting a user would change: the heap limit, the chunk
+      size, the growth factor and the futile-collection limit, each
+      under its own name.
+    - The name wins: a setting it gave is kept when the program calls
+      the setter (that call is ignored), since whoever runs the program
+      has the last word.
+    - On VMS a logical name, not a DCL symbol.
+    Decided too (#1a #2b #3b #4b):
+    - The names: `POC_HEAP_LIMIT`, `POC_HEAP_CHUNK`, `POC_HEAP_GROWTH`,
+      `POC_HEAP_FUTILE` ("freePercent,inARow", e.g. `2,5`) and
+      `POC_HEAP_MARK_STACK` (the mark stack's capacity in entries).
+    - A value out of range or unreadable is ignored, with a one-line
+      warning on standard error naming it.
+    - The limit and the chunk in bytes, or with a `K`, `M` or `G`
+      suffix (`POC_HEAP_LIMIT=512M`).
 
 ## Open design questions
 
