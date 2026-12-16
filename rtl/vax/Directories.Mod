@@ -12,11 +12,10 @@ MODULE Directories;
      255 characters; a longer one names nothing here.
 
      A subdirectory goes inside the brackets ([A] and B give [A.B]), so
-     a directory named by a logical name is translated first: RMS finds
-     nothing through LOG:[.B] or LOG:[B] unless LOG is a rooted logical
-     name (found on the development system, 2026-10-12); a device, or a
-     name with no translation, stands for its top directory (DUA1: and B
-     give DUA1:[B]).
+     a directory named by a logical name is made complete first
+     (FullName): RMS finds nothing through LOG:[.B] or LOG:[B] unless LOG
+     is a rooted logical name (found on the development system,
+     2026-10-12).
 
      Library item 9 step 2 (2026-12-16): every procedure of FileNames
      (rtl/common), in its host form, the syntax argument left out and
@@ -53,6 +52,9 @@ MODULE Directories;
      and of LIB$CREATE_DIR's making it *)
   PROCEDURE ["VMS"] POC_PARSE(VAR name: Name; length: INTEGER): INTEGER;
   PROCEDURE ["VMS"] POC_CREATE_DIRECTORY(VAR name: Name; length: INTEGER): INTEGER;
+  (* the name parsed with NAM$M_NOCONCEAL, its expanded string in value
+     (FullName); its length, or -1 *)
+  PROCEDURE ["VMS"] POC_FULL_NAME(VAR name: Name; length: INTEGER; VAR value: Name; size: INTEGER): INTEGER;
   (* LIB$FIND_FILE's next file, blank-padded to size, and its status;
      LIB$FIND_FILE_END *)
   PROCEDURE ["VMS"] POC_FIND_FILE(VAR name: Name; length: INTEGER; VAR context: SYSTEM.INT32;
@@ -97,6 +99,51 @@ MODULE Directories;
     END;
     RETURN start
   END NameStart;
+
+  (* ---- Names the system completes ---- *)
+
+  (* The current directory, complete (Platform.CWD: SYS$DISK and the
+     default directory), in dir: FALSE with dir "" if it does not fit. *)
+  PROCEDURE DefaultDirectory*(VAR dir: ARRAY OF CHAR): BOOLEAN;
+    VAR k: LONGINT;
+  BEGIN
+    IF LEN(dir) = 0 THEN RETURN FALSE END;
+    k := 0;
+    WHILE (k < LEN(Platform.CWD)) & (Platform.CWD[k] # 0X) DO INC(k) END;
+    IF (k = 0) OR (k >= LEN(dir)) THEN dir[0] := 0X; RETURN FALSE END;
+    COPY(Platform.CWD, dir);
+    RETURN TRUE
+  END DefaultDirectory;
+
+  (* The complete name of name, in full: RMS's $PARSE of it against the
+     default directory (POC_FULL_NAME), which translates logical names and
+     search lists (the first string), fills in the device and directory,
+     resolves "[-]" and, asked not to conceal them (NAM$M_NOCONCEAL), gives
+     the device and directory a concealed device or rooted logical name
+     stands for; the directory must exist. A version is kept as name gives
+     it, ";" bare, and left out when it gives none, as the type is when it
+     gives neither (library item 9 step 3, decided with the user
+     2026-12-16). FALSE with full "" for "", a name RMS cannot parse, or
+     one that does not fit. *)
+  PROCEDURE FullName*(name: ARRAY OF CHAR; VAR full: ARRAY OF CHAR): BOOLEAN;
+    VAR i, length: INTEGER; expanded: Name;
+  BEGIN
+    IF LEN(full) = 0 THEN RETURN FALSE END;
+    full[0] := 0X;
+    i := 0;
+    WHILE (i < LEN(name)) & (name[i] # 0X) DO
+      IF i = nameLength - 1 THEN RETURN FALSE END;
+      given[i] := name[i]; INC(i)
+    END;
+    IF i = 0 THEN RETURN FALSE END;
+    given[i] := 0X;
+    length := POC_FULL_NAME(given, i, expanded, nameLength - 1);
+    IF (length < 0) OR (length >= LEN(full)) THEN RETURN FALSE END;
+    i := 0;
+    WHILE i < length DO full[i] := expanded[i]; INC(i) END;
+    full[i] := 0X;
+    RETURN TRUE
+  END FullName;
 
   (* ---- Names in the host's syntax ----
 
@@ -263,53 +310,30 @@ MODULE Directories;
   END ReplaceExtension;
 
   (* the name of directory name inside the directory dir: "DEV:[A.B]" and
-     "C" give "DEV:[A.B.C]", "[]" or "" "[.C]". A dir that does not end in
-     "]" or ">" is a logical name, or a device, and is translated
-     (Platform.GetEnv; a search list's first string) until it does, at
-     most ten times, since RMS finds nothing through LOG:[.C] unless LOG
-     is a rooted logical name; a device or name that cannot be translated
-     stands for its top directory, "DUA1:" and "C" giving "DUA1:[C]". *)
+     "C" give "DEV:[A.B.C]", "[]" or "" "[.C]". A dir FileNames cannot
+     extend by its text, a logical name or a device ("DUA1:", "SYS$LOGIN:"),
+     "[-]", is made complete first (FullName): RMS finds nothing through
+     LOG:[.C] unless LOG is a rooted logical name, and "DUA1:" and "C"
+     give the default directory's "C" on DUA1 (library item 9 step 3,
+     2026-12-16; until then a logical name was translated by GetEnv, and a
+     device stood for its top directory, "DUA1:[C]"). *)
   PROCEDURE SubDirectory*(dir, name: ARRAY OF CHAR; VAR result: ARRAY OF CHAR): BOOLEAN;
-    VAR
-      d, translated: Name; i: LONGINT; translations: INTEGER; last: CHAR;
+    VAR full: Name;
   BEGIN
-    i := 0;
-    WHILE (i < LEN(dir)) & (dir[i] # 0X) DO
-      IF i = nameLength - 1 THEN result[0] := 0X; RETURN FALSE END;
-      d[i] := dir[i]; INC(i)
-    END;
-    d[i] := 0X;
-    translations := 0;
-    WHILE (i > 0) & (d[i - 1] # "]") & (d[i - 1] # ">") & (translations < 10) DO
-      last := d[i - 1];
-      IF last = ":" THEN d[i - 1] := 0X END;
-      Platform.GetEnv(d, translated);
-      IF translated[0] = 0X THEN
-        d[i - 1] := last; translations := 10 (* not a logical name *)
-      ELSE
-        i := 0;
-        WHILE (translated[i] # 0X) & (translated[i] # pathSeparator) & (i < nameLength - 1) DO
-          d[i] := translated[i]; INC(i)
-        END;
-        d[i] := 0X; INC(translations)
-      END
-    END;
-    IF (i > 0) & (d[i - 1] # "]") & (d[i - 1] # ">") THEN
-      IF d[i - 1] # ":" THEN
-        IF i >= nameLength - 1 THEN result[0] := 0X; RETURN FALSE END;
-        d[i] := ":"; INC(i)
-      END;
-      IF i + 8 >= nameLength THEN result[0] := 0X; RETURN FALSE END;
-      d[i] := "["; d[i + 1] := "0"; d[i + 2] := "0"; d[i + 3] := "0";
-      d[i + 4] := "0"; d[i + 5] := "0"; d[i + 6] := "0"; d[i + 7] := "]"; d[i + 8] := 0X
-    END;
-    RETURN FileNames.SubDirectory(syntax, d, name, result)
+    IF FileNames.SubDirectory(syntax, dir, name, result) THEN RETURN TRUE END;
+    IF ~FullName(dir, full) THEN RETURN FALSE END;
+    RETURN FileNames.SubDirectory(syntax, full, name, result)
   END SubDirectory;
 
-  (* the name of the file that is directory dir in its parent *)
+  (* the name of the file that is directory dir in its parent: a dir whose
+     parent is not in its text, "[-]", "[]", "SYS$LOGIN:", is made complete
+     first (FullName) *)
   PROCEDURE DirectoryFile*(dir: ARRAY OF CHAR; VAR file: ARRAY OF CHAR): BOOLEAN;
+    VAR full: Name;
   BEGIN
-    RETURN FileNames.DirectoryFile(syntax, dir, file)
+    IF FileNames.DirectoryFile(syntax, dir, file) THEN RETURN TRUE END;
+    IF ~FullName(dir, full) THEN RETURN FALSE END;
+    RETURN FileNames.DirectoryFile(syntax, full, file)
   END DirectoryFile;
 
   (* the directory whose file in its parent is file *)

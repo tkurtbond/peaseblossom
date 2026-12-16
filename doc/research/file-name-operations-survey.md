@@ -1680,7 +1680,25 @@ when `path` does not split or the part does not fit.
    build `rtl/common` too.
 3. `IsInDirectory`, `SameName`, `IsValidName` (folding section 15's
    39-character check into it), `DefaultDirectory`, then `FullName` on
-   both targets. `RelativeName` last (built 2026-12-15).
+   both targets. `RelativeName` last (built 2026-12-15). **Done
+   2026-12-16** (the user's choices that day): `DefaultDirectory` and
+   `FullName` in all three `Directories`. On Unix `FullName` is
+   `realpath` when the name exists, and otherwise the current directory
+   and the name joined with `.` and `..` removed by text, a trailing `/`
+   kept. On VMS it is a full `$PARSE` (`POC_FULL_NAME` in `PocRtl.mar`)
+   with `NAM$M_NOCONCEAL`, so the directory must exist; the version is
+   kept as the name gives it (`;` bare) and left out when it gives none,
+   as the type is when it gives neither. VMS `SubDirectory` and
+   `DirectoryFile` use `FullName` on a name `FileNames` cannot handle
+   by its text (`DUA1:`, `SYS$LOGIN:`, `[-]`), in place of step 2's
+   `GetEnv` translation. So a bare device now stands for its default
+   directory, not its top directory (`DUA1:` and `B` give
+   `DUA1:[USERS.POC.B]`), and a device or search list that names no
+   existing directory gives FALSE. `Libraries.VmsLibraryDir` names a
+   top-level parent `DEV:[000000]`. `Poc.InstallLibrary` uses
+   `FullName`; `VaxToolchainDriver.IsVmsFileName` uses `IsValidName` and
+   `Poc.VaxImagePaths` uses `HasExtension`, with the same messages.
+   `LLVMToolchainDriver.Normalize` stays as it is.
 4. The listing (5.7) in `rtl/llvm`, `rtl/vax` and `rtl/voc`. Then
    `Poc.ModuleNameIgnoringCase` and `Libraries.OtherTargets` drop the
    shell: library item 9.

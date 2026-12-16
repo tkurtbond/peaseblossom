@@ -12,7 +12,7 @@ MODULE VaxToolchainDriver;
      the triple "vax-dec-vms" (decided with the user 2026-10-06): -target vax-dec-vms
      selects it, and -emit-macro32 implies it. *)
 
-  IMPORT Files, Platform, Directories, Diagnostics, SyntaxTree, SymbolTable, VaxCodeGenerator, VaxInstructions,
+  IMPORT Files, Platform, Directories, FileNames, Diagnostics, SyntaxTree, SymbolTable, VaxCodeGenerator, VaxInstructions,
     VaxImage, VaxEncoder, ObjectRecords, VaxObjectWriter;
 
   CONST
@@ -272,20 +272,17 @@ MODULE VaxToolchainDriver;
 
   (* Whether name is an ODS-2 file name without its type: 1 to 39
      letters, digits, "_", "$" and "-" (VMS 5.5 Guide to Using VMS, file
-     specifications) *)
+     specifications), FileNames' test with no "." (library item 9 step
+     3) *)
   PROCEDURE IsVmsFileName*(name: ARRAY OF CHAR): BOOLEAN;
-    VAR i: INTEGER; ch: CHAR;
+    VAR i: INTEGER;
   BEGIN
     i := 0;
     WHILE (i < LEN(name)) & (name[i] # 0X) DO
-      ch := name[i];
-      IF ~((ch >= "A") & (ch <= "Z") OR (ch >= "a") & (ch <= "z") OR (ch >= "0") & (ch <= "9")
-           OR (ch = "_") OR (ch = "$") OR (ch = "-")) THEN
-        RETURN FALSE
-      END;
+      IF name[i] = "." THEN RETURN FALSE END;
       INC(i)
     END;
-    RETURN (i > 0) & (i <= 39)
+    RETURN FileNames.IsValidName(FileNames.vms, name)
   END IsVmsFileName;
 
   PROCEDURE WriteText(VAR w: Files.Rider; s: ARRAY OF CHAR);

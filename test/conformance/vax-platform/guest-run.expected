@@ -10,15 +10,36 @@ cut short: FALSE
 cut short []
 subdirectory [DUA1:[USERS.POC.sub]]
 subdirectory [[.sub]]
-subdirectory [lib:[sub]]
+subdirectory [] FALSE
 subdirectory [[LIB.sub]]
 subdirectory [[.sub]]
 subdirectory [DISK:[A.sub]]
 subdirectory [<A.B.sub>]
-subdirectory [DISK:[sub]]
-subdirectory [[A.sub]]
+subdirectory [] FALSE
+subdirectory [] FALSE
 cut short: FALSE
 cut short []
+default directory: TRUE
+default [<cwd>]
+full name of SYS$LOGIN [<cwd>]
+full name of [.NO-SUCH-DIRECTORY] [] FALSE
+full name of x.mod [<cwd>X.MOD]
+full name of x.mod; [<cwd>X.MOD;]
+full name of x.mod;3 [<cwd>X.MOD;3]
+full name of [-] [DUA1:[USERS]]
+full name of SYS$LOGIN: [<cwd>]
+full name of [.NO-SUCH]x [] FALSE
+full name of a/./b/../c/ [] FALSE
+full name of /.. [] FALSE
+full name of  [] FALSE
+full name of x.mod. [<cwd>X.MOD;]
+cut short: FALSE
+cut short []
+directory file of SYS$LOGIN [DUA1:[USERS]POC.DIR;1]
+directory file of [-] [DUA1:[000000]USERS.DIR;1]
+directory file of SYS$LOGIN: [DUA1:[USERS]POC.DIR;1]
+directory file of [] [DUA1:[USERS]POC.DIR;1]
+directory file of lib/ [] FALSE
 name of [dir/x.mod] at 0
 name of [DISK:[A]x.mod] at 8
 name of [<A>x.mod] at 3

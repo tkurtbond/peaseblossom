@@ -1085,6 +1085,12 @@ Those done while Phase 15 was current, 1 and 2, are in
       a function and `MakeSubdirectory` the function `SubDirectory`
       (incompatible: the release notes must say so; opp's
       `OppHost.Mod` calls `MakePath` as a statement), `src/` on them.
+      Step 3 built 2026-12-16 on the `fullname` branch:
+      `DefaultDirectory` and `FullName` (Unix `realpath` or a lexical
+      join, VMS `$PARSE` with `NAM$M_NOCONCEAL`), and VMS
+      `SubDirectory`/`DirectoryFile` completing a name by `FullName`
+      instead of `GetEnv` (incompatible as well: a bare `DUA1:` is now
+      its default directory, not `DUA1:[000000]`).
     - Then the listing (survey 5.7): `OpenListing` (on VMS the newest
       version of each file, as `name.type`) and
       `OpenListingAllVersions` (every version, `name.type;n`),

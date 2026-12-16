@@ -7,9 +7,13 @@ MODULE PlatformOut;
      there to be deleted. SubDirectory (MakeSubdirectory until library
      item 9 step 2, 2026-12-16, which made it and MakePath functions,
      FALSE with "" when the result does not fit) and NameStart (Phase 17
-     step 1) on names of both systems: on VMS, a logical name is translated; and
+     step 1) on names of both systems: on VMS, a name it cannot extend by
+     its text is made complete (FullName, since step 3), so "lib", "DISK:"
+     and a search list whose first directory is not there give FALSE; and
      the files patterns name (NextFile), which on Unix is each pattern
-     itself. *)
+     itself. FullName, DefaultDirectory and DirectoryFile (library item 9
+     step 3, 2026-12-16), each name printed with the default directory
+     as <cwd>, so the output is the same wherever the fixture is. *)
   IMPORT Platform, Directories, Modules, Out;
   VAR dir, missing, made, name, path, value: ARRAY 256 OF CHAR; s: ARRAY 8 OF CHAR;
     ok: BOOLEAN;
@@ -24,6 +28,32 @@ MODULE PlatformOut;
     ok := Directories.SubDirectory(dir, "sub", path);
     Out.String("subdirectory ["); Out.String(path); Out.String("]"); IF ~ok THEN Out.String(" FALSE") END; Out.Ln
   END Sub;
+
+  (* full, its default directory, if it starts with it, as <cwd> *)
+  PROCEDURE Shown(full: ARRAY OF CHAR);
+    VAR cwd: ARRAY 256 OF CHAR; i: INTEGER;
+  BEGIN
+    i := 0;
+    IF Directories.DefaultDirectory(cwd) THEN
+      WHILE (cwd[i] # 0X) & (cwd[i] = full[i]) DO INC(i) END;
+      IF cwd[i] = 0X THEN Out.String("<cwd>") ELSE i := 0 END
+    END;
+    WHILE full[i] # 0X DO Out.Char(full[i]); INC(i) END
+  END Shown;
+
+  PROCEDURE Full(name: ARRAY OF CHAR);
+  BEGIN
+    ok := Directories.FullName(name, path);
+    Out.String("full name of "); Out.String(name); Out.String(" ["); Shown(path); Out.String("]");
+    IF ~ok THEN Out.String(" FALSE") END; Out.Ln
+  END Full;
+
+  PROCEDURE File(dir: ARRAY OF CHAR);
+  BEGIN
+    ok := Directories.DirectoryFile(dir, path);
+    Out.String("directory file of "); Out.String(dir); Out.String(" ["); Shown(path); Out.String("]");
+    IF ~ok THEN Out.String(" FALSE") END; Out.Ln
+  END File;
 
   PROCEDURE Start(path: ARRAY OF CHAR);
   BEGIN
@@ -53,6 +83,11 @@ BEGIN
   ok := Directories.MakePath("dir", "x.mod", s); Bool("cut short:", ok); Out.String("cut short ["); Out.String(s); Out.String("]"); Out.Ln;
   Sub(dir); Sub(""); Sub("lib"); Sub("[LIB]"); Sub("[]"); Sub("DISK:[A.]"); Sub("<A.B>"); Sub("DISK:"); Sub(name);
   ok := Directories.SubDirectory("[A]", "subdirectory", s); Bool("cut short:", ok); Out.String("cut short ["); Out.String(s); Out.String("]"); Out.Ln;
+  ok := Directories.DefaultDirectory(path); Bool("default directory:", ok); Out.String("default ["); Shown(path); Out.String("]"); Out.Ln;
+  Full(dir); Full(missing); Full("x.mod"); Full("x.mod;"); Full("x.mod;3"); Full("[-]"); Full("SYS$LOGIN:"); Full("[.NO-SUCH]x");
+  Full("a/./b/../c/"); Full("/.."); Full(""); Full("x.mod.");
+  ok := Directories.FullName("x.mod", s); Bool("cut short:", ok); Out.String("cut short ["); Out.String(s); Out.String("]"); Out.Ln;
+  File(dir); File("[-]"); File("SYS$LOGIN:"); File("[]"); File("lib/");
   Start("dir/x.mod"); Start("DISK:[A]x.mod"); Start("<A>x.mod"); Start("x.mod");
   Bool("is a directory:", Directories.IsDirectory(dir));
   Bool("missing is a directory:", Directories.IsDirectory(missing));

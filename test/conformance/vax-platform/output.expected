@@ -18,6 +18,27 @@ subdirectory [DISK:/sub/]
 subdirectory [POC_PLATFORM_TEST/sub/]
 cut short: FALSE
 cut short []
+default directory: TRUE
+default [<cwd>]
+full name of . [<cwd>]
+full name of no-such-directory [<cwd>/no-such-directory]
+full name of x.mod [<cwd>/x.mod]
+full name of x.mod; [<cwd>/x.mod;]
+full name of x.mod;3 [<cwd>/x.mod;3]
+full name of [-] [<cwd>/[-]]
+full name of SYS$LOGIN: [<cwd>/SYS$LOGIN:]
+full name of [.NO-SUCH]x [<cwd>/[.NO-SUCH]x]
+full name of a/./b/../c/ [<cwd>/a/c/]
+full name of /.. [/]
+full name of  [] FALSE
+full name of x.mod. [<cwd>/x.mod.]
+cut short: FALSE
+cut short []
+directory file of . [.]
+directory file of [-] [[-]]
+directory file of SYS$LOGIN: [SYS$LOGIN:]
+directory file of [] [[]]
+directory file of lib/ [lib]
 name of [dir/x.mod] at 4
 name of [DISK:[A]x.mod] at 0
 name of [<A>x.mod] at 0

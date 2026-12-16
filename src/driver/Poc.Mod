@@ -64,7 +64,7 @@ MODULE Poc;
      only what a command was asked to produce - a dump, an interface, the
      import path, the "syntax OK"/"semantic OK" lines, -help's list. *)
 
-  IMPORT Names, Modules, Files, Out, Err, Platform, Directories, Lexer, Diagnostics, Parser, SyntaxTree,
+  IMPORT Names, Modules, Files, Out, Err, Platform, Directories, FileNames, Lexer, Diagnostics, Parser, SyntaxTree,
          SemanticActions, SymbolTable, Types, MemoryLayout, ModuleInterface,
          ConstantEvaluator, PredeclaredProcedures, ModuleLists, LLVMBackEnd,
          DecimalToDouble, NestedProcedures, VaxTypes, VaxCodeGenerator, VaxToolchainDriver,
@@ -2422,17 +2422,12 @@ MODULE Poc;
      last component, without ".exe", must be a VMS file name. FALSE,
      reported, if not. *)
   PROCEDURE VaxImagePaths(exePath: ARRAY OF CHAR; VAR comPath, image: ARRAY OF CHAR): BOOLEAN;
-    VAR i: INTEGER; ext: ARRAY 8 OF CHAR; ok: BOOLEAN;
+    VAR ext: ARRAY 8 OF CHAR; ok: BOOLEAN;
   BEGIN
     ok := Directories.Extension(exePath, ext);
-    IF ok THEN
-      i := 0;
-      WHILE ext[i] # 0X DO
-        IF (ext[i] >= "a") & (ext[i] <= "z") THEN ext[i] := CHR(ORD(ext[i]) - ORD("a") + ORD("A")) END;
-        INC(i)
-      END;
-      IF (ext # "") & (ext # ".EXE") THEN ok := FALSE END
-    END;
+    (* the extension, taken by the host's syntax, compared as VMS does,
+       ignoring case *)
+    IF ok & (ext # "") THEN ok := FileNames.HasExtension(FileNames.vms, ext, ".exe") END;
     IF ok THEN ok := Directories.BaseName(exePath, image) END;
     IF ok THEN ok := VaxToolchainDriver.IsVmsFileName(image) END;
     IF ok THEN ok := Directories.ReplaceExtension(exePath, ".com", comPath) END;
@@ -4077,8 +4072,9 @@ MODULE Poc;
       COPY(m.name, file); Strcat(file, ".owner"); ok := AppendQuoted(command, file);
       m := m.next
     END;
-    (* after the cd, a relative dir is from the current directory *)
-    IF ~Directories.MakePath(Platform.CWD, dir, file) THEN
+    (* after the cd, a relative dir would be from lib.dir: dir made
+       complete (library item 9 step 3) *)
+    IF ~Directories.FullName(dir, file) THEN
       failed := TRUE; Diagnostics.CannotName(Platform.CWD, dir); RETURN
     END;
     ok := AppendQuoted(command, file);

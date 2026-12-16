@@ -1231,7 +1231,8 @@ Platform, for the poc voc builds.
 
 On Unix a directory and a file's name in it are joined with "/", and
 a list of directories, such as POC_IMPORT_PATH, is separated by ":".
-IsDirectory and MakeDirectory are in Directories.c beside this file,
+IsDirectory, MakeDirectory and FullName's realpath are in Directories.c
+beside this file,
 compiled by clang from the system's own headers, as Platform.c is.
 
 A string handed to C must end in 0X within its array; one that does
@@ -1353,6 +1354,15 @@ MODULE Directories;
 
   (* the directory dir is in, by its text alone *)
   PROCEDURE ParentDirectory*(dir: ARRAY OF CHAR; VAR parent: ARRAY OF CHAR): BOOLEAN;
+
+  (* The current directory, complete (Platform.CWD), in dir: FALSE with
+     dir "" if the system cannot say or it does not fit. *)
+  PROCEDURE DefaultDirectory*(VAR dir: ARRAY OF CHAR): BOOLEAN;
+
+  (* The complete name of name, in full: realpath's (Directories.c), or name's
+     own text made complete when it cannot be resolved (Complete). FALSE
+     with full "" for "", or a name that does not fit. *)
+  PROCEDURE FullName*(name: ARRAY OF CHAR; VAR full: ARRAY OF CHAR): BOOLEAN;
 
   (* A search for the files a pattern names, through NextFile *)
   PROCEDURE StartSearch*(VAR search: Search);

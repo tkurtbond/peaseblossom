@@ -1,3 +1,10 @@
+;; Changed by Claude, 2026-12-16, for library item 9 step 3, for the
+;; user's review; the earlier reviews follow, still true but where this
+;; says. What changed:
+;; - Directories' interface changed (DefaultDirectory and FullName), so
+;;   its key, the POC_K1_ symbol named here, is another; nothing else
+;;   differs.
+;;
 ;; Changed by Claude, 2026-12-16, for library item 9 step 2, for the
 ;; user's review; the earlier review follows, still true but where this
 ;; says. What changed:
@@ -79,7 +86,7 @@ PLATFORMUSE_GONE_AR9RTE1Q:
 	.EXTERNAL	PLATFORM_INIT
 	.EXTERNAL	POC_K1_2A203935C54E257B
 	.EXTERNAL	DIRECTORIES_INIT
-	.EXTERNAL	POC_K1_11FF054730556FC4
+	.EXTERNAL	POC_K1_3E7C6A53F3760ADE
 	.EXTERNAL	POC_LINES_HANDLER
 
 ; its string constants

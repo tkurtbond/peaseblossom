@@ -389,6 +389,7 @@ POC_MODULE_HEAD:
 	$DSCDEF
 	$JPIDEF
 	$LNMDEF
+	$NAMDEF
 	$SSDEF
 	$STSDEF
 
@@ -616,6 +617,37 @@ POC_NAME_EXPANDED:
 	MOVL	4(AP), POC_NAME_FAB+FAB$L_FNA
 	MOVB	8(AP), POC_NAME_FAB+FAB$B_FNS
 	$PARSE	FAB=POC_NAME_FAB
+	RET
+
+; POC_FULL_NAME(name, length, value, size): the name parsed against the
+; current default directory with NAM$M_NOCONCEAL, so that a concealed
+; device or rooted logical name gives the device and directory it stands
+; for (library item 9 step 3), its expanded string in value, cut to size:
+; the version only if the name gives one, and the type only if the name
+; gives one or a version; R0 its length, or -1 if it cannot be parsed.
+; The option is set only for this $PARSE, which the other routines share.
+	.ENTRY	POC_FULL_NAME, ^M<R2,R3,R4,R5>
+	MOVL	4(AP), POC_NAME_FAB+FAB$L_FNA
+	MOVB	8(AP), POC_NAME_FAB+FAB$B_FNS
+	BISB2	#NAM$M_NOCONCEAL, POC_NAME_NAM+NAM$B_NOP
+	$PARSE	FAB=POC_NAME_FAB
+	BICB2	#NAM$M_NOCONCEAL, POC_NAME_NAM+NAM$B_NOP
+	BLBC	R0, 30$
+	MOVZBL	POC_NAME_NAM+NAM$B_ESL, R0
+	BBS	#NAM$V_EXP_VER, POC_NAME_NAM+NAM$L_FNB, 10$
+	MOVZBL	POC_NAME_NAM+NAM$B_VER, R1
+	SUBL2	R1, R0
+	BBS	#NAM$V_EXP_TYPE, POC_NAME_NAM+NAM$L_FNB, 10$
+	MOVZBL	POC_NAME_NAM+NAM$B_TYPE, R1
+	SUBL2	R1, R0
+10$:	CMPL	R0, 16(AP)
+	BLEQ	20$
+	MOVL	16(AP), R0
+20$:	PUSHL	R0
+	MOVC3	R0, POC_NAME_EXPANDED, @12(AP)
+	POPL	R0
+	RET
+30$:	MNEGL	#1, R0
 	RET
 
 ; POC_CREATE_DIRECTORY(name, length): the directory made, and those it is

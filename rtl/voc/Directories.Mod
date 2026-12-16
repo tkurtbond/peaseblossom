@@ -7,9 +7,10 @@ MODULE Directories;
      directory and back, and MakeDirectory runs mkdir -p, as poc's source
      did before it had this module. FileNames' host forms (library item 9
      step 2) are here too, over rtl/common/FileNames.Mod, which Stage 0
-     compiles first. *)
+     compiles first, and FullName (step 3) calls realpath(3) through one
+     of voc's C procedures (survey decision 13). *)
 
-  IMPORT Platform, FileNames;
+  IMPORT SYSTEM, Platform, FileNames;
 
   CONST
     (* the host's syntax of file names (FileNames) *)
@@ -26,6 +27,10 @@ MODULE Directories;
     Search* = RECORD
       context: INTEGER
     END;
+
+  PROCEDURE -AincludeStdlib '#include <stdlib.h>';
+  (* realpath(3), resolved at least PATH_MAX long *)
+  PROCEDURE -realpath(VAR name, resolved: ARRAY OF CHAR): SYSTEM.PTR "realpath((char*)name, (char*)resolved)";
 
   (* Where the file's own name starts in path: after its last "/", or 0. *)
   PROCEDURE NameStart*(path: ARRAY OF CHAR): INTEGER;
@@ -227,6 +232,101 @@ MODULE Directories;
   BEGIN
     RETURN FileNames.ParentDirectory(syntax, dir, parent)
   END ParentDirectory;
+
+  (* ---- Names the system completes ---- *)
+
+  (* The current directory, complete (Platform.CWD), in dir: FALSE with
+     dir "" if the system cannot say or it does not fit. *)
+  PROCEDURE DefaultDirectory*(VAR dir: ARRAY OF CHAR): BOOLEAN;
+    VAR k: LONGINT;
+  BEGIN
+    IF LEN(dir) = 0 THEN RETURN FALSE END;
+    k := 0;
+    WHILE (k < LEN(Platform.CWD)) & (Platform.CWD[k] # 0X) DO INC(k) END;
+    IF (k = 0) OR (k >= LEN(dir)) THEN dir[0] := 0X; RETURN FALSE END;
+    COPY(Platform.CWD, dir);
+    RETURN TRUE
+  END DefaultDirectory;
+
+  (* source's components added to result[0..k), each after a "/": an empty
+     one and "." left out, ".." taking out the one before it, if any;
+     FALSE if the result would not fit with its 0X *)
+  PROCEDURE AddComponents(source: ARRAY OF CHAR; VAR result: ARRAY OF CHAR; VAR k: LONGINT): BOOLEAN;
+    VAR i, start: LONGINT;
+  BEGIN
+    i := 0;
+    WHILE (i < LEN(source)) & (source[i] # 0X) DO
+      WHILE (i < LEN(source)) & (source[i] = "/") DO INC(i) END;
+      start := i;
+      WHILE (i < LEN(source)) & (source[i] # 0X) & (source[i] # "/") DO INC(i) END;
+      IF (i - start = 1) & (source[start] = ".") THEN
+        (* the directory itself *)
+      ELSIF (i - start = 2) & (source[start] = ".") & (source[start + 1] = ".") THEN
+        WHILE (k > 0) & (result[k - 1] # "/") DO DEC(k) END;
+        IF k > 0 THEN DEC(k) END
+      ELSIF i > start THEN
+        IF k + 1 + (i - start) >= LEN(result) THEN RETURN FALSE END;
+        result[k] := "/"; INC(k);
+        WHILE start < i DO result[k] := source[start]; INC(k); INC(start) END
+      END
+    END;
+    RETURN TRUE
+  END AddComponents;
+
+  (* FullName's result for name, in full: what realpath put there, its
+     length k, with its symbolic links, "." and ".." resolved; or, when
+     realpath could not resolve name (it is not there, for one; k is -1),
+     name by its text alone, joined to the current directory if it is
+     relative, with "." and ".." taken out (library item 9 step 3,
+     decided with the user 2026-12-16). A name that ends in "/" keeps it.
+     FALSE with full "" if it does not fit. *)
+  PROCEDURE Complete(VAR name, full: ARRAY OF CHAR; k: LONGINT): BOOLEAN;
+    VAR n: LONGINT;
+  BEGIN
+    IF k < 0 THEN
+      k := 0;
+      IF name[0] # "/" THEN
+        IF (Platform.CWD[0] = 0X) OR ~AddComponents(Platform.CWD, full, k) THEN
+          full[0] := 0X; RETURN FALSE
+        END
+      END;
+      IF ~AddComponents(name, full, k) THEN full[0] := 0X; RETURN FALSE END;
+      IF k = 0 THEN
+        IF LEN(full) < 2 THEN full[0] := 0X; RETURN FALSE END;
+        full[0] := "/"; k := 1
+      END;
+      full[k] := 0X
+    END;
+    n := 0;
+    WHILE name[n] # 0X DO INC(n) END;
+    IF (name[n - 1] = "/") & (full[k - 1] # "/") THEN
+      IF k + 1 >= LEN(full) THEN full[0] := 0X; RETURN FALSE END;
+      full[k] := "/"; full[k + 1] := 0X
+    END;
+    RETURN TRUE
+  END Complete;
+
+  (* The complete name of name, in full: realpath's (realpath(3)), or name's
+     own text made complete when it cannot be resolved (Complete). FALSE
+     with full "" for "", or a name that does not fit. *)
+  PROCEDURE FullName*(name: ARRAY OF CHAR; VAR full: ARRAY OF CHAR): BOOLEAN;
+    VAR resolved: ARRAY 8192 OF CHAR; k: LONGINT;
+  BEGIN
+    IF LEN(full) = 0 THEN RETURN FALSE END;
+    full[0] := 0X;
+    k := 0;
+    WHILE (k < LEN(name)) & (name[k] # 0X) DO INC(k) END;
+    IF (k = 0) OR (k = LEN(name)) THEN RETURN FALSE END;
+    IF realpath(name, resolved) = NIL THEN
+      k := -1
+    ELSE
+      k := 0;
+      WHILE resolved[k] # 0X DO INC(k) END;
+      IF k >= LEN(full) THEN RETURN FALSE END;
+      COPY(resolved, full)
+    END;
+    RETURN Complete(name, full, k)
+  END FullName;
 
   (* A search for the files a pattern names, through NextFile *)
   PROCEDURE StartSearch*(VAR search: Search);

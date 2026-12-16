@@ -133,7 +133,8 @@ come, and what each needs, is in `doc/research/vms-module-inventory.md`.
   `MakeDirectory`, and `Search`, `StartSearch`, `NextFile` for
   wildcards; and `syntax` and every procedure of `rtl/common`'s
   `FileNames` in its host form, `MakePath` and `SubDirectory` among
-  them, library item 9 step 2): directories, and the names of the files
+  them, library item 9 step 2; `DefaultDirectory` and `FullName`, a
+  `$PARSE` by `PocRtl.mar`'s `POC_FULL_NAME`, step 3): directories, and the names of the files
   in them, as VMS writes them (section 15, proposal 4; section 18.5).
 
 - `Files.Mod`: voc's and `rtl/llvm`'s whole interface (section 19.3,

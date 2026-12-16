@@ -290,13 +290,18 @@ MODULE Libraries;
     END;
     IF i < 0 THEN RETURN FALSE END;
     (* the parent: up to the last ".", closed; or, at the top, the
-       device, which Directories.SubDirectory takes for its top directory *)
+       device's top directory, DEV:[000000] (a bare DEV: would be the
+       default directory on it) *)
     IF dot > i THEN
       FOR k := 0 TO dot - 1 DO parent[k] := program[k] END;
       parent[dot] := program[close]; parent[dot + 1] := 0X
+    ELSIF i + 9 > LEN(parent) THEN
+      RETURN FALSE
     ELSE
       FOR k := 0 TO i - 1 DO parent[k] := program[k] END;
-      parent[i] := 0X
+      parent[i] := "["; parent[i + 1] := "0"; parent[i + 2] := "0"; parent[i + 3] := "0";
+      parent[i + 4] := "0"; parent[i + 5] := "0"; parent[i + 6] := "0"; parent[i + 7] := "]";
+      parent[i + 8] := 0X
     END;
     IF ~Directories.SubDirectory(parent, "LIB", lib) THEN RETURN FALSE END;
     IF ~Directories.SubDirectory(lib, "POC", result) THEN RETURN FALSE END;
