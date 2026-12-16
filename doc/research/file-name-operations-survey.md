@@ -8,6 +8,13 @@ what each source *does*, read from the local source and, where marked, run.
 It ends with the places in poc's own source that still treat names as Unix
 names, and a proposal. Nothing here changes poc.
 
+Extended 2026-12-15 for `PLAN.md`'s library item 9 and the user's wish
+that the proposal cover Windows too: Go, Rust, C++, Perl, Haskell, Racket,
+Tcl, Node.js, Java, .NET, Free Pascal, Ruby, Modula-3 and the Oberon
+systems (3.8), listing a directory (3.9), points 9-12 of 3.7, and a
+proposal for the listing (5.7), with the user's decisions of that day
+(5.6, 7-14): `FileNames` gets the Windows syntax, and comes first.
+
 ## 1. Sources
 
 | Language | Local source read | Run |
@@ -19,6 +26,20 @@ names, and a proposal. Nothing here changes poc.
 | CHICKEN | `chicken-5.4.0/pathname.scm` (`chicken.pathname`) | `csi` 5.4.0 |
 | Emacs 18.59 | `src/fileio.c`, `src/sysdep.c` (`sys_translate_vms`, `sys_translate_unix`), `lisp/files.el` | - |
 | Emacs 31.1 | `src/fileio.c`, `lisp/files.el` | Emacs 30.2 (the installed one; the 31.1 functions below have the same code) |
+| Go | `src/path/filepath/path.go`, `src/internal/filepathlite/path_{unix,windows,plan9}.go`, `src/os/dir.go` (1.26.8) | Go 1.26.8; a `GOOS=windows` build under Wine |
+| Rust | `library/std/src/path.rs`, `fs.rs`, as installed with 1.90.0 (the Windows prefix parser is not installed) | rustc 1.90.0 |
+| C++17 | libstdc++'s `std::filesystem` (`fs_path.cc`, `fs_dir.cc`, `bits/fs_path.h`), a GCC 16 snapshot | g++ 16.2.1 |
+| Perl | `File::Spec` 3.94 (`File/Spec/{Unix,Win32,VMS,Mac}.pm`), `File::Basename` 2.86, and from perl5 v5.42.0 `VMS/Filespec.pm`, `lib/File/Spec/t/Spec.t`, `vms/vms.c` | perl 5.42.3; the VMS class through `VMS::Filespec`'s pure-Perl substitutes |
+| Haskell | `filepath` 1.5.4.0 (`System/FilePath/{Internal,Posix,Windows}.hs`), `directory` 1.3.9.0 | GHC 9.12.2 |
+| Racket | the Racket Reference's "Paths" chapter and `racket/path` | Racket 9.2 CS |
+| Tcl | the `file`, `filename` and `glob` manual pages | tclsh 9.0.2 |
+| Node.js | `lib/path.js` | Node 24.18.0 |
+| Java | `java.nio.file` (`UnixPath`, `WindowsPathParser.java`) | OpenJDK 21 |
+| .NET | `System.IO.Path`, `PathInternal.Windows.cs` | .NET 10 |
+| Free Pascal | `SysUtils`' file-name routines | FPC 3.2.3 |
+| Ruby | `File`, `Dir`, `Pathname` | Ruby 4.0.7 |
+| Modula-3 | CM3's `Pathname` interface and its POSIX and Win32 implementations, `FS` | CM3; Win32 by linking a renamed copy on Linux |
+| Oberon | voc's `oocFilenames.Mod` and `oocFilesHost.Mod`; Linz V4 `Directories`; A2 `Files`; BlackBox `Files` | voc (`Filenames` only) |
 
 ## 2. The models
 
@@ -650,6 +671,585 @@ to see the same, but that is not yet checked.
    Today's `MakePath` silently cuts a name short. Every other language
    surveyed allocates its result, so none of them has this problem.
 
+Points 9-12 were added 2026-12-15, from 3.8 and 3.9:
+
+9. **Windows fits the design as it stands.** Every library that handles
+   Windows splits a name into a drive or share, a root and the rest, as
+   5.2's spans do. The majority's rules are already 5.3's: a name is
+   complete only with a device and a root (`IsComplete`), a rooted
+   right side replaces (`Merge`), and no separator goes after a drive's
+   `:` (`MakePath`). Adding the syntax means new cases, not a new
+   interface, as 5.4 said.
+10. **Perl's `File::Spec::VMS` is the one other VMS implementation, and it
+    agrees with 3.6.1** where they overlap (`-` collapsed lexically,
+    `[A.B]` + `C` as `[A.B.C]`, `fileify` and `pathify` as
+    `DirectoryFile` and `AsDirectory`). `Spec.t`'s VMS rows, made on VMS,
+    can join 5.5's fixture table.
+11. **A leading dot starts no extension, and `foo.` has the extension
+    `.`**, as 5.2 has it: Python, Rust, C++, Racket, Ruby and Node agree
+    on the first, and most on the second.
+12. **A listing gives names, not paths, in whatever order the system
+    has, without `.` and `..`, and says which are directories** (3.9):
+    the newer libraries agree on all but the order, and the system's
+    order costs nothing (VMS's is sorted anyway).
+
+### 3.8 More languages (2026-12-15)
+
+Added for `PLAN.md`'s library item 9, when the user asked that the
+proposal cover Windows as well as Unix and VMS. Thirteen more languages'
+libraries, and the Oberon systems', compared on the cases of 3.1 and 3.2.
+Each was read from its source or manual and run where marked (section 1).
+The comparison comes first, then the notes for each language.
+
+**Which syntaxes a program can use.** Most libraries know only the
+syntax of the host they were compiled for: on Linux `C:\x` is one file
+name, and a program cannot ask for Windows' rules. Only these can:
+
+| Library | Syntaxes | Chosen by |
+|---|---|---|
+| Python (3.1) | POSIX, Windows | the module (`posixpath`, `ntpath`) or class (`PurePosixPath`, `PureWindowsPath`) |
+| CHICKEN (3.1) | Unix, Windows | an argument to each procedure |
+| Node.js `path` | POSIX, Windows | the object: `path.posix`, `path.win32` |
+| Haskell `filepath` | POSIX, Windows | the module imported: `System.FilePath.Posix`, `.Windows` |
+| Racket | Unix, Windows | each path value carries its convention |
+| Perl `File::Spec` | Unix, Win32, VMS, classic Mac, OS/2, ... | the class named; one global setting for `File::Basename` |
+| Free Pascal `SysUtils` | the host's, adjustable | writable sets: `AllowDirectorySeparators`, `AllowDriveSeparators` |
+| Modula-3 `Pathname` | POSIX, Win32 | the implementation linked; one program gets one |
+
+Go, Rust, C++, Java, .NET, Ruby and Tcl have only the host's. **Perl's
+`File::Spec::VMS` is the only VMS syntax found outside Emacs 18 and
+GNAT's removed port**, and it needs the `VMS::Filespec` extension, in C,
+which exists only on VMS. Its pure-Perl substitutes, at the end of
+`VMS/Filespec.pm`, pass 152 of the 167 VMS expectations in `Spec.t`.
+
+**Joining when the right side brings its own root or drive.** `a` + `/b`
+on Unix; the rest on Windows.
+
+| Operation | `a` + `/b` | `C:\a` + `D:b` | `C:\a` + `\b` | `C:\a` + `C:b` | `C:` + `b` |
+|---|---|---|---|---|---|
+| Python `os.path.join` (run) | `/b` | `D:b` | `C:\b` | `C:\a\b` | `C:b` |
+| Java `Path.resolve` (source) | `/b` | `D:b` | `C:\b` | `C:\a\b` | `C:b` |
+| C++ `operator/` (standard, libstdc++) | `/b` | `D:b` | `C:\b` | `C:\a\b` | `C:b` |
+| Rust `join` (documentation) | `/b` | `D:b` | `C:\b` | `C:b` | `C:b` |
+| Haskell `</>` (run) | `/b` | `D:b` | `\b` | `C:b` | `C:b` |
+| .NET `Path.Combine` (source) | `/b` | `D:b` | `\b` | `C:b` | `C:\b` |
+| Node `path.resolve` (run) | `/b` | `D:\<cwd>\b` | `C:\b` | `C:\a\b` | - |
+| Node `path.join` (run) | `a/b` | `C:\a\D:b` | `C:\a\b` | `C:\a\C:b` | `C:\b` |
+| Go `filepath.Join` (run under Wine) | `a/b` | `C:\a\D:b` | - | `C:\a\C:b` | `C:b` |
+| Perl `catfile` (run) | `a//b` | `C:\a\D:b` | - | - | `C:\b` |
+| .NET `Path.Join`, Java `Path.of(a, b)`, Ruby `File.join`, FPC `ConcatPaths` | `a/b` | | | | |
+| voc ooc `Filenames.AddPath` (run) | `a//b` | | | | |
+| Racket `build-path`, Modula-3 `Pathname.Join` (run) | error | error | error | error | `C:\b` (Racket), `C:b` (Modula-3) |
+
+Three families: **replace** (the right side wins, as Python, Common Lisp's
+`merge-pathnames` and 5.3's `Merge`), **concatenate** (the text is
+glued, whatever it means), and **refuse**. Within "replace", libraries
+disagree on a same-drive relative name (`C:\a` + `C:b`): Python, Java and
+C++ append it to the left's directory, which is what it means, where
+Rust, Haskell and .NET return `C:b`, leaving the drive's current
+directory to the system. `C:` + `b` gives `C:b` (relative to C:'s current
+directory) in most, but `C:\b` in .NET, Node, Perl and Racket, which is
+another name. 5.3's `MakePath` rule (no separator after a drive's `:`)
+agrees with the majority.
+
+**Extensions.** "none" is no extension at all, `""` an empty one where
+the library tells them apart.
+
+| Library | `.bashrc` | `foo.` | `..` | `a/b/` with extension `.o` |
+|---|---|---|---|---|
+| Python `splitext` (3.1) | none | `.` | none | - |
+| Go `Ext` | `.bashrc` | `.` | `.` | - |
+| Rust `extension` | none | `""` | none | `a/b.o` |
+| C++ `extension` | none | `.` | none | `a/b/.o` |
+| Node `extname` | none | `.` | - | - |
+| Haskell `takeExtension` | `.bashrc` | `.` | `.` | `a/b/.o` |
+| Racket `path-get-extension` | none | none | none | `a/b.o` |
+| Tcl `file extension` | `.bashrc` | `.` | `.` | - |
+| .NET `GetExtension` | `.bashrc` | none | none | `a/b/.o` |
+| FPC `ExtractFileExt` | none (`.bashrc` if `FirstDotAtFileNameStartIsExtension`) | `.` | `.` | - |
+| Ruby `extname` | none | `.` | - | - |
+| Modula-3 `LastExt` (no dot) | `bashrc` | none | - | - |
+| voc ooc `GetExt` (no dot) | `bashrc` | - | - | - |
+
+Go, Haskell, Tcl, .NET and Modula-3 make `.bashrc` all extension and
+`..` an extension `.` with an empty name, as GNAT does (3.1); Python,
+Rust, C++, Racket and Ruby give a leading dot no extension, as 5.2
+proposes. Only Rust keeps "no extension" and "an empty one" apart as
+values, as Common Lisp does. Changing the extension of a directory name
+(`a/b/`) gives three answers, and only Rust and Racket give the useful
+one; 5.3's `ReplaceExtension` should refuse a name without a name part.
+
+**What "absolute" means on Windows.**
+
+| Library | `C:x` | `\x` | `\\srv\share` |
+|---|---|---|---|
+| Python `isabs` (3.2) | F | F | T |
+| Go `IsAbs` | F | F | T |
+| Rust `is_absolute` | F | F | T |
+| Java `isAbsolute` | F | F | T |
+| Haskell `isAbsolute` | F | F | T |
+| .NET `IsPathFullyQualified` / `IsPathRooted` | F / T | F / T | T / T |
+| C++ (libstdc++ on MinGW) | F | F | F: `\\srv` is not a root name there |
+| Node `win32.isAbsolute` | F | T | T |
+| Perl `file_name_is_absolute` | 0 | 1 (rooted) | 2 (volume and root) |
+| Tcl `file pathtype` | volumerelative | volumerelative | absolute |
+| Racket `absolute-path?` / `complete-path?` | T / T (no drive-relative names: `C:x` is `C:\x`) | T / F | T / T |
+| Modula-3 `Absolute` | T | T | T |
+
+The majority is 5.3's `IsComplete`: a name is complete only with both a
+device and a root. .NET, Perl, Tcl and Racket name the in-between case
+(rooted, not fully qualified), as 5.3's `IsRooted` does.
+
+**Reserved device names** (`NUL`, `CON`, `COM1`, ...) are checked only by
+Go (`IsLocal`; for a name with an extension it asks Windows, since Windows
+11 no longer reserves `con.txt`), Haskell (`isValid`, and `makeValid`,
+which gives `NUL_`), Python (`isreserved`, 3.2) and Racket (which escapes
+such a name as `\\?\REL\\NUL` rather than refuse it). Modula-3 documents
+them and checks nothing; the rest ignore them.
+
+**Normalization.** Lexical `..` removal is offered by most (Go `Clean`,
+C++ `lexically_normal`, Node `normalize`, Python `normpath`, Racket
+`simplify-path`, Perl's Win32 and VMS `canonpath`), and refused by some on
+Unix for 3.7's reason: Perl's Unix `canonpath` keeps `..` because of
+symbolic links, Haskell's `normalise` never removes it, and Rust removes it only
+in the unstable `normalize_lexically`, an error above the start. 5.4's
+decision to leave it out stands.
+
+**Comparison ignoring case** on Windows: Haskell `equalFilePath`, Java
+`Path.equals`, Node `relative`, Go `Rel`'s volume check. None offers it
+for VMS, Perl aside (`case_tolerant`).
+
+### 3.8.1 Go: `path`, `path/filepath`
+
+Go 1.26.8. String functions, no path object. `path` is slash syntax on
+every host (URLs, `io/fs` names); `path/filepath` is the host's syntax,
+chosen when the program is compiled (`internal/filepathlite`'s
+`path_unix.go`, `path_windows.go`, `path_plan9.go`), so Windows rules
+cannot be asked for on Linux. A `GOOS=windows` build was run under Wine,
+so the Windows rows below are run.
+
+- `Split` keeps the directory's trailing separator, so `dir + file = p`,
+  as 3.7's rule 1. `Dir` and `Base` Clean their result instead: `Dir`
+  gives `.` when there is no directory, `Base("")` is `.`.
+- `Ext` includes the dot and takes everything from the last dot of the
+  last element: `.bashrc` is all extension (`".bashrc"`, as only GNAT
+  in 3.1), `foo.` gives `"."`, `..` gives `"."`. There is no stem or
+  replace-extension function; the idiom is `TrimSuffix(Base(p), Ext(p))`.
+- `Join` always Cleans, ignores empty elements, and **never restarts on
+  a rooted or drive element**: `Join("a", "/b")` is `a/b`, and on
+  Windows `Join("C:\a", "D:b")` is `C:\a\D:b` and `Join("C:\a", "C:b")`
+  `C:\a\C:b`. `Join("C:", "b")` is `C:b` (no separator after a drive).
+- `Clean` is Plan 9's lexical rule (drop `.`, collapse `//`, `x/..`,
+  `/..` at the start to `/`); `""` cleans to `.`. On Windows `postClean`
+  keeps Clean from making a relative name rooted (`a/../c:` gives
+  `.\c:`).
+- `Rel` is lexical, and an error when the two disagree on rootedness or
+  (Windows) on the volume, compared ignoring case.
+- `VolumeName` on Windows: `X:`; `\\host\share`; `\\.\UNC\host\share`;
+  `\\.\X`, `\\?\X`, `\??\X` (prefix plus one element, so
+  `\\?\UNC\srv\share\f` has volume `\\?\UNC` only, which the source
+  calls "historical, not principled"). `IsAbs` needs a UNC or device
+  volume, or a separator after the volume: `C:x`, `C:` and `\x` are
+  relative.
+- Validity, all lexical: `IsLocal` (inside its directory, not rooted,
+  not empty, not a Windows reserved name), `Localize` (a slash name to
+  the host's, or an error), `fs.ValidPath`. The reserved names are CON,
+  PRN, AUX, NUL, COM1-9, LPT1-9 (with superscript digits), CONIN$,
+  CONOUT$; for a name with an extension Go asks Windows
+  (`RtlIsDosDeviceName_U`), since Windows 11 stopped reserving `con.txt`.
+- `SplitList` on Windows honours `"..."` quoting: `C:\a;"D:\b;c";e` is
+  three directories.
+- No case-insensitive comparison is exported, and `filepath.Match` is
+  case-sensitive on Windows too.
+
+| p (Unix, run) | `Dir` | `Base` | `Ext` | `Clean` | `IsAbs` |
+|---|---|---|---|---|---|
+| `a/b/` | `a/b` | `b` | `` | `a/b` | F |
+| `a.tar.gz` | `.` | `a.tar.gz` | `.gz` | same | F |
+| `.bashrc` | `.` | `.bashrc` | `.bashrc` | same | F |
+| `foo.` | `.` | `foo.` | `.` | same | F |
+| `/` | `/` | `/` | `` | `/` | T |
+| `a//b` | `a` | `b` | `` | `a/b` | F |
+| `/a/../b` | `/` | `b` | `` | `/b` | T |
+| `..` | `.` | `..` | `.` | `..` | F |
+| `` | `.` | `.` | `` | `.` | F |
+
+| p (Windows, run under Wine) | `VolumeName` | `Dir` | `Base` | `IsAbs` | `IsLocal` |
+|---|---|---|---|---|---|
+| `C:x` | `C:` | `C:.` | `x` | F | F |
+| `C:` | `C:` | `C:.` | `\` | F | F |
+| `C:\` | `C:` | `C:\` | `\` | T | F |
+| `\x` | `` | `\` | `x` | F | F |
+| `\\srv\share\d\f` | `\\srv\share` | `\\srv\share\d` | `f` | T | F |
+| `\\srv\share` | `\\srv\share` | `\\srv\share` | `\` | T | F |
+| `\\?\C:\f` | `\\?\C:` | `\\?\C:\` | `f` | T | F |
+| `\\?\UNC\srv\share\f` | `\\?\UNC` | `\\?\UNC\srv\share` | `f` | T | F |
+| `a/b\c` | `` | `a\b` | `c` | F | T |
+| `NUL`, `con.txt` | `` | `.` | as given | F | F (reserved) |
+| `/` | `` | `\` | `\` | F | F |
+
+Listing: `os.ReadDir` reads the whole directory and **sorts by name**;
+`(*File).ReadDir(n)` gives directory order in chunks. A `DirEntry` has
+`Name`, `IsDir`, `Type` (from `d_type`, no `stat`) and `Info` (a `stat`
+when asked). `.` and `..` are never given. An error returns the entries
+read so far as well. `filepath.Glob` sorts, lets `*` match a leading
+dot, and ignores I/O errors; `WalkDir` walks in lexical order without
+following links.
+
+### 3.8.2 Rust: `std::path`
+
+Rust 1.90.0. `Path`/`PathBuf` objects, the syntax fixed by the target:
+on Linux `C:\x` is one file name. Only the rendered source of
+`path.rs` is installed, not the Windows prefix parser, so the Windows
+rules below are from `path.rs`'s documentation and generic code.
+
+- A Unix path is a list of components: `components()` collapses `//`,
+  drops an interior or trailing `.` and a trailing `/`, keeps `..`, and
+  `==` compares components, so `a/b`, `a//b/` and `a/./b` are equal.
+- `extension` is **without** the dot: `None` for `.bashrc` and `..`,
+  `Some("")` for `foo.` (no extension and an empty one kept apart, as
+  Common Lisp and Emacs do). `file_stem` is up to the last dot;
+  `file_prefix` (unstable) up to the first.
+- `with_extension("o")`: `a/b/` gives `a/b.o` (the slash is lost),
+  `.bashrc` gives `.bashrc.o`, `foo.` gives `foo.o`; it changes nothing
+  where there is no file name (`/`, `..`, ``), and panics on an
+  extension holding a separator.
+- `join`/`push`: a rooted argument replaces the whole path
+  (`"a".join("/b")` is `/b`); `"a".join("")` is `a/`. On Windows an
+  argument with a root but no prefix keeps self's prefix (`C:\a` +
+  `\b` = `C:\b`), one with a prefix replaces self (`C:\a` + `D:b` =
+  `D:b`, and `C:\a` + `C:b` = `C:b`), and a bare `C:` takes no separator.
+- Windows `Prefix`: `Verbatim` (`\\?\x`), `VerbatimUNC`, `VerbatimDisk`,
+  `DeviceNS` (`\\.\x`), `UNC` (`\\srv\share`), `Disk` (`C:`), the
+  letter uppercased. `is_absolute` needs a prefix and a root; a UNC or
+  verbatim prefix implies the root, so `\\srv\share` is
+  `\\srv\share\`. In a verbatim name `/` is not a separator and nothing
+  is normalized.
+- Lexical normalization only through `components`; the unstable
+  `normalize_lexically` resolves `..` and is an **error** when `..`
+  climbs above the start (`..` alone included), where Go and C++ keep
+  it. `absolute` is lexical on POSIX; `canonicalize` needs the file.
+- No relative-to beyond `strip_prefix`, no case-insensitive comparison
+  ("except Windows drive letters"), no reserved-name check.
+
+Listing: `fs::read_dir` is a lazy iterator of `Result<DirEntry>`, so an
+error can come in the middle; order "platform and filesystem
+dependent", the documentation saying to sort; `.` and `..` skipped. A
+`DirEntry` has `file_name`, `path`, `file_type` (usually without a
+`stat`) and `metadata`. No glob in the standard library.
+
+### 3.8.3 C++17: `std::filesystem::path` (libstdc++)
+
+g++ 16.2.1; source read from a GCC 16 snapshot. A path object in the
+host's syntax, with a generic and a native format; no foreign syntax.
+
+- **A trailing separator is an empty last element**: iterating `a/b/`
+  gives `a`, `b`, `""`, so `filename("a/b/")` is `""` and
+  `parent_path` is `a/b`. This is Emacs's reading (3.1) reached another
+  way. `a/b == a//b`, but `a/b != a/b/` and `a/b != a/./b`.
+- `extension` has the dot; `.bashrc` has none (a leading dot never
+  starts an extension), `foo.` has `.`, `...` has stem `..` and
+  extension `.`.
+- `replace_extension(".o")` is careless at the edges: `..` gives
+  `...o`, `/` gives `/.o`, `a/b/` gives `a/b/.o`, `` gives `.o`.
+- `operator/`: a rooted right side replaces (`a / "/b"` is `/b`), and
+  `a / ""` is `a/`. On Windows a right side with a different root name
+  replaces, a root directory keeps the left's root name: `C:\a` /
+  `D:b` = `D:b`, `C:\a` / `\b` = `C:\b`, but `C:\a` / `C:b` =
+  `C:\a\b` (same drive: appended, unlike Rust's `C:b`).
+- `is_absolute` needs a root name and a root directory on Windows.
+  libstdc++ knows only `X:` as a root name: `//server` is a root name
+  under Cygwin alone, so on MinGW `\\srv\share\d\f` is a rooted relative
+  name of four elements, and `\\?\` is not recognized. `lexically_relative`
+  gives `""` when a drive is involved (LWG 3070).
+- Lexical: `lexically_normal` (`a/b/..` gives `a/`, keeping a trailing
+  separator; `/..` gives `/`; `a/../..` gives `..`), `lexically_relative`,
+  `lexically_proximate`; on the file system `canonical` (must exist),
+  `weakly_canonical`, `relative`, `proximate`. No list separator, case
+  rule, reserved names or versions.
+
+Listing: `directory_iterator` and `recursive_directory_iterator` give
+`directory_entry`s, each with its joined path and cached type; `.` and
+`..` skipped; order unspecified. Errors are a `filesystem_error`, or with
+an `error_code` argument the end iterator and the code. No glob.
+
+### 3.8.4 Perl: `File::Spec`, `File::Basename`
+
+Perl 5.42.3, `File::Spec` 3.94. One class per system (`File::Spec::Unix`,
+`::Win32`, `::VMS`, `::Mac`, `::OS2`, ...), each callable on any host by
+its class name; `File::Spec` itself is the host's. Strings, not objects.
+Operations: `catfile`, `catdir`, `catpath(volume, dirs, file)`,
+`splitpath(path)` giving (volume, directories, file), `splitdir`,
+`file_name_is_absolute`, `canonpath`, `abs2rel`, `rel2abs`, `curdir`,
+`updir`, `rootdir`, `devnull`, `tmpdir`, `case_tolerant`. No extension
+procedure: `File::Basename`'s `fileparse` takes a list of suffix patterns,
+and its syntax is one global setting (`fileparse_set_fstype`).
+
+- Unix: `splitpath("a/b/")` is `("", "a/b/", "")`, the directory keeping
+  its terminator as 3.7's rule 1; `canonpath` drops the trailing `/` and
+  keeps `..`. `catfile("a", "/b")` is `a//b` but `catdir("a", "/b")` is
+  `a/b`; `catfile("", "b")` is `/b`.
+- Win32: `splitpath("\\srv\share\d\f")` is `("\\srv\share", "\d\", "f")`,
+  the share whole as the volume (5.2 splits it into node and device);
+  `canonpath("C:\a\..\b")` is `C:\b`. `rel2abs("D:b", "C:\a")` gives
+  `C:\a\b`, losing the drive.
+- **VMS** (`File/Spec/VMS.pm`, with `VMS::Filespec`'s pure-Perl
+  substitutes; checked against `Spec.t`'s expectations, which were made on
+  VMS):
+
+  | Call | Result |
+  |---|---|
+  | `splitpath("DEV:[A.B]F.C;3")` | `("DEV:", "[A.B]", "F.C;3")`: the version stays with the file |
+  | `splitpath("NODE::DEV:F")` | `("NODE::DEV:", "", "F")`: node and device are one volume |
+  | `canonpath("DEV:[A.B.-.C]F.C")` | `DEV:[A.C]F.C` |
+  | `canonpath("[A.][B]F")`, `("<A.B>F")` | `[A.B]F`, `[A.B]F` |
+  | `canonpath("volume:[d1.-.d2.][d3.d4.-]")` (`Spec.t`) | `volume:[d2.d3]` |
+  | `canonpath("[d1.d2.--]file")` (`Spec.t`) | `[000000]file` |
+  | `catfile("DEV:[A.B]", "C", "F.C")` | `DEV:[A.B.C]F.C` |
+  | `catfile("a", "b", "c")` (`Spec.t`) | `[.a.b]c` |
+  | `catdir("DEV:[A.B]", "..")` | `DEV:[A]` |
+  | `catpath("NODE::DEV", "A.B", "F")` | `NODE::DEV:[A.B]F` |
+  | `rel2abs("[-]F", "DEV:[A.B]")` | `DEV:[A]F` |
+  | `abs2rel("DEV:[A.C]F", "DEV:[A.B]")` | `[-.C]F` |
+  | `file_name_is_absolute("foo:")` (`Spec.t`) | true: a device alone is absolute |
+
+  `curdir` is `[]`, `updir` `[-]`, `rootdir` `SYS$DISK:[000000]`,
+  `devnull` `_NLA0:`. A name is absolute if it starts with a device or
+  with `[`/`<` not followed by `.`, `-`, `]` or `>`. `canonpath` collapses
+  `-` lexically, which 3.6.1 shows RMS does too. `VMS::Filespec`'s
+  `fileify("[A.B]")` is `[A]B.dir;1` and `pathify("[A]B.DIR")` is
+  `[A.B]`, 5.3's `DirectoryFile` and `AsDirectory`. It also reads Unix
+  names (`a/b/c.d` is `[.a.b]c.d`), and, when the C run-time library is
+  told to report Unix names (`DECC$FILENAME_UNIX_REPORT`), `catfile` gives
+  `a/b/c`. `Spec.t`'s 15 failures under the substitutes are the component
+  `"0"` (false in Perl) and `catdir("foo")`.
+- Classic Mac: `splitpath("hd:d1:f")` is `("hd:", ":d1:", "f")`, and
+  `catdir("a", "b")` is `:a:b:`, a relative name starting with `:`.
+
+### 3.8.5 Haskell: `filepath`
+
+GHC 9.12.2, `filepath` 1.5.4.0. Strings; `System.FilePath.Posix` and
+`System.FilePath.Windows` are separate modules, both usable on any host.
+No VMS or Mac. The richest extension set: `takeExtension(s)`,
+`replaceExtension`, `addExtension`, `dropExtension(s)`, `splitExtension(s)`,
+`hasExtension`, `isExtensionOf`, with the dot. Also `takeDrive`,
+`splitDrive`, `hasDrive`, `isDrive`, `has/add/dropTrailingPathSeparator`,
+`equalFilePath` (ignores case on Windows), `makeRelative` (lexical, never
+`..`), `splitSearchPath` (no quoting), `isValid` and `makeValid`.
+
+- POSIX: `a/b/` gives `takeDirectory` `a/b` and `takeFileName` `""`;
+  `takeBaseName("..")` is `.`, a quirk; `""` is not valid and
+  `makeValid("")` is `_`. `makeRelative("/a/b", "/a/c")` is `/a/c`.
+- Windows: `splitDrive("\\srv\share\d\f")` is `("\\srv\", "share\d\f")`,
+  the server alone as the drive. `normalise("C:\a\..\b")` is unchanged.
+  Reserved names (`CON`, `PRN`, `AUX`, `NUL`, `CLOCK$`, `COM1`-`9`,
+  `LPT1`-`9`, compared in upper case without extensions) and the
+  characters 0-31 and `<>:"|?*` are invalid; `makeValid` gives `NUL_` and
+  `con_.txt`.
+
+### 3.8.6 Racket
+
+Racket 9.2. A path is a value with a convention, `'unix` or `'windows`,
+so Windows names can be built and taken apart on Linux. `split-path`
+gives (base, name, must-be-dir?): `a/b/` is `(a/, b, #t)`, the trailing
+separator kept as a flag rather than as text. Elements can be `'up` and
+`'same`, as Common Lisp's `:up`. `build-path` refuses an absolute right
+side, and `C:x` is taken as `C:\x`: Racket has no drive-relative names.
+Extensions: a dot not at the start of an element, followed by something
+other than a dot; `path-add-extension("a.tar.gz", ".o")` is
+`a.tar_gz.o`. `path-replace-extension` of `/` or `..` is an error. A
+reserved name is escaped (`\\?\REL\\NUL`) when one is built, not refused.
+`simplify-path` with `#f` is lexical, `normalize-path` and `resolve-path`
+use the file system; `find-relative-path`; `normal-case-path` lowercases
+on Windows and drops trailing dots and spaces.
+
+### 3.8.7 Tcl
+
+Tcl 9.0.2. Strings in the platform's syntax; classic Mac names (`:a:b`)
+were documented through 8.4 and removed in 8.5, and 9.0 dropped `~`
+expansion. `file join` discards everything before an absolute argument;
+`file split`, `dirname`, `tail`, `extension` (with the dot), `rootname`,
+`nativename`, `normalize` (on the file system), `separator`, `volumes`.
+`file pathtype` is three-valued: `absolute`, `relative`, `volumerelative`
+(`C:x`, `\x`). `file rootname("a/b/")` keeps the slash.
+
+### 3.8.8 Node.js: `path`
+
+Node 24.18.0. Strings; `path.posix` and `path.win32` on every host.
+`parse` gives `{root, dir, base, ext, name}` and `format` rebuilds it,
+adding a missing dot to `ext`. `join` concatenates and normalizes;
+`resolve` works right to left until a name is absolute, then puts the
+current directory in front. `\x` is absolute in `win32`, unlike Python and
+Go. `relative` returns the target unchanged across drives, and ignores
+case in `win32`; `matchesGlob` does not. `normalize("C:\a\..\..\b")` is
+`C:\b`: `..` stops at the root. Reserved names are not special.
+
+### 3.8.9 Java and .NET
+
+Java 21's `java.nio.file.Path` is a root and a list of names in the
+host's syntax. `a/b/` parses as `a/b`, losing the trailing separator;
+`"".getFileName()` is one empty name; `/`'s is null. Java has no
+extension operation at all, even in 27-ea. On Windows,
+`WindowsPathParser` classifies a name as `ABSOLUTE`, `UNC`,
+`DRIVE_RELATIVE` (`C:x`), `DIRECTORY_RELATIVE` (`\x`) or `RELATIVE`,
+removes `\\?\` and `\\?\UNC\`, refuses `<>:"|?*`, control characters and
+a trailing space, and compares ignoring case; it does not refuse reserved
+names. `relativize` between an absolute and a relative name throws.
+
+.NET 10's `System.IO.Path` is static procedures on strings, in the
+host's syntax. `Combine` replaces on a rooted right side, `Join` never
+does. `ChangeExtension(p, null)` removes the extension, `("a.b", "")`
+gives `a.`, and `("..", ".o")` gives `..o`. On Windows, `IsPathRooted` and
+`IsPathFullyQualified` are 5.3's `IsRooted` and `IsComplete`; root lengths
+are known for `\`, `C:`, `C:\`, `\\srv\share` and `\\?\X\`. No reserved
+names in .NET Core.
+
+### 3.8.10 Free Pascal and Ruby
+
+Free Pascal 3.2.3's `SysUtils` is the host's syntax, but its rules are
+typed constants a program can change: `AllowDirectorySeparators` (on
+Unix `['\', '/']`, so `\` separates there too), `AllowDriveSeparators`,
+`FirstDotAtFileNameStartIsExtension`, `FileNameCaseSensitive`.
+`ExtractFilePath("a/b/")` is `a/b/`, `ExtractFileDir` `a/b`,
+`ExtractFileName` `""`; `ExtractFileExt("..")` is `.`.
+`ChangeFileExt`, `Include`/`ExcludeTrailingPathDelimiter`,
+`ExpandFileName`, `ExtractRelativePath` (which takes a base without a
+trailing `/` as a file), `ConcatPaths`. Targets include Amiga and classic
+Mac but not VMS.
+
+Ruby 4.0.7's `File` and `Pathname` know only the host's syntax (Windows
+rules are compiled in on Windows alone). `File.extname("a.b/")` is `.b`.
+`File.join("a", "")` is `a/`, `("", "b")` `/b`; `Pathname#+` replaces on a
+rooted right side where `File.join` concatenates. `cleanpath`,
+`relative_path_from`, `sub_ext`.
+
+### 3.8.11 Modula-3: `Pathname`
+
+CM3. `Pathname.T` is `TEXT`; `Decompose` gives `Arcs`, a sequence whose
+first element is the root, or `NIL` for a relative name, and `Compose`
+reverses it. A trailing separator or a doubled one gives an empty arc:
+`a/b/` is `[NIL, a, b, ""]`, `a//b` `[NIL, a, "", b]`. `Join(pn, base,
+ext)` with a rooted `base` is a checked run-time error; `Join(NIL, "b",
+"c")` is `b.c`. `LastBase`, `LastExt` (without the dot), `ReplaceExt`,
+`Prefix`, `Last`, `Parent`, `Current`, `Valid`, `Absolute`. The interface
+describes POSIX, Win32 and Macintosh names; an implementation is chosen
+when the program is linked. The Win32 one calls `C:x` and `\x` absolute,
+and `\\?\` names invalid. Listing is `FS.Iterate`.
+
+### 3.8.12 Oberon systems
+
+- voc's ooc `Filenames` (`oocFilenames.Mod`, marked "obsolete. Don't use
+  it."): `/` only, no length checks. `GetPath`, `GetExt` (without the dot:
+  `.bashrc` gives name `""` and extension `bashrc`), `GetFile`, `AddExt`,
+  `AddPath` (`a` + `/b` is `a//b`), `BuildFilename(d, f, c)` (`d/f.c`),
+  `ExpandPath` (`~`). ooc's `FilesHost` has neither name operations nor
+  listing.
+- Linz V4 `Directories`: `This`, `Startup`, `Change`, `Create`, `Delete`,
+  `Rename`, and `Enumerate(d, proc)`, calling `proc(d, name, isDir, VAR
+  continue)` for each entry.
+- A2 (Bluebottle) `Files`: names are `prefix:name`, the prefix a mounted
+  file system. `SplitName`/`JoinName`, `SplitPath` (at the last `/` or
+  `:`), `JoinPath`, `SplitExtension` (no dot on either side),
+  `JoinExtension`, `ForceTrailingDelimiter`. `Enumerator`: `Open(mask,
+  flags)`, `GetEntry(VAR name, flags, time, date, size)`,
+  `HasMoreEntries`, `Reset`, `Close`; it reads the whole directory at
+  `Open`, and each entry's flags say `Directory`, `ReadOnly`, `Hidden`.
+- BlackBox `Files`: a directory is a `Locator` object, a name is an
+  `ARRAY 256 OF CHAR`, and the file type (the extension) is kept apart
+  from it. `Directory.This(path)`, `Locator.This(sub)`, `FileList(loc)`
+  and `LocList(loc)` return linked lists of `FileInfo` (name, type and
+  more) and `LocInfo`; `GetFileName(name, type, OUT filename)`.
+
+### 3.9 Listing a directory (2026-12-15)
+
+`PLAN.md`'s library item 9 wants `Directories` to list a directory's
+files itself, instead of running `ls -1` or a shell loop and reading
+their output from a scratch file (`Poc.ModuleNameIgnoringCase`,
+`Libraries.OtherTargets`). What the three systems give:
+
+- **POSIX** `opendir`/`readdir`/`closedir`: entries in the file
+  system's order, `.` and `..` included, a name and an inode number.
+  `d_type` (directory, regular file, symbolic link, ... or
+  `DT_UNKNOWN`, when the file system doesn't say) is not in POSIX but is
+  in Linux and all three BSDs. The end and an error both return NULL,
+  told apart by `errno`, which must be cleared before the call. No
+  pattern: `fnmatch` and `glob` are separate.
+- **VMS** `$SEARCH` after `$PARSE`, or `LIB$FIND_FILE` around them, which
+  rtl/vax's `NextFile` already calls. The pattern is the call: a wildcard
+  name (`[.LT]*.*`), and nothing else lists a directory. Run on the
+  guest with `F$SEARCH`, which calls `$SEARCH` (2026-12-15), in a
+  directory holding `ZETA.TXT`, `beta.txt` and then `BETA.TXT`,
+  `ALPHA.`, `MIXED.Txt` and a subdirectory `SUB`:
+
+  | Pattern | Results, in order |
+  |---|---|
+  | `[.LT]*.*` | `ALPHA.;1`, `BETA.TXT;2`, `MIXED.TXT;1`, `SUB.DIR;1`, `ZETA.TXT;1` |
+  | `[.LT]*.*;*` | `ALPHA.;1`, `BETA.TXT;2`, `BETA.TXT;1`, `MIXED.TXT;1`, `SUB.DIR;1`, `ZETA.TXT;1` |
+  | `[.LT]*.DIR` | `SUB.DIR;1` |
+  | `[.NOSUCH]*.*`, `[.LT.SUB]*.*` (empty) | nothing |
+
+  Each result is the whole specification, `DUA1:[USERS.POC2.LT]ALPHA.;1`.
+  So: **sorted by name** (an ODS-2 directory file is kept in order, and
+  `$SEARCH` reads it in order), names in upper case (`beta.txt` was
+  created as `BETA.TXT`), each version once with `;*` (newest first) and
+  only the newest without; no `.` or `..`; a directory is the file
+  `SUB.DIR;1`, told from others only by its type (and by its header's
+  directory flag, which `$SEARCH` does not return). `F$SEARCH` gives `""`
+  for a missing directory and an empty one alike; `LIB$FIND_FILE`'s
+  status tells them apart (`RMS$_DNF`, `RMS$_FNF`, and `RMS$_NMF` at the
+  end of a list that found something; from the RTL manual, not run
+  here). Perl's `readdir` on VMS (`vms/vms.c`) searches `<dir>*.*` this
+  way, returns `name.type` with only the highest version (all of them
+  with `vmsreaddirversions`), lowercases names unless told to preserve
+  case, and maps `RMS$_FNF`/`RMS$_DNF` to `ENOENT`. perlvms warns that
+  `perl-5.8.6` and `perl-5.8;6` are ambiguous, since `.` can start a
+  version.
+- **Windows** `FindFirstFileW`/`FindNextFileW`/`FindClose`, from
+  Microsoft's documentation (not run): the argument is a pattern
+  (`C:\dir\*`), wildcards `*` and `?`, and "the search includes the long
+  and short file names".
+  "The order ... is not guaranteed, and is dependent on the file
+  system": NTFS "usually" alphabetical, FAT the order of writing. No
+  match is `ERROR_FILE_NOT_FOUND`, the end `ERROR_NO_MORE_FILES`. Each
+  entry has its attributes (directory, reparse point, with the tag of a
+  symbolic link), size and times. The documentation does not mention
+  `.` and `..`, but they are returned: Go's `os/dir_windows.go` skips
+  them, and its comment notes that file systems may return them even for
+  an empty root.
+
+What the libraries make of these:
+
+| Library | Order | `.`, `..` | Entry carries | An error | Pattern |
+|---|---|---|---|---|---|
+| Go `os.ReadDir` | sorted | no | name, `IsDir`, `Type` (from `d_type`), `Info()` on demand | the entries read so far, and the error | `filepath.Glob`: sorted, `*` matches a leading dot |
+| Go `(*File).ReadDir(n)` | directory order, `n` at a time | no | as above | as above | |
+| Rust `fs::read_dir` | unspecified ("sort it") | no | name, path, `file_type` (usually no `stat`), `metadata` | per entry: a `Result` each | none in `std` |
+| C++ `directory_iterator` | unspecified | no | joined path, cached type | exception, or an `error_code` and the end | none |
+| Python `os.listdir` / `os.scandir` | directory order | no | `scandir`: `is_dir`, `is_file`, `is_symlink` | exception | `glob`: hides dotfiles |
+| SBCL `directory` | sorted | no | directories in directory form; symbolic links resolved unless `:resolve-symlinks nil` | condition | the wildcard pathname |
+| Node `readdirSync` | sorted | no | `withFileTypes`: `isFile`, `isDirectory`, `isSymbolicLink` | exception | `globSync`: hides dotfiles |
+| Node `opendir` | directory order | no | as above | exception | |
+| Java `Files.newDirectoryStream` | unspecified | no | path only | exception (`File.list`: null) | a glob argument |
+| .NET `EnumerateFiles` | unspecified | no | path; attributes through `FileInfo` | exception | `*`, `?`, with a `MatchCasing` option |
+| Haskell `listDirectory` | unspecified | no (`getDirectoryContents`: yes) | name only | `IOException` | none |
+| Racket `directory-list` | sorted | no | name (or the joined path with `#:build?`) | exception | none |
+| Ruby `Dir.children` | directory order | no (`Dir.entries`: yes) | name only | exception | `Dir.glob`: sorted, hides dotfiles |
+| Tcl `glob` | directory order | only with `.*` | name; `-types d` filters | Tcl 9: an empty list for no match | it is the pattern |
+| Perl `readdir` | directory order | yes | name only | false, `$!` | `glob`: sorted ignoring case |
+| FPC `FindFirst`/`FindNext` | directory order | yes | name, attributes, size, time | a result code | `*`, `?` |
+| Modula-3 `FS.Iterate` | unspecified | no | name | exception | none |
+| V4 `Directories.Enumerate` | - | - | name, `isDir`; the callback stops it with `continue := FALSE` | - | none |
+| A2 `Files.Enumerator` | read at `Open` | - | name, flags, time, date, size | - | the mask |
+| BlackBox `FileList`/`LocList` | a list | no | name, type (extension) and more; directories separately | - | none |
+
+So: four sort (Go's `ReadDir`, Node, Racket, SBCL) and the rest give
+what the system gives; most leave out `.` and `..`; the newer ones give
+each entry's type without a `stat` (Go, Rust, C++, Python, Node), from
+`d_type` or the Windows attributes; and errors are either per call
+(Rust) or at the end. An Oberon form needs no allocation: an iterator
+record and a `VAR ARRAY OF CHAR` for each name (A2's and this proposal's
+`NextFile`), or a callback (V4).
+
 ## 4. Where poc's source still treats names as Unix names
 
 Found by grep for `"/"` and `"."` in `src/` on the `vax` branch at 17b9696,
@@ -692,9 +1292,10 @@ there.
    shared by every target (`rtl/llvm`, `rtl/vax`, and `rtl/voc` for
    Stage 0) rather than copied into each. That directory goes on each
    target's import path and into the Stage 0 build. The first version
-   implements `unix` and `vms` only. `windows` stays a reserved constant
-   and the Windows rules in this document stay the design for later
-   (5.4).
+   was to implement `unix` and `vms` only, with `windows` reserved
+   (5.4). *Decided by the user, 2026-12-15 (5.6, decision 7):* it
+   implements all three, `windows` included, as pure procedures, with no
+   Windows runtime.
 2. **`Directories`** (the existing module, one per target) adds
    `syntax* = FileNames.unix` (or `.vms`) and versions of the common
    procedures for the host syntax that just pass `syntax` on. It keeps
@@ -867,7 +1468,10 @@ name. Each name below is followed by its precedents.
     from the defaults' directory. `C:a\f` with `D:\x\` stays `C:a\f`, as
     Python's `join` keeps `D:b`. A rooted name without a device takes the
     defaults' device: `\a\f` gives `D:\a\f`. The remaining relative part
-    (`C:a\f`) is left for `FullName`.
+    (`C:a\f`) is left for `FullName`. A relative name on the defaults'
+    own device is appended to the defaults' directory: `C:b` with `C:\a\`
+    gives `C:\a\b`, as Python, Java and C++ do (*decided by the user,
+    2026-12-15*, 5.6 decision 8; Rust, Haskell and .NET give `C:b`).
   - *Unix*: a rooted name replaces the directory, and a relative one is
     appended.
   
@@ -1002,7 +1606,13 @@ name. Each name below is followed by its precedents.
   Windows rule) are the design to follow when it is added. The parts
   record already has the node and device spans that Windows needs, so
   adding the syntax later means new cases in each procedure but no
-  change to the interface.
+  change to the interface. *Reopened 2026-12-15*, when the user asked
+  for Windows as well, and decided: the first version has the `windows`
+  syntax, as pure procedures (5.6, decision 7). `Directories.syntax` is
+  still only `unix` or `vms`, since `Directories` is the host's and poc
+  has no Windows target; a Windows port of the back end and the runtime
+  would add an `rtl/windows/Directories` with `syntax =
+  FileNames.windows`.
 
 ### 5.5 Order of work
 
@@ -1010,14 +1620,18 @@ name. Each name below is followed by its precedents.
    `tools/vax-do` and `F$PARSE` (3.6.1). The VMS rules of `Merge` and
    `SubDirectory` were corrected from the results.
 1. `FileNames` with `Split`, the parts, the questions and the building
-   procedures, in `rtl/common`, for `unix` and `vms`. A fixture runs
+   procedures, in `rtl/common`, for `unix`, `windows` and `vms` (5.6,
+   decisions 7 and 14). A fixture runs
    a table of names through every procedure in every syntax on the four
    hosts. The table starts with sections 3.1-3.6's cases: `a/b/`,
    `.bashrc`, `foo.`, `/`, `C:x`, `C:`, `\x`, 5.2's five share and
    device-namespace names, `\\server`,
    `DEV:[A.B]F.C;3`, `FOO.BAR.3`, `FOO.;`, `[.X]`, `[-]`, `[]`, `<A.B>`,
    `NODE::DEV:F`, `NODE"u p"::DEV:F`, `_DUA1:[000000]`, `SYS$LOGIN:F`,
-   `DEV:F`, `[A]F`, `[A.]`, `X.DIR;1`, plus the `Merge` rows of 3.5.1.
+   `DEV:F`, `[A]F`, `[A.]`, `X.DIR;1`, plus the `Merge` rows of 3.5.1,
+   3.8's Windows joins (`C:b` with `C:\a\` and with `D:\x\`, `\a\f`
+   with `D:\x\`), and the reserved names (`CON`, `nul.txt`, `COM1`, a
+   trailing dot or space).
    Expected VMS answers for `Merge` come from 3.6.1's `F$PARSE` results, not
    from memory, and the fixture's VMS rows include 3.6.1's cases.
 2. `Directories` gains `syntax` and the host forms. `src/` moves to them:
@@ -1026,6 +1640,9 @@ name. Each name below is followed by its precedents.
 3. `IsInDirectory`, `SameName`, `IsValidName` (folding section 15's
    39-character check into it), `DefaultDirectory`, then `FullName` on
    both targets. `RelativeName` last, if wanted.
+4. The listing (5.7) in `rtl/llvm`, `rtl/vax` and `rtl/voc`. Then
+   `Poc.ModuleNameIgnoringCase` and `Libraries.OtherTargets` drop the
+   shell: library item 9.
 
 ### 5.6 Decisions and questions
 
@@ -1041,7 +1658,80 @@ Decided by the user, 2026-10-10:
 6. On Unix, `DirectoryFile` and `AsDirectory` remove and add the trailing
    `/` (5.3).
 
+Decided by the user, 2026-12-15 (3.8, 3.9, 5.7):
+
+7. The first version has the `windows` syntax, as pure procedures only,
+   with no Windows runtime (5.1, 5.4; 3.7 point 9). `Directories.syntax`
+   stays `unix` or `vms`: it is the host's, and poc has no Windows
+   target.
+8. `Merge` appends a relative name on the defaults' own drive: `C:b`
+   with `C:\a\` gives `C:\a\b`, as Python, Java and C++ do (5.3). On
+   another drive it stays `C:b`, for `FullName`.
+9. The listing is its own iterator, `OpenListing`/`NextEntry`/
+   `CloseListing`; `NextFile` stays as it is (5.7).
+10. Each entry carries a kind: regular, directory, link or other (5.7).
+11. The order is the system's; a caller that needs another sorts.
+12. On VMS a caller can have either: the newest version of each file,
+    or every version. Two procedures, `OpenListing` and
+    `OpenListingAllVersions`, not a parameter or a setter (5.7).
+13. `rtl/voc`'s listing is written with voc's own C procedures, as voc's
+    `Platform` is, so poc's source uses no shell commands on any target.
+14. `FileNames` comes first, then the listing (5.5).
+
 Open: none.
+
+### 5.7 Listing a directory (library item 9, proposed 2026-12-15)
+
+`Directories` gains a listing beside `NextFile`, which stays as it is
+(a pattern's matches, for `Poc.Mod`'s command line on VMS):
+
+```oberon
+CONST
+  (* what an entry is *)
+  regular* = 0; directory* = 1; link* = 2; other* = 3;
+
+TYPE
+  Listing* = RECORD (* a directory's entries, between Open and Close *)
+    ...
+  END;
+
+PROCEDURE OpenListing*(VAR listing: Listing; dir: ARRAY OF CHAR): BOOLEAN;
+PROCEDURE OpenListingAllVersions*(VAR listing: Listing;
+                                  dir: ARRAY OF CHAR): BOOLEAN;
+PROCEDURE NextEntry*(VAR listing: Listing; VAR name: ARRAY OF CHAR;
+                     VAR kind: INTEGER): BOOLEAN;
+PROCEDURE ListingFailed*(VAR listing: Listing): BOOLEAN;
+PROCEDURE CloseListing*(VAR listing: Listing);
+```
+
+- `name` is the entry's name alone, which `MakePath` joins to `dir`. A
+  name that doesn't fit is skipped and makes `ListingFailed` TRUE, so a
+  caller never opens a truncated name; so does a read error. `NextEntry`
+  is FALSE at the end, and `ListingFailed` tells an end from a failure.
+- No `.` or `..`. The order is the system's: a caller that needs one
+  sorts.
+- **Unix** (`Directories.c`): `opendir`, `readdir`, `closedir`; `kind`
+  from `d_type`, and from `lstat` when that is `DT_UNKNOWN`. A symbolic
+  link is `link`, not followed.
+- `OpenListingAllVersions` is `OpenListing` but for VMS's versions
+  (5.6, decision 12); on Unix the two list the same entries.
+- **VMS**: `LIB$FIND_FILE` on `dir`. `OpenListing` searches `*.*`, the
+  newest version of each, and gives `name.type` without the version
+  (`SUB.DIR` for a subdirectory). `OpenListingAllVersions` searches
+  `*.*;*` and gives `name.type;n`, every version, newest first within
+  a name. In both, `kind` is `directory` when the type is `.DIR` and the
+  version 1, which is how `AsDirectory` already decides, and `regular`
+  otherwise, since ODS-2 has no links. Sorted by name, as 3.9 shows.
+- **Windows**, if it ever has an rtl: `FindFirstFileW` on `dir\*`, `.`
+  and `..` skipped, `kind` from the attributes.
+- **`rtl/voc`** (Stage 0): voc's own C procedures (`PROCEDURE -...`, as
+  voc's `Platform` is written), with the same interface (5.6, decision
+  13).
+
+`Poc.ModuleNameIgnoringCase` then lists the directory and compares each
+name with `SameName`; `Libraries.OtherTargets` lists the library
+directory's subdirectories and asks whether each holds
+`<model>/<M>.owner`. Neither needs `Platform.System` or a scratch file.
 
 ## Appendix A. The step 0 procedure
 

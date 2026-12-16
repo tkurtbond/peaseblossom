@@ -1061,6 +1061,33 @@ Those done while Phase 15 was current, 1 and 2, are in
     with their fork, scratch file and quoting limit. Kept as the shell
     for now (the user, 2026-12-03): `-show-module`'s is a rare fallback.
 
+    Widened by the user, 2026-12-15, to taking apart and composing path
+    names for Unix, Windows and VMS. The survey and the design are
+    `doc/research/file-name-operations-survey.md` (3.8, 3.9, section 5);
+    decided that day (its 5.6, 7-14):
+    - First the module `FileNames`, pure Oberon in a new `rtl/common`
+      shared by `rtl/llvm`, `rtl/vax` and `rtl/voc`: the syntaxes
+      `unix`, `windows` and `vms`, every procedure for each on every
+      host (no Windows runtime: `Directories.syntax` stays `unix` or
+      `vms`). `Split` into node, device, directory, name, extension
+      and version spans; the parts, the questions, `Merge` (on Windows a
+      relative name on the defaults' drive is appended: `C:b` with
+      `C:\a\` gives `C:\a\b`), `MakePath`, `Compose`,
+      `ReplaceExtension`, `SubDirectory`, `DirectoryFile`/`AsDirectory`,
+      `ParentDirectory` (survey 5.2, 5.3). One fixture tests all three
+      syntaxes on the four hosts.
+    - Then `Directories` gains `syntax`, the host forms and `FullName`,
+      and `src/` moves to them (survey 5.5, steps 2-3).
+    - Then the listing (survey 5.7): `OpenListing` (on VMS the newest
+      version of each file, as `name.type`) and
+      `OpenListingAllVersions` (every version, `name.type;n`),
+      `NextEntry` giving each entry's name and kind (`regular`,
+      `directory`, `link`, `other`), `ListingFailed`, `CloseListing`;
+      no `.` or `..`; the system's order. `opendir`/`readdir` on Unix,
+      `LIB$FIND_FILE` on VMS, voc's own C procedures in `rtl/voc`.
+      `NextFile` stays. Then `Poc.ModuleNameIgnoringCase` and
+      `Libraries.OtherTargets` drop the shell.
+
 10. `Out.Hex` as voc 5.4.3's, and `HexDigits` [done]:
     `doc/history/ongoing-work.md`.
 
