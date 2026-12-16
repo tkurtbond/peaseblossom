@@ -3,7 +3,8 @@
 Runtime linked into LLVM-targeted programs: bespoke mark-sweep GC
 (`GarbageCollectedHeap.Mod`, `ModuleTable.Mod`) and the library modules
 listed below. Must run on Linux, NetBSD, OpenBSD, and FreeBSD (see
-`AGENTS.md`).
+`AGENTS.md`). The library `poc-rtl` also holds `rtl/common`'s modules,
+plain Oberon every target shares (`FileNames`; its `README.md`).
 
 - `ModuleTable.Mod` - the registry of per-module GC root tables. The
   backend emits a table (`@.roots.<Module>`) for every module with

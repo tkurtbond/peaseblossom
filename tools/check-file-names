@@ -2,7 +2,7 @@
 # AGENTS.md, "File names that differ only in case": no two paths of the
 # tree may differ only in case, since macOS's default file system and VMS
 # ignore case, and no module's file may be named, but for case, like a
-# module of the runtime (rtl/llvm, rtl/vax), since poc looks in the
+# module of the runtime (rtl/llvm, rtl/vax, rtl/common), since poc looks in the
 # current directory before the import path. Checks what git tracks and
 # what it would track (untracked files not ignored); what fixtures write
 # is left to the rule.
@@ -33,7 +33,7 @@ fi
 # for a module (source, interface, C part, object, MACRO-32, command
 # procedure) whose name up to its first "." is one of them in other case
 named=$(printf '%s\n' "$paths" | awk '
-  /^rtl\/(llvm|vax)\/[^\/]*\.Mod$/ { m = $0; sub(/^.*\//, "", m); sub(/\.Mod$/, "", m); module[tolower(m)] = m; next }
+  /^rtl\/(llvm|vax|common)\/[^\/]*\.Mod$/ { m = $0; sub(/^.*\//, "", m); sub(/\.Mod$/, "", m); module[tolower(m)] = m; next }
   tolower($0) ~ /\.(mod|sym|c|ll|o|mar|obj|com)$/ { files[++n] = $0 }
   END {
     for (i = 1; i <= n; i++) {

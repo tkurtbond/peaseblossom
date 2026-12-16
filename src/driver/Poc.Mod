@@ -3166,7 +3166,7 @@ MODULE Poc;
         Err.String("poc: a library for "); Err.String(VaxToolchainDriver.triple); Err.String(" needs the runtime library ");
         Err.String(VaxToolchainDriver.runtimeLibrary); Err.String(" on the library path (poc -target ");
         Err.String(VaxToolchainDriver.triple); Err.String(" -library "); Err.String(VaxToolchainDriver.runtimeLibrary);
-        Err.String(" rtl/vax/*.Mod rtl/vax/PocRtl.mar)"); Err.Ln;
+        Err.String(" rtl/vax/*.Mod rtl/common/*.Mod rtl/vax/PocRtl.mar)"); Err.Ln;
         RETURN
       END;
       Libraries.Use(lib)

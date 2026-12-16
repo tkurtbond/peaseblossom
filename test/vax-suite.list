@@ -64,6 +64,8 @@ llvm-gc-futile gcfutile.mod -O2 : 0 ; 1 ; 2
 llvm-gc-futile gcfutile.mod -OC : 0 ; 1 ; 2
 llvm-gc-growth gcgrowth.mod -O2 : 0 ; 1 ; 2 ; 3
 llvm-gc-growth gcgrowth.mod -OC : 0 ; 1 ; 2 ; 3
+llvm-file-names FileNamesUse.mod -O2
+llvm-file-names FileNamesUse.mod -OC
 llvm-modules modulestest.mod -O2 : alpha "two words" "" 42 -7
 llvm-range-checks rangechecks.mod -O2 -range-checks : 0 ; 1 ; 2 ; 3 ; 4 ; 5 ; 6 ; 7 ; 8 ; 9
 llvm-range-checks rangechecks.mod -O2 : 0 ; 1 ; 2 ; 3 ; 4 ; 5 ; 6 ; 7 ; 8 ; 9

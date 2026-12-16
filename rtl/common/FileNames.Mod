@@ -1,13 +1,12 @@
 MODULE FileNames;
 
-  (* PLAN.md, library item 9, and doc/research/file-name-operations-survey.md,
-     sections 5.1-5.3: file names taken apart and put together in the
-     syntax of Unix, Windows or VMS, whatever the host. Every procedure
-     takes the syntax as its first parameter, works for each syntax on
-     every host, and only reads and writes text: nothing here asks the
-     system about a file, so a device that is a logical name, a symbolic
-     link or a drive's current directory is never looked up. That is
-     Directories' business.
+  (* File names taken apart and put together in the syntax of Unix,
+     Windows or VMS, whatever the host. Every procedure takes the syntax
+     as its first parameter, works for each syntax on every host, and
+     only reads and writes text: nothing here asks the system about a
+     file, so a device that is a logical name, a symbolic link or a
+     drive's current directory is never looked up. That is Directories'
+     business.
 
      A name is split into six parts that lie end to end and add back up
      to it (Parts): node, device, directory, name, extension and version.
@@ -24,7 +23,8 @@ MODULE FileNames;
      return FALSE.
 
      Pure Oberon-2, with no SYSTEM, no NEW and no system calls, so the
-     same source serves rtl/llvm, rtl/vax and Stage 0. *)
+     same source (rtl/common) serves every target. The design is in
+     doc/research/file-name-operations-survey.md, section 5. *)
 
   CONST
     (* syntaxes *)
@@ -1228,6 +1228,53 @@ MODULE FileNames;
     END;
     RETURN Finish(path, length)
   END MakePath;
+
+  (* result := path relative to directory dir, for shorter names in
+     messages (5.3; Common Lisp enough-namestring, Python relpath): if
+     path is inside dir (IsInDirectory), what follows dir's directory,
+     with a VMS directory left made relative: "/a/b" with "/a/b/c/f.c"
+     gives "c/f.c", "DUA1:[A]" with "DUA1:[A.B.C]F.C;3" gives
+     "[.B.C]F.C;3", and dir itself gives "". Otherwise path with its node
+     and device taken away when they are dir's and its directory is
+     rooted ("C:\a" with "C:\x\f" gives "\x\f", "DUA1:[A]" with
+     "DUA1:[X]F" gives "[X]F"), or else path as it is. There are no ".."
+     or "-": a name outside dir keeps its own directory. When path is
+     complete or inside dir, MakePath(dir, result) is path again, the
+     same name as SameName compares them. FALSE if path or dir does not
+     split, or, as in MakePath, if a VMS dir has a name ("DUA1:[A]F.C"). *)
+  PROCEDURE RelativeName*(syntax: INTEGER; path, dir: ARRAY OF CHAR; VAR result: ARRAY OF CHAR): BOOLEAN;
+    VAR p, d: Parts; length, dirFrom, dirTo, pathFrom, pathTo: LONGINT;
+  BEGIN
+    IF ~SplitAll(syntax, path, p) THEN RETURN Finish(result, -1) END;
+    IF ~SplitAll(syntax, dir, d) THEN RETURN Finish(result, -1) END;
+    IF (syntax = vms) & ~HasNoLeaf(d) THEN RETURN Finish(result, -1) END;
+    length := 0;
+    IF IsInDirectory(syntax, dir, path) THEN
+      IF syntax = vms THEN
+        VmsInside(dir, d.directory, dirFrom, dirTo);
+        VmsInside(path, p.directory, pathFrom, pathTo);
+        pathFrom := pathFrom + (dirTo - dirFrom);
+        IF pathFrom < pathTo THEN
+          IF path[pathFrom] = "." THEN INC(pathFrom) END;
+          AppendString(result, length, "[.");
+          AppendRange(result, length, path, pathFrom, pathTo);
+          AppendChar(result, length, "]")
+        END;
+        AppendRange(result, length, path, p.name.start, p.version.end)
+      ELSE
+        pathFrom := p.directory.start + (d.directory.end - d.directory.start);
+        IF ~HasNoLeaf(d) THEN pathFrom := pathFrom + (d.version.end - d.name.start) END;
+        WHILE (pathFrom < p.version.end) & IsSeparator(syntax, path[pathFrom]) DO INC(pathFrom) END;
+        AppendRange(result, length, path, pathFrom, p.version.end)
+      END
+    ELSIF (p.node.start # p.device.end) & IsRootedParts(syntax, path, p)
+        & SameText(syntax, path, p.node.start, p.device.end, dir, d.node.start, d.device.end) THEN
+      AppendRange(result, length, path, p.device.end, p.version.end)
+    ELSE
+      AppendRange(result, length, path, 0, Length(path))
+    END;
+    RETURN Finish(result, length)
+  END RelativeName;
 
   (* Whether result's leaf, from start, splits into a name of nameLength
      characters followed by the extension ext and then versionLength more:

@@ -220,7 +220,7 @@ exit 1
 poc: BAD.NAME cannot name a library for vax-dec-vms (1 to 33 letters, digits, _, $ and -)
 exit 1
 == poc -target vax-dec-vms -output-dir libs2 -library NORTL VaxLibBase.mod
-poc: a library for vax-dec-vms needs the runtime library POCRTL on the library path (poc -target vax-dec-vms -library POCRTL rtl/vax/*.Mod rtl/vax/PocRtl.mar)
+poc: a library for vax-dec-vms needs the runtime library POCRTL on the library path (poc -target vax-dec-vms -library POCRTL rtl/vax/*.Mod rtl/common/*.Mod rtl/vax/PocRtl.mar)
 exit 1
 == poc -target vax-dec-vms -output-dir libs2 -library-path libs -library TWICE VaxLibBase.mod
 poc: module VaxLibBase is in library VAXLIB (libs/vax-dec-vms/O2) already; a module belongs to one library

@@ -14,7 +14,7 @@
 #   [.KIT.OBJCONVERT]          the object converter (tools/objconvert), as
 #                              tools/vax-objconvert writes it: its .mar
 #                              files and ObjectConvert.com
-#   [.LIB.POC.VAX-DEC-VMS.O2]  the library POCRTL (rtl/vax), as poc -library
+#   [.LIB.POC.VAX-DEC-VMS.O2]  the library POCRTL (rtl/vax, rtl/common), as poc -library
 #   [.LIB.POC.VAX-DEC-VMS.OC]  writes it for each model
 #   [.SRC...]                  the source poc for VMS is built from, and the
 #                              runtime's
@@ -100,7 +100,7 @@ for model in O2 OC; do
   libs=$KIT/libs/vax-dec-vms/$model
   (cd "$KIT/libs" &&
    "$POC_BIN_DIR/poc" -$model -target vax-dec-vms -clear-library-path -output-dir . -link 'SYS$SYSTEM:SYS.STB/SELECTIVE_SEARCH' -library POCRTL \
-     $(LC_ALL=C ls "$ROOT"/rtl/vax/*.Mod) "$ROOT/rtl/vax/PocRtl.mar" "$ROOT/rtl/vax/CoroutineSwitch.mar" &&
+     $(LC_ALL=C ls "$ROOT"/rtl/vax/*.Mod "$ROOT"/rtl/common/*.Mod) "$ROOT/rtl/vax/PocRtl.mar" "$ROOT/rtl/vax/CoroutineSwitch.mar" &&
    "$POC_BIN_DIR/poc" -$model -target vax-dec-vms -clear-library-path -library-path . -output-dir . \
      -library VMSDEF $(LC_ALL=C ls "$ROOT"/rtl/vax/vms/*.Mod) &&
    "$POC_BIN_DIR/poc" -$model -target vax-dec-vms -clear-library-path -library-path . -output-dir . \
@@ -139,7 +139,7 @@ copy base SRC/BACK/VAX "$ROOT"/src/back/vax/*.Mod
 copy base SRC/BACK/VAX/VMS "$ROOT"/src/back/vax/vms/*.Mod
 copy base SRC/DRIVER "$ROOT"/src/driver/*.Mod
 copy base SRC/DRIVER/NO-LLVM "$ROOT"/src/driver/no-llvm/*.Mod
-copy base SRC/RTL "$ROOT"/rtl/vax/*.Mod "$ROOT/rtl/vax/PocRtl.mar" "$ROOT/rtl/vax/CoroutineSwitch.mar"
+copy base SRC/RTL "$ROOT"/rtl/vax/*.Mod "$ROOT"/rtl/common/*.Mod "$ROOT/rtl/vax/PocRtl.mar" "$ROOT/rtl/vax/CoroutineSwitch.mar"
 copy base SRC/GEN "$GEN/BuildInfo.Mod"
 copy vms SRC/RTL/VMS "$ROOT"/rtl/vax/vms/*.Mod
 copy vms SRC/RTL/VMSLIB "$ROOT"/rtl/vax/vmslib/*.Mod

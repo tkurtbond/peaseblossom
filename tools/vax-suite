@@ -20,7 +20,7 @@
 # fixture's directory is copied twice under build/vax-suite: in one, poc
 # builds the program for the host and runs it, keeping each run's standard
 # output, standard error and exit status; in the other, poc builds it for
-# vax-dec-vms with rtl/vax on the import path, and its .mar files and
+# vax-dec-vms with rtl/vax and rtl/common on the import path, and its .mar files and
 # build procedure are renamed after the line's place in the list
 # (P001_<MODULE>.MAR, P001.COM), so that every program goes to the guest
 # at once. There one procedure, SUITE.COM, assembles poc's runtime, then
@@ -150,7 +150,7 @@ while read -r id line; do
     v=$work/vax/$vid$subdir
     top=$(sed -n 's/^[[:space:]]*MODULE[[:space:]]*\([A-Za-z0-9_]*\).*/\1/p' "$v/$main" | head -1)
     # shellcheck disable=SC2086
-    if ! (cd "$v" && poc $options -target vax-dec-vms -vax-$way -import-path "$ROOT/rtl/vax" -build "$main") >"$work/vax/$vid.build" 2>&1 \
+    if ! (cd "$v" && poc $options -target vax-dec-vms -vax-$way -import-path "$ROOT/rtl/vax" -import-path "$ROOT/rtl/common" -build "$main") >"$work/vax/$vid.build" 2>&1 \
        || [ ! -f "$v/$top.com" ]; then
       echo "VAX build failed" >"$work/$vid.vax.failed"
       continue
@@ -287,7 +287,7 @@ want() {
 # name in capitals, cut to 15 characters and padded to them, has its
 # routine and line masked (a sed script, one expression a module)
 runtime_lines=$work/runtime-lines.sed
-for runtime_module in "$ROOT"/rtl/vax/*.Mod; do
+for runtime_module in "$ROOT"/rtl/vax/*.Mod "$ROOT"/rtl/common/*.Mod; do
   runtime_module=$(basename "$runtime_module" .Mod | tr '[:lower:]' '[:upper:]' | cut -c1-15)
   printf 's/^%-15s .* xxxxxxxx  xxxxxxxx$/%-15s (a runtime routine)                    xxxxxxxx  xxxxxxxx/\n' \
     "$runtime_module" "$runtime_module"

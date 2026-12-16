@@ -175,7 +175,8 @@ on the BSDs their plain `clang` (19 on OpenBSD and FreeBSD, 21 on NetBSD).
   defaults, none above i686 (`doc/developer/32-bit-x86-cpu.md`).
 - Libraries (`src/driver/Libraries.Mod`): `poc -library`; the path is
   `-library-path`, `POC_LIBRARY_PATH`, `<poc's dir>/../lib/poc`. `make`
-  builds `rtl/llvm` as `poc-rtl`; the bootstrap stages compile it from
+  builds `rtl/llvm` and `rtl/common` (pure Oberon, every target's) as
+  `poc-rtl`; the bootstrap stages compile it from
   source. A library from another poc version is refused.
   `-no-shared-library` makes only the archive (`no-shared` in the
   manifest), which a library with a shared object cannot need, and which

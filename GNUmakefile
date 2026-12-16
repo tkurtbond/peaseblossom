@@ -28,7 +28,10 @@ VAX_VMS_SRCS := $(wildcard src/back/vax/vms/*.Mod)
 # on every make (it rewrites the file only when the commit or the tree's state
 # changed, so only then is poc rebuilt)
 BUILD_INFO := $(BUILD_DIR)/gen/BuildInfo.Mod
-RTL_SRCS := $(wildcard rtl/llvm/*.Mod)
+# Library item 9: rtl/common, plain Oberon every target shares (FileNames),
+# goes into each target's runtime library with that target's own modules
+COMMON_RTL_SRCS := $(sort $(wildcard rtl/common/*.Mod))
+RTL_SRCS := $(wildcard rtl/llvm/*.Mod) $(COMMON_RTL_SRCS)
 # Phase 12 step 5a: the C part of an rtl module, compiled with it by poc, and
 # the headers it includes (valgrind.h, for Coroutines.c)
 RTL_C_SRCS := $(wildcard rtl/llvm/*.c) $(wildcard rtl/llvm/*.h)
@@ -261,7 +264,8 @@ check-lto: build
 # against the .sym files Stage 1 leaves in build/stage1/obj, under -OC, the
 # size model poc is built with, by the Stage 1 poc (which, unlike voc's build,
 # needs no LD_LIBRARY_PATH on the BSDs). rtl/llvm is the runtime, which needs
-# SYSTEM.ADDRESS and external procedures, and is not checked. The modules of
+# SYSTEM.ADDRESS and external procedures, and is not checked; rtl/common,
+# plain Oberon for every target, is (library item 9). The modules of
 # src/back/vax/vms, for poc built for VMS, are checked for the VAX, against
 # rtl/vax's RecordFiles, LineOutput and Platform, and the front end's
 # Diagnostics ("Ongoing implementation enhancements" 18), compiled for it
@@ -269,7 +273,7 @@ check-lto: build
 # installed POCRTL, which a host need not have.
 check-strict: $(STAGE1_BIN)
 	@status=0; \
-	for f in $(SRCS) $(NO_LLVM_SRCS); do \
+	for f in $(SRCS) $(NO_LLVM_SRCS) $(COMMON_RTL_SRCS); do \
 	  out=$$($(STAGE1_BIN) -OC -strict -import-path $(BUILD_DIR)/stage1/obj -check $$f 2>&1); \
 	  if [ "$$out" != "semantic OK" ]; then \
 	    echo "$$out"; echo "check-strict: $$f uses more than Oberon2.pdf"; status=1; \
@@ -298,7 +302,7 @@ check-strict: $(STAGE1_BIN)
 # unnoticed (Phase 15's constants in VaxCodeGenerator, the unsigned types'
 # in ConstantEvaluator), so checked here: Poc.Mod and all it imports
 # compiled to LLVM IR under -O2 by the Stage 1 poc, in a directory of
-# their own, then every module of src/ checked against the .sym files that
+# their own, then every module of src/ and rtl/common checked against the .sym files that
 # leaves.
 CHECK_O2_DIR := $(BUILD_DIR)/check-o2
 check-o2: $(STAGE1_BIN) $(BUILD_INFO)
@@ -311,7 +315,7 @@ check-o2: $(STAGE1_BIN) $(BUILD_INFO)
 	  -import-path $(abspath $(BUILD_DIR)/gen) -emit-llvm-ir $(abspath src/driver/Poc.Mod) 2>&1) || status=1; \
 	if [ $$status != 0 ]; then echo "$$out"; fi; \
 	if [ $$status = 0 ]; then \
-	  for f in $(SRCS) $(NO_LLVM_SRCS); do \
+	  for f in $(SRCS) $(NO_LLVM_SRCS) $(COMMON_RTL_SRCS); do \
 	    out=$$($(STAGE1_BIN) -O2 -import-path $(CHECK_O2_DIR) -check $$f 2>&1); \
 	    if [ "$$out" != "semantic OK" ]; then echo "$$out"; status=1; fi; \
 	  done; \
@@ -654,7 +658,7 @@ VAXKITDIR ?= $(DATADIR)/peaseblossom/vax
 VAXDOCDIR ?= $(PREFIX)/share/doc/peaseblossom-vax
 VAX_LIB := $(STAGE2_LIB)/vax-dec-vms
 VAX_LIBRARIES := POCRTL VMSDEF VMSLIB
-VAX_RTL_SRCS := $(sort $(wildcard rtl/vax/*.Mod)) rtl/vax/PocRtl.mar rtl/vax/CoroutineSwitch.mar
+VAX_RTL_SRCS := $(sort $(wildcard rtl/vax/*.Mod)) $(COMMON_RTL_SRCS) rtl/vax/PocRtl.mar rtl/vax/CoroutineSwitch.mar
 VMSDEF_SRCS := $(sort $(wildcard rtl/vax/vms/*.Mod))
 VMSLIB_SRCS := $(sort $(wildcard rtl/vax/vmslib/*.Mod))
 INSTALL_VAX_LIBS := $(foreach m,O2 OC,$(foreach l,$(VAX_LIBRARIES),$(VAX_LIB)/$(m)/$(l).library))

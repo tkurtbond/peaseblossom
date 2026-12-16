@@ -7,7 +7,9 @@ vax-dec-vms -import-path <this directory> -build ...` compiling the ones
 it imports with it, or in the library `POCRTL` (Phase 17 step 1,
 section 18), made by `poc -target vax-dec-vms -link
 'SYS$SYSTEM:SYS.STB/SELECTIVE_SEARCH' -library POCRTL rtl/vax/*.Mod
-rtl/vax/PocRtl.mar rtl/vax/CoroutineSwitch.mar`. Which of `rtl/llvm`'s modules are to
+rtl/common/*.Mod rtl/vax/PocRtl.mar rtl/vax/CoroutineSwitch.mar`, with
+`rtl/common`'s modules, which every target shares (its `README.md`); a
+program built from source puts `rtl/common` on its import path too. Which of `rtl/llvm`'s modules are to
 come, and what each needs, is in `doc/research/vms-module-inventory.md`.
 
 - `PocRtl.mar`, MACRO-32, which a program poc builds for `vax-dec-vms`

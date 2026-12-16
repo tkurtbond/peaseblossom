@@ -117,6 +117,11 @@ MODULE FileNamesUse;
     Line(syntax, "MakePath", dir, name, "", 2, FileNames.MakePath(syntax, dir, name, result))
   END MakePath;
 
+  PROCEDURE RelativeName(syntax: INTEGER; path, dir: ARRAY OF CHAR);
+  BEGIN
+    Line(syntax, "RelativeName", path, dir, "", 2, FileNames.RelativeName(syntax, path, dir, result))
+  END RelativeName;
+
   PROCEDURE Compose(syntax: INTEGER; dir, base, ext: ARRAY OF CHAR);
   BEGIN
     Line(syntax, "Compose", dir, base, ext, 3, FileNames.Compose(syntax, dir, base, ext, result))
@@ -187,6 +192,10 @@ MODULE FileNamesUse;
     Merge(U, "f.", "/a/x.c");
     MakePath(U, "a/b", "c.d"); MakePath(U, "a/b/", "c"); MakePath(U, "", "c"); MakePath(U, "a", "/x");
     MakePath(U, "/", "x");
+    RelativeName(U, "/a/b/c/f.c", "/a/b"); RelativeName(U, "/a/b/c/f.c", "/a/b/");
+    RelativeName(U, "/a/b", "/a/b"); RelativeName(U, "/a/bc/f", "/a/b"); RelativeName(U, "/x/f", "/a");
+    RelativeName(U, "/x", "/"); RelativeName(U, "a/b", ""); RelativeName(U, "a/b", "a");
+    RelativeName(U, "a/b", "/a");
     Compose(U, "a", "x", ".c"); Compose(U, "a", "x", ""); Compose(U, "a", "x", ".");
     Compose(U, "a", "", ".c"); Compose(U, "a", "x.y", ".c"); Compose(U, "a", "x", "c");
     Compose(U, "a", "x", ".c/d"); Compose(U, "a", "b/x", ".c");
@@ -222,6 +231,9 @@ MODULE FileNamesUse;
     Merge(W, "C:a\f", "D:\x\"); Merge(W, "f", "c:\x\y.c"); Merge(W, "\\s\sh\f", "C:\x\");
     MakePath(W, "C:", "x"); MakePath(W, "C:\a", "x"); MakePath(W, "C:\a/", "x"); MakePath(W, "C:\a", "\x");
     MakePath(W, "C:\a", "D:x"); MakePath(W, "C:\a", "c:x");
+    RelativeName(W, "C:\a\b\f.c", "C:\a"); RelativeName(W, "c:\A\b", "C:\a\");
+    RelativeName(W, "C:\x\f", "C:\a"); RelativeName(W, "D:\x\f", "C:\a");
+    RelativeName(W, "\\srv\sh\a\f", "\\srv\sh\a"); RelativeName(W, "C:x", "C:\a");
     Compose(W, "C:\a", "x", ".c"); Compose(W, "C:\a", "x", ".c\d");
     ReplaceExtension(W, "C:\a\x.c", ".obj");
     SubDirectory(W, "C:", "c"); SubDirectory(W, "C:\a", "c"); SubDirectory(W, "C:\a", "CON");
@@ -277,6 +289,12 @@ MODULE FileNamesUse;
     MakePath(V, "", "X.C"); MakePath(V, "DUA1:[A]F.C", "X"); MakePath(V, "ROOT:[A.]", "[.B]X");
     MakePath(V, "ROOT:[A.]", "[-]X"); MakePath(V, "DUA1:[A]", "[B]X");
     MakePath(V, "DUA1:[A]", "DUA0:F.C"); MakePath(V, "DUA1:[A]", "NODE::F");
+    RelativeName(V, "DUA1:[A.B.C]F.C;3", "DUA1:[A]"); RelativeName(V, "DUA1:[A]F.C", "DUA1:[A]");
+    RelativeName(V, "dua1:[a.b]F.C", "DUA1:[A]"); RelativeName(V, "DUA1:[X]F", "DUA1:[A]");
+    RelativeName(V, "DUA0:[X]F", "DUA1:[A]"); RelativeName(V, "DUA1:[AB]F", "DUA1:[A]");
+    RelativeName(V, "DUA1:[A.B]F", "DUA1:[000000]"); RelativeName(V, "DUA1:[000000.A]F", "DUA1:[A]");
+    RelativeName(V, "[.A.B]F", "[.A]"); RelativeName(V, "DUA1:[A.B]F", "DUA1:[A]X.Y");
+    RelativeName(V, "NODE::DUA1:[A]F", "NODE::DUA1:[A]");
     Compose(V, "DUA1:[A]", "F", ".C"); Compose(V, "DUA1:[A]", "F", ""); Compose(V, "DUA1:[A]", "F", ".");
     Compose(V, "DUA1:[A]", "F.D", ".C"); Compose(V, "DUA1:[A]", "", ".C"); Compose(V, "DUA1:[A]", "F", ".C;3");
     ReplaceExtension(V, "DUA1:[A]F.C;3", ".OBJ"); ReplaceExtension(V, "FOO.BAR.3", ".OBJ");

@@ -3158,7 +3158,7 @@ image found through the logical name `SHRLIB`:
   `==` and an `.ENTRY`, which MACRO makes global (MACRO 5.4, section
   3.3), read back from the files (`ReadGlobalSymbols`). Every library but
   `POCRTL` needs `POCRTL`, made by `poc -target vax-dec-vms -library
-  POCRTL rtl/vax/*.Mod rtl/vax/PocRtl.mar`: its code calls `POC_TRAP` and
+  POCRTL rtl/vax/*.Mod rtl/common/*.Mod rtl/vax/PocRtl.mar`: its code calls `POC_TRAP` and
   the runtime's other routines, which a shareable image cannot leave
   undefined. Fixture `vax-library`: `POCRTL`, and `VAXLIB` of three
   dependent modules (a type-bound procedure, an exported variable, `NEW`),

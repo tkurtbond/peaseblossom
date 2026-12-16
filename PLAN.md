@@ -1074,8 +1074,10 @@ Those done while Phase 15 was current, 1 and 2, are in
       relative name on the defaults' drive is appended: `C:b` with
       `C:\a\` gives `C:\a\b`), `MakePath`, `Compose`,
       `ReplaceExtension`, `SubDirectory`, `DirectoryFile`/`AsDirectory`,
-      `ParentDirectory` (survey 5.2, 5.3). One fixture tests all three
-      syntaxes on the four hosts.
+      `ParentDirectory`, `RelativeName` (survey 5.2, 5.3). One fixture
+      tests all three syntaxes on the four hosts. Built 2026-12-15 on
+      the `filenames` branch: `rtl/common/FileNames.Mod`, in `poc-rtl`
+      and `POCRTL`; fixture `llvm-file-names`, also in the VAX suite.
     - Then `Directories` gains `syntax`, the host forms and `FullName`,
       and `src/` moves to them (survey 5.5, steps 2-3).
     - Then the listing (survey 5.7): `OpenListing` (on VMS the newest

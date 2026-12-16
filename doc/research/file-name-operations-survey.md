@@ -1574,11 +1574,19 @@ when `path` does not split or the part does not fit.
   RMS resolves `-` from the text (Common Lisp's `:back`). On Unix it is
   `:back` where the kernel does `:up`, so it can differ across a symbolic
   link. It is only for names poc builds, not for names the user gives.
-- `RelativeName(syntax, path, defaults, VAR result): BOOLEAN`: Common Lisp
-  `enough-namestring`, with its invariant `Merge(result, defaults)` = `path`
-  (UIOP `enough-pathname`, Emacs `file-relative-name`, Python `relpath`).
-  It drops the node and device when they match. For shorter names in
-  messages. Low priority.
+- `RelativeName(syntax, path, dir, VAR result): BOOLEAN`: Common Lisp
+  `enough-namestring` (UIOP `enough-pathname`, Emacs `file-relative-name`,
+  Python `relpath`), for shorter names in messages. Built 2026-12-15 with
+  `dir` a directory, as `MakePath`'s first argument, so its invariant is
+  `MakePath(dir, result)` = `path`. A `path` inside `dir` (`IsInDirectory`)
+  gives what follows `dir`'s directory, a VMS one made relative:
+  `/a/b/c/f.c` in `/a/b` gives `c/f.c`, `DUA1:[A.B.C]F.C;3` in `DUA1:[A]`
+  gives `[.B.C]F.C;3`, and `dir` itself gives "". Otherwise the node and
+  device are dropped when they are `dir`'s and `path`'s directory is rooted
+  (`C:\x\f` in `C:\a` gives `\x\f`, `DUA1:[X]F` in `DUA1:[A]` gives
+  `[X]F`), or `path` is returned as it is. Like `enough-namestring` and
+  unlike `relpath`, it never writes `..` or `[-]`. As in `MakePath`, a VMS
+  `dir` with a name is refused.
 
 **System-dependent** (in `Directories` only, as today):
 
@@ -1659,7 +1667,7 @@ when `path` does not split or the part does not fit.
    `SubDirectory` fixing `ModelDirectory`/`OwnerFor` for VMS.
 3. `IsInDirectory`, `SameName`, `IsValidName` (folding section 15's
    39-character check into it), `DefaultDirectory`, then `FullName` on
-   both targets. `RelativeName` last, if wanted.
+   both targets. `RelativeName` last (built 2026-12-15).
 4. The listing (5.7) in `rtl/llvm`, `rtl/vax` and `rtl/voc`. Then
    `Poc.ModuleNameIgnoringCase` and `Libraries.OtherTargets` drop the
    shell: library item 9.
