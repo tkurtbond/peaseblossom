@@ -65,9 +65,10 @@ MODULE GarbageCollectedHeap;
      nothing - slow, but exact.
 
      THE POLICY. A collection runs when neither the free list nor a bump
-     pointer can supply a request. If it leaves less than half of the
-     block area free, the heap grows by one chunk big enough to make the
-     block area twice the live data (GrowAfterCollection), or, when the
+     pointer can supply a request. If it leaves the block area smaller
+     than twice the live data (the growth factor, 200 per cent by
+     default: SetGrowthFactor), the heap grows by one chunk big enough to
+     make it so (GrowAfterCollection), or, when the
      ceiling (SetHeapLimit) or calloc refuses that, by as much as they
      allow (GrowBy); if the request is still unsatisfied, by a chunk that
      holds it. At the ceiling, a collection that leaves under 2% of the
@@ -149,6 +150,7 @@ MODULE GarbageCollectedHeap;
        "Ongoing implementation enhancements", 16 *)
     defaultFutileFreePercent = 2;
     defaultFutileInARow = 5;
+    defaultGrowthPercent = 200;
     maxChunkBytes = 268435456; (* 2^28; keeps a whole free block's size * sizeUnit in range too *)
     defaultHeapLimit = 1073741824;
     defaultMarkStackEntries = 16384;
@@ -198,6 +200,9 @@ MODULE GarbageCollectedHeap;
     (* the futile collections in a row (CollectAndTake), and the rule's
        settings (SetFutileCollectionLimit); futileFreePercent 0 is off *)
     futileCount, futileFreePercent, futileInARow: LONGINT;
+    (* the block area a collection aims for, per cent of the live data
+       (GrowAfterCollection, SetGrowthFactor) *)
+    growthPercent: SYSTEM.ADDRESS;
     liveBytesAtLastCollection: SYSTEM.ADDRESS;
     liveBytesAccumulator: SYSTEM.ADDRESS;
     (* FINALIZATION above: calloc'd tables of entries of two words each,
@@ -861,15 +866,25 @@ MODULE GarbageCollectedHeap;
     END
   END GrowBy;
 
-  (* After a collection: if less than half of the block area is free,
-     enough chunks to make the block area twice the live data, or as near
-     it as the ceiling and calloc allow (GrowBy). Nothing if every chunk is
-     refused: the collection may still have freed enough. *)
+  (* After a collection: if the block area is smaller than growthPercent
+     per cent of the live data (twice it by default), enough chunks to
+     make it so, or as near it as the ceiling and calloc allow (GrowBy).
+     Nothing if every chunk is refused: the collection may still have
+     freed enough. *)
   PROCEDURE GrowAfterCollection;
+    VAR target: SYSTEM.ADDRESS;
   BEGIN
-    IF blockAreaBytes - liveBytesAtLastCollection < blockAreaBytes DIV 2 THEN
-      GrowBy(2 * liveBytesAtLastCollection - blockAreaBytes)
-    END
+    (* the live data times growthPercent DIV 100, or the ceiling if
+       that is more, without overflow on a 32-bit machine: below the
+       ceiling the product is under heapLimit - growthPercent, and the
+       remainder's part under growthPercent *)
+    IF liveBytesAtLastCollection DIV 100 >= heapLimit DIV growthPercent THEN
+      target := heapLimit
+    ELSE
+      target := liveBytesAtLastCollection DIV 100 * growthPercent
+        + liveBytesAtLastCollection MOD 100 * growthPercent DIV 100
+    END;
+    IF target > blockAreaBytes THEN GrowBy(target - blockAreaBytes) END
   END GrowAfterCollection;
 
   (* A collection, a larger heap if it is wanted, and a block of need
@@ -1049,6 +1064,21 @@ MODULE GarbageCollectedHeap;
     IF (bytes >= 1024) & (bytes <= maxChunkBytes) THEN chunkBytes := bytes END
   END SetChunkSize;
 
+  (* How much room a collection leaves: after one, the heap grows until
+     the block area is percent per cent of the live data, if it is
+     smaller. The default is 200, twice the live data; a smaller factor
+     holds less memory and collects more often (at 150 a collection
+     leaves room for half the live data, at 200 for all of it, so
+     collections come twice as often). Values outside 125..1000 leave the
+     setting as it was. Takes effect at the next collection. (PLAN.md,
+     "Ongoing implementation enhancements", 28.) *)
+  PROCEDURE SetGrowthFactor*(percent: LONGINT);
+  BEGIN
+    IF (percent >= 125) & (percent <= 1000) THEN
+      growthPercent := SYSTEM.VAL(SYSTEM.ADDRESS, percent)
+    END
+  END SetGrowthFactor;
+
   (* When Allocate gives up on a heap at its ceiling: after inARow
      collections in a row that it started, each leaving less than
      freePercent per cent of the block area free with the heap unable to
@@ -1197,5 +1227,6 @@ BEGIN
   chunkBytes := defaultChunkBytes;
   markStackCapacity := defaultMarkStackEntries;
   futileFreePercent := defaultFutileFreePercent;
-  futileInARow := defaultFutileInARow
+  futileInARow := defaultFutileInARow;
+  growthPercent := defaultGrowthPercent
 END GarbageCollectedHeap.

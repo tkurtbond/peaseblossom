@@ -1812,22 +1812,8 @@ Those done while Phase 18 was current, 5-7, are in
       `cpuid` at startup) - doubles that code, GNU `ifunc` is not on
       OpenBSD so poc would dispatch itself, and it pays only for one
       binary shipped to old and new CPUs alike.
-28. A setting for the collector's growth factor (found by poroff's
-    Phase 14.3, the user, 2026-12-15) [open]: after a collection,
-    `GrowAfterCollection` grows the heap until its block area is twice
-    the live data. That headroom is most of the memory poroff takes
-    beyond the C reference's: over poroff's corpus, on atla, its tools
-    took 1.44 times the reference's peak resident memory. troff set
-    heirloom-doctools' `doc/troff` in TeX Gyre with 6.8 MB of live data,
-    a 16.7 MB heap and 19.4 MB resident, where the C took 10.7 MB. The
-    proposal: `GarbageCollectedHeap.SetGrowthFactor(percent)`, beside
-    `SetChunkSize` and `SetHeapLimit`, giving the block area after a
-    collection as a percentage of the live data (200 by default, as
-    now; at least, say, 125). A program that cares more about memory
-    than time (poroff's troff, a VMS process with a small quota) could
-    take 150 and pay in more collections. Not measured: what 150 would
-    cost poroff in time and save in memory; try it on poroff's corpus
-    with `tools/timecorpus` and `tools/memcorpus` once it exists.
+28. A setting for the collector's growth factor [done]:
+    `doc/history/ongoing-work.md`.
 
 ## Open design questions
 

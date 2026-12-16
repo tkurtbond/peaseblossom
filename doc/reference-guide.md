@@ -1921,9 +1921,10 @@ falls back to re-tracing every marked block until a pass overflows
 nothing - slow, but exact.
 
 THE POLICY. A collection runs when neither the free list nor a bump
-pointer can supply a request. If it leaves less than half of the
-block area free, the heap grows by one chunk big enough to make the
-block area twice the live data (GrowAfterCollection), or, when the
+pointer can supply a request. If it leaves the block area smaller
+than twice the live data (the growth factor, 200 per cent by
+default: SetGrowthFactor), the heap grows by one chunk big enough to
+make it so (GrowAfterCollection), or, when the
 ceiling (SetHeapLimit) or calloc refuses that, by as much as they
 allow (GrowBy); if the request is still unsatisfied, by a chunk that
 holds it. At the ceiling, a collection that leaves under 2% of the
@@ -2058,6 +2059,16 @@ MODULE GarbageCollectedHeap;
   (* The size the heap grows by (a bigger request gets a chunk of its
      own size). Takes effect for the next chunk. *)
   PROCEDURE SetChunkSize*(bytes: SYSTEM.ADDRESS);
+
+  (* How much room a collection leaves: after one, the heap grows until
+     the block area is percent per cent of the live data, if it is
+     smaller. The default is 200, twice the live data; a smaller factor
+     holds less memory and collects more often (at 150 a collection
+     leaves room for half the live data, at 200 for all of it, so
+     collections come twice as often). Values outside 125..1000 leave the
+     setting as it was. Takes effect at the next collection. (PLAN.md,
+     "Ongoing implementation enhancements", 28.) *)
+  PROCEDURE SetGrowthFactor*(percent: LONGINT);
 
   (* When Allocate gives up on a heap at its ceiling: after inARow
      collections in a row that it started, each leaving less than

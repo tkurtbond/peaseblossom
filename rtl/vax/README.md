@@ -153,7 +153,8 @@ come, and what each needs, is in `doc/research/vms-module-inventory.md`.
   section 13.2). A failure stops the program, as `Files`' does; a File is not
   finalized, RMS closing it when the image exits.
 - `GarbageCollectedHeap.Mod` (`Allocate`, `Collect`, `SetStackBase`,
-  `SetHeapLimit`, `SetChunkSize`, `SetMarkStackCapacity`,
+  `SetHeapLimit`, `SetChunkSize`, `SetGrowthFactor`,
+  `SetFutileCollectionLimit`, `SetMarkStackCapacity`,
   `CollectionCount`, `HeapBytes`, `LiveBytes`, `IsAllocated`,
   `RegisterFinalizer`, `FinalizeAll`): `rtl/llvm`'s collector, which
   `NEW` allocates from; `-build` adds it to a program that calls `NEW`.

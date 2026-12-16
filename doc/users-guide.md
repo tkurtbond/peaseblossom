@@ -1065,6 +1065,16 @@ nearly all its time collecting, for minutes, before stopping all the same.
 `GarbageCollectedHeap.SetFutileCollectionLimit(freePercent, inARow)` sets
 the two numbers; `SetFutileCollectionLimit(0, 5)` turns the rule off.
 
+**How much the heap holds.** After each collection the heap grows until
+it is about twice the live data, what the program can still reach, so
+that half of it is free for new records. A program that would rather hold
+less memory and collect more often can give a smaller factor:
+`GarbageCollectedHeap.SetGrowthFactor(150)` makes the heap about one and a
+half times the live data, leaving room for half as many new records after
+each collection, so that collections come about twice as often. A larger factor
+(up to 1000 per cent) collects less often in more memory. Values below
+125 or above 1000 change nothing.
+
 ## 11. Coroutines
 
 A coroutine is a procedure running on a stack of its own, which can stop

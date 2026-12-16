@@ -1,0 +1,24 @@
+== -O2 case 0
+heap within 200..250 per cent of the live data
+exit=0
+== -O2 case 1
+heap within 150..187 per cent of the live data
+exit=0
+== -O2 case 2
+heap within 150..187 per cent of the live data
+exit=0
+== -O2 case 3
+heap within 400..500 per cent of the live data
+exit=0
+== -OC case 0
+heap within 200..250 per cent of the live data
+exit=0
+== -OC case 1
+heap within 150..187 per cent of the live data
+exit=0
+== -OC case 2
+heap within 150..187 per cent of the live data
+exit=0
+== -OC case 3
+heap within 400..500 per cent of the live data
+exit=0

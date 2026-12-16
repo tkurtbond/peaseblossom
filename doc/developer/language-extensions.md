@@ -258,7 +258,12 @@ has the full account; all probed against real voc 2026-09-19):
   changes the two numbers, and a `freePercent` of 0 turns the rule off; a
   `Collect` the program calls is never counted. Below its ceiling, the
   heap grows by as much as the ceiling leaves when the chunk it wants
-  does not fit (`llvm-gc-futile`). voc has neither. Only the *behavior* matches voc's; the exit statuses
+  does not fit (`llvm-gc-futile`). After a collection it grows until the
+  block area is twice the live data;
+  `GarbageCollectedHeap.SetGrowthFactor(percent)` (`PLAN.md`, item 28,
+  2026-12-15) sets that factor, 125 to 1000 per cent, so a program can
+  hold less memory for more frequent collections (`llvm-gc-growth`). voc
+  has none of these. Only the *behavior* matches voc's; the exit statuses
   are poc's own numbering (voc's Halt codes come out as 246 for NIL, 251
   for a failed guard, 249 for `WITH`).
 - **`&` and `OR` always short-circuit** (Appendix A requires it; poc kept

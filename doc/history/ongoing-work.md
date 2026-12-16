@@ -3236,3 +3236,32 @@ were current are in those phases' records, `doc/history/phases/`.
       power of two, and its collector grows the heap to twice the live
       data. In the LLVM back end what a module does not export gets
       internal linkage: at `-opt 2` poc's own text is 7.9% smaller."
+
+28. A setting for the collector's growth factor (found by poroff's
+    Phase 14.3, the user, 2026-12-15) [done]: after a collection,
+    `GrowAfterCollection` grows the heap until its block area is twice
+    the live data. That headroom is most of the memory poroff takes
+    beyond the C reference's: over poroff's corpus, on atla, its tools
+    took 1.44 times the reference's peak resident memory. troff set
+    heirloom-doctools' `doc/troff` in TeX Gyre with 6.8 MB of live data,
+    a 16.7 MB heap and 19.4 MB resident, where the C took 10.7 MB. The
+    proposal: `GarbageCollectedHeap.SetGrowthFactor(percent)`, beside
+    `SetChunkSize` and `SetHeapLimit`, giving the block area after a
+    collection as a percentage of the live data (200 by default, as
+    now; at least, say, 125). A program that cares more about memory
+    than time (poroff's troff, a VMS process with a small quota) could
+    take 150 and pay in more collections. Not measured: what 150 would
+    cost poroff in time and save in memory; try it on poroff's corpus
+    with `tools/timecorpus` and `tools/memcorpus` once it exists.
+
+    Built 2026-12-15: `GarbageCollectedHeap.SetGrowthFactor(percent)`
+    in both runtimes, 125..1000 per cent, other values leaving the
+    setting as it was, taking effect at the next collection.
+    `GrowAfterCollection` grows the block area to the live data times
+    the factor, computed as `live DIV 100 * percent + live MOD 100 *
+    percent DIV 100` so that it cannot overflow on a 32-bit machine.
+    Fixture `llvm-gc-growth` (also in the VAX suite): the heap after
+    20000 kept records stays within factor..1.25 factor of the live data
+    at the last collection, for 200, 150 and 400, and values out of
+    range leave 150. The trade-off on poroff's corpus is still to be
+    measured, in poroff.

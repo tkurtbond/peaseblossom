@@ -258,7 +258,8 @@ Every dereference is checked for NIL (exit 4). A `NEW` that fails traps
 out-of-memory hooks (`GarbageCollectedHeap.AddOutOfMemoryHook`, 16 at most:
 a 17th is exit 21), never leaving NIL (2026-11-30); at the heap's ceiling
 also after five collections in a row that each left under 2% free
-(`SetFutileCollectionLimit`, 2026-12-01). `&` and `OR` short-circuit. `NEW` pulls in
+(`SetFutileCollectionLimit`, 2026-12-01). After a collection the heap grows
+to twice the live data (`SetGrowthFactor`, 125..1000 per cent, 2026-12-15). `&` and `OR` short-circuit. `NEW` pulls in
 `GarbageCollectedHeap`/`ModuleTable` from the import path. Every variable
 starts at zero, locals included (Phase 11 D16, 2026-09-26).
 `GarbageCollectedHeap.RegisterFinalizer` (Phase 12 step 5c, voc's `Heap`'s):
