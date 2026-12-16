@@ -910,100 +910,85 @@ MODULE Poc;
     RETURN CAP(a[i]) = CAP(b[i])
   END SameIgnoringCase;
 
-  (* Adds to command the shell's listing of dir, after a line "=tag", unless
-     dir has a single quote or command has no room for it and the 80
-     characters that end it (a scratch file's name) *)
-  PROCEDURE AppendListing(VAR command: ARRAY OF CHAR; tag: CHAR; dir: ARRAY OF CHAR);
-    VAR i, n: INTEGER; part: ARRAY 2 * Libraries.pathLength OF CHAR;
+  (* In realName, the module's name as the directory dir's first file
+     spells it whose name, but for case, is name followed by the extension
+     the pass looks for: .owner (pass 0), .mod or .Mod (1), .sym (2).
+     FALSE when there is none, or dir cannot be listed. *)
+  PROCEDURE MatchInDirectory(dir, name: ARRAY OF CHAR; pass: INTEGER; VAR realName: ARRAY OF CHAR): BOOLEAN;
+    VAR
+      listing: Directories.Listing;
+      entry: ARRAY ModuleInterface.pathBufferLength OF CHAR;
+      stem: SyntaxTree.Ident;
+      kind, i, n, dot: INTEGER;
+      found: BOOLEAN;
   BEGIN
-    i := 0;
-    WHILE dir[i] # 0X DO
-      IF dir[i] = "'" THEN RETURN END;
-      INC(i)
+    found := FALSE;
+    IF Directories.OpenListing(listing, dir) THEN
+      WHILE ~found & Directories.NextEntry(listing, entry, kind) DO
+        n := 0; dot := -1;
+        WHILE entry[n] # 0X DO IF entry[n] = "." THEN dot := n END; INC(n) END;
+        IF (dot > 0) & (dot < LEN(stem)) THEN
+          FOR i := 0 TO dot - 1 DO stem[i] := entry[i] END;
+          stem[dot] := 0X;
+          IF SameIgnoringCase(stem, name) & IsModuleName(stem) THEN
+            CASE pass OF
+              0: found := (entry[dot + 1] = "o") & (entry[dot + 2] = "w") & (entry[dot + 3] = "n")
+                    & (entry[dot + 4] = "e") & (entry[dot + 5] = "r") & (entry[dot + 6] = 0X)
+            | 1: found := ((entry[dot + 1] = "m") OR (entry[dot + 1] = "M"))
+                    & (entry[dot + 2] = "o") & (entry[dot + 3] = "d") & (entry[dot + 4] = 0X)
+            | 2: found := (entry[dot + 1] = "s") & (entry[dot + 2] = "y")
+                    & (entry[dot + 3] = "m") & (entry[dot + 4] = 0X)
+            END;
+            IF found THEN COPY(stem, realName) END
+          END
+        END
+      END;
+      Directories.CloseListing(listing)
     END;
-    part := "echo '="; part[7] := tag; part[8] := 0X;
-    Strcat(part, "'; ls -1 '"); Strcat(part, dir); Strcat(part, "' 2>/dev/null; ");
-    i := 0; WHILE command[i] # 0X DO INC(i) END;
-    n := 0; WHILE part[n] # 0X DO INC(n) END;
-    IF i + n + 80 < LEN(command) THEN Strcat(command, part) END
-  END AppendListing;
+    RETURN found
+  END MatchInDirectory;
 
   (* In realName, the module's name as its files spell it, where it differs
      from name only in case (Unix; on VMS files ignore case anyway): from
      the first file, in the order ShowModule looks, whose name but for case
      is name followed by .owner in a library's tuple directory, else .mod or
      .Mod in the current directory or on the import path, else .sym in the
-     interface directory, the current one or on the import path. The shell
-     lists the directories, as Files cannot read one. FALSE when no file
-     matches. *)
+     interface directory, the current one or on the import path
+     (MatchInDirectory, through Directories' listing, library item 9 step
+     4). FALSE when no file matches. *)
   PROCEDURE ModuleNameIgnoringCase(name: ARRAY OF CHAR; VAR realName: ARRAY OF CHAR): BOOLEAN;
-    CONST passes = 3;
     VAR
-      command: ARRAY 16 * Libraries.pathLength OF CHAR;
-      scratch: ARRAY 64 OF CHAR;
       dir: Libraries.Path;
-      line: ARRAY ModuleInterface.pathBufferLength OF CHAR;
-      stem: SyntaxTree.Ident;
       library: Libraries.PathEntry;
       entry: ModuleInterface.SearchPathEntry;
-      f: Files.File; r: Files.Rider;
-      tag: CHAR;
-      pass, i, n, dot, status: INTEGER;
+      pass, n: INTEGER;
       found: BOOLEAN;
   BEGIN
-    command := "{ ";
+    found := FALSE;
     library := Libraries.FirstPathEntry();
-    WHILE library # NIL DO
+    WHILE ~found & (library # NIL) DO
       Libraries.TupleDirectory(library.dir, dir);
-      AppendListing(command, "L", dir);
+      found := MatchInDirectory(dir, name, 0, realName);
       n := 0; WHILE dir[n] # 0X DO INC(n) END;
-      IF (n > 2) & (dir[n - 2] = "-") & (dir[n - 1] = "g") THEN (* -g: <model>-g, then <model> *)
-        dir[n - 2] := 0X; AppendListing(command, "L", dir)
+      IF ~found & (n > 2) & (dir[n - 2] = "-") & (dir[n - 1] = "g") THEN (* -g: <model>-g, then <model> *)
+        dir[n - 2] := 0X; found := MatchInDirectory(dir, name, 0, realName)
       END;
       library := library.next
     END;
-    ModuleInterface.GetInterfaceDir(dir);
-    IF dir[0] # 0X THEN AppendListing(command, "I", dir) END;
-    AppendListing(command, "P", ".");
-    entry := ModuleInterface.FirstSearchPathEntry();
-    WHILE entry # NIL DO AppendListing(command, "P", entry.dir); entry := entry.next END;
-    Libraries.ScratchFile("modules", scratch);
-    Strcat(command, "} >"); Strcat(command, scratch);
-    Diagnostics.ReportCommand(command); status := Platform.System(command);
-    found := FALSE;
-    f := Files.Old(scratch);
-    IF f # NIL THEN
-      pass := 0;
-      WHILE ~found & (pass < passes) DO
-        Files.Set(r, f, 0); tag := 0X;
-        REPEAT
-          Files.ReadLine(r, line);
-          IF line[0] = "=" THEN tag := line[1]
-          ELSIF line[0] # 0X THEN
-            n := 0; dot := -1;
-            WHILE line[n] # 0X DO IF line[n] = "." THEN dot := n END; INC(n) END;
-            IF (dot > 0) & (dot < LEN(stem)) THEN
-              FOR i := 0 TO dot - 1 DO stem[i] := line[i] END;
-              stem[dot] := 0X;
-              IF SameIgnoringCase(stem, name) & IsModuleName(stem) THEN
-                CASE pass OF
-                  0: found := (tag = "L") & (line[dot + 1] = "o") & (line[dot + 2] = "w") & (line[dot + 3] = "n")
-                        & (line[dot + 4] = "e") & (line[dot + 5] = "r") & (line[dot + 6] = 0X)
-                | 1: found := (tag = "P") & ((line[dot + 1] = "m") OR (line[dot + 1] = "M"))
-                        & (line[dot + 2] = "o") & (line[dot + 3] = "d") & (line[dot + 4] = 0X)
-                | 2: found := ((tag = "I") OR (tag = "P")) & (line[dot + 1] = "s") & (line[dot + 2] = "y")
-                        & (line[dot + 3] = "m") & (line[dot + 4] = 0X)
-                END;
-                IF found THEN COPY(stem, realName) END
-              END
-            END
-          END
-        UNTIL found OR r.eof;
-        INC(pass)
+    pass := 1;
+    WHILE ~found & (pass <= 2) DO
+      IF pass = 2 THEN
+        ModuleInterface.GetInterfaceDir(dir);
+        IF dir[0] # 0X THEN found := MatchInDirectory(dir, name, pass, realName) END
       END;
-      Files.Close(f)
+      IF ~found THEN found := MatchInDirectory(".", name, pass, realName) END;
+      entry := ModuleInterface.FirstSearchPathEntry();
+      WHILE ~found & (entry # NIL) DO
+        found := MatchInDirectory(entry.dir, name, pass, realName);
+        entry := entry.next
+      END;
+      INC(pass)
     END;
-    status := Platform.Unlink(scratch);
     RETURN found
   END ModuleNameIgnoringCase;
 

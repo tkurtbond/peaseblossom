@@ -1,3 +1,49 @@
+;; Changed by Claude, 2026-12-16, for library item 9 step 4 (the
+;; listing), for the user's review; the earlier reviews follow, still
+;; true but where this says. What changed:
+;; - The module's key (.IDENT, POC_K1_) is another, its interface having
+;;   the listing: the constants regular, directory, link and other, the
+;;   record Listing and five procedures. It names FILENAMES_PARTS_
+;;   (FileNames.Parts' descriptor, for Open's local parts).
+;; - Two string constants in POC_CONST, "*.*" and "*.*;*", Open's
+;;   endings, and Listing's type descriptor (524 bytes: context, state,
+;;   patternLength, allVersions, pending, failed, pattern and found of
+;;   256 each).
+;; - NextFile: status is a SYSTEM.INT32 now (it was an INTEGER, a word
+;;   under -O2, too narrow for an RMS status), so its frame is 4 bytes
+;;   larger, the locals' offsets shift by 4, and POC_FIND_FILE's and
+;;   POC_FIND_FILE_END's results are stored with MOVL, not MOVW, cleared
+;;   with CLRL; BLBC still tests the low bit. Nothing else differs.
+;; - CloseListing: CALLG POC_FIND_FILE_END on the context when it is not
+;;   0; then context 0, state closed (CLRW 4(R0)), pending FALSE.
+;; - Open (local): CloseListing; failed and allVersions FALSE;
+;;   FileNames.Split, FALSE if it fails; a name part makes the pattern
+;;   FileNames.AsDirectory's (FALSE if it fails); an extension or a
+;;   version alone gives FALSE; else dir copied, FALSE past 255
+;;   characters; the ending appended, FALSE past 255 (each index
+;;   checked, trap 2); then CALLG POC_FIND_FILE with the pattern, its
+;;   length by value, the context, found and 255. An odd status makes
+;;   the entry pending and the listing open; RMS$_FNF (98962) or
+;;   RMS$_NMF (99018), compared as longwords (CMPL), ends the search
+;;   (POC_FIND_FILE_END, context 0) with the listing ended, and TRUE;
+;;   any other status closes it and gives FALSE.
+;; - OpenListing calls Open with "*.*"; OpenListingAllVersions with
+;;   "*.*;*", then sets allVersions (MOVB #1, 8(R0)).
+;; - NextEntry: failed and FALSE for a name of length 0; name[0] := 0X;
+;;   then the loop: FALSE unless open; without a pending entry,
+;;   POC_FIND_FILE, and an even status ends the search (failed unless
+;;   RMS$_NMF, CMPL #99018) and gives FALSE. The found name is scanned to
+;;   its first blank: after the last ":", "]" or ">" (EndsDirectory) the
+;;   name starts; its first "." and the ";" are kept. .DIR with ";1"
+;;   (CMPB #68, #73, #82, #49) is a directory, anything else regular;
+;;   without allVersions the version is left off. A name that fits is
+;;   copied with a 0X and TRUE; one that does not sets failed and the
+;;   loop takes the next.
+;; - ListingFailed returns failed (byte 10).
+;; - Labels and line numbers after the new procedures are renumbered.
+;; - vax-directory-listing runs these on the guest, both models and both
+;;   ways (its guest-run.expected).
+;;
 ;; Changed by Claude, 2026-12-16, for library item 9 step 3 (FullName
 ;; and DefaultDirectory), for the user's review; the earlier reviews
 ;; follow, still true but where this says. What changed:
@@ -141,7 +187,7 @@
 ;;   POC_K1_ symbol named here, is another; nothing else differs.
 ; Directories, written by poc (doc/developer/vax-macro32-backend.md)
 	.TITLE	DIRECTORIES
-	.IDENT	/3e7c6a53f3760ade/
+	.IDENT	/3ee15b4674567086/
 	.PSECT	POC_CODE,  PIC,SHR,NOWRT,EXE,LONG
 	.PSECT	POC_CONST, PIC,SHR,NOWRT,NOEXE,QUAD
 	.PSECT	POC_DATA,  NOPIC,NOSHR,WRT,NOEXE,QUAD
@@ -192,6 +238,7 @@ DIRECTORIES_GIVEN_KUTJQGFB:
 	.EXTERNAL	FILENAMES_PARENTDIRECT_OVRSFMG8
 	.EXTERNAL	POC_FIND_FILE
 	.EXTERNAL	POC_FIND_FILE_END
+	.EXTERNAL	FILENAMES_PARTS_5VMSL3ID
 	.EXTERNAL	POC_PARSE
 	.EXTERNAL	POC_CREATE_DIRECTORY
 	.EXTERNAL	PLATFORM_INIT
@@ -205,6 +252,15 @@ DIRECTORIES_GIVEN_KUTJQGFB:
 L_MODULE_NAME:
 	.ASCIC	/Directories/
 
+; its string constants
+	.PSECT	POC_CONST
+L_STR_1:
+	.ASCII	/*.*/
+	.BYTE	0
+L_STR_2:
+	.ASCII	/*.*;*/
+	.BYTE	0
+
 ; its type descriptors (section 14, item 4): size, extension level,
 ; pointer count, base types, pointer offsets
 	.PSECT	POC_ADDR,  PIC,NOSHR,NOWRT,NOEXE,LONG
@@ -215,13 +271,20 @@ DIRECTORIES_SEARCH_459HDC4M::
 	.LONG	0
 	.LONG	0
 	.ADDRESS	DIRECTORIES_SEARCH_459HDC4M
+; Directories.Listing
+	.ALIGN	LONG
+DIRECTORIES_LISTING_RU133IJU::
+	.LONG	524
+	.LONG	0
+	.LONG	0
+	.ADDRESS	DIRECTORIES_LISTING_RU133IJU
 
 ; the module's procedures
 	.PSECT	POC_CODE
 ; PROCEDURE EndsDirectory
 DIRECTORIES_ENDSDIRECT_MKVPF033:
 	.WORD	^M<>
-; line 67
+; line 97
 	CMPB	4(AP), #58
 	BNEQ	L_4
 	JMP	L^L_3
@@ -243,7 +306,7 @@ L_2:
 	MOVZBL	R0, R0
 	RET
 	PUSHL	#3
-	PUSHL	#68
+	PUSHL	#98
 	PUSHAB	L_MODULE_NAME
 	PUSHL	#12
 	CALLS	#4, G^POC_TRAP
@@ -251,9 +314,9 @@ L_2:
 DIRECTORIES_FILL_8JBOO9GR:
 	.WORD	^M<>
 	SUBL2	#12, SP
-; line 76
+; line 106
 	CLRL	-4(FP)
-; line 77
+; line 107
 L_7:
 	MOVL	8(AP), R0
 	CMPL	-4(FP), R0
@@ -264,7 +327,7 @@ L_9:
 	CMPL	R0, 8(AP)
 	BLSSU	L_10
 	PUSHL	#33
-	PUSHL	#77
+	PUSHL	#107
 	PUSHAB	L_MODULE_NAME
 	PUSHL	#2
 	CALLS	#4, G^POC_TRAP
@@ -273,21 +336,21 @@ L_10:
 	BNEQ	L_11
 	JMP	L^L_8
 L_11:
-; line 78
+; line 108
 	CMPL	-4(FP), #255
 	BEQL	L_13
 	JMP	L^L_12
 L_13:
-; line 78
+; line 108
 	CLRL	R0
 	RET
 L_12:
-; line 79
+; line 109
 	MOVL	-4(FP), R0
 	CMPL	R0, #255
 	BLEQU	L_14
 	PUSHL	#13
-	PUSHL	#79
+	PUSHL	#109
 	PUSHAB	L_MODULE_NAME
 	PUSHL	#2
 	CALLS	#4, G^POC_TRAP
@@ -296,32 +359,32 @@ L_14:
 	CMPL	R1, 8(AP)
 	BLSSU	L_15
 	PUSHL	#23
-	PUSHL	#79
+	PUSHL	#109
 	PUSHAB	L_MODULE_NAME
 	PUSHL	#2
 	CALLS	#4, G^POC_TRAP
 L_15:
 	MOVB	@4(AP)[R1], DIRECTORIES_GIVEN_KUTJQGFB[R0]
-; line 79
+; line 109
 	INCL	-4(FP)
 	JMP	L^L_7
 L_8:
-; line 81
+; line 111
 	TSTL	-4(FP)
 	BEQL	L_17
 	JMP	L^L_16
 L_17:
-; line 81
+; line 111
 	CLRL	R0
 	RET
 L_16:
-; line 82
+; line 112
 	MOVL	#1, -12(FP)
 	SUBL3	#1, -4(FP), R0
 	CMPL	R0, #255
 	BLEQU	L_19
 	PUSHL	#31
-	PUSHL	#82
+	PUSHL	#112
 	PUSHAB	L_MODULE_NAME
 	PUSHL	#2
 	CALLS	#4, G^POC_TRAP
@@ -331,47 +394,47 @@ L_19:
 	BLBC	R0, L_20
 	JMP	L^L_18
 L_20:
-; line 83
+; line 113
 	CMPL	-4(FP), #255
 	BEQL	L_22
 	JMP	L^L_21
 L_22:
-; line 83
+; line 113
 	CLRL	R0
 	RET
 L_21:
-; line 84
+; line 114
 	MOVL	-4(FP), R0
 	CMPL	R0, #255
 	BLEQU	L_23
 	PUSHL	#13
-	PUSHL	#84
+	PUSHL	#114
 	PUSHAB	L_MODULE_NAME
 	PUSHL	#2
 	CALLS	#4, G^POC_TRAP
 L_23:
 	MOVB	#58, DIRECTORIES_GIVEN_KUTJQGFB[R0]
-; line 84
+; line 114
 	INCL	-4(FP)
 L_18:
-; line 86
+; line 116
 	MOVL	-4(FP), R0
 	CMPL	R0, #255
 	BLEQU	L_24
 	PUSHL	#11
-	PUSHL	#86
+	PUSHL	#116
 	PUSHAB	L_MODULE_NAME
 	PUSHL	#2
 	CALLS	#4, G^POC_TRAP
 L_24:
 	CLRB	DIRECTORIES_GIVEN_KUTJQGFB[R0]
-; line 86
+; line 116
 	CVTLW	-4(FP), @12(AP)
-; line 87
+; line 117
 	MOVL	#1, R0
 	RET
 	PUSHL	#3
-	PUSHL	#88
+	PUSHL	#118
 	PUSHAB	L_MODULE_NAME
 	PUSHL	#12
 	CALLS	#4, G^POC_TRAP
@@ -397,11 +460,11 @@ L_34:
 	TSTL	(SP)
 	BNEQ	L_33
 	ADDL2	#4, SP
-; line 95
+; line 125
 	CLRW	-6(FP)
-; line 95
+; line 125
 	CLRW	-8(FP)
-; line 96
+; line 126
 L_25:
 	MOVL	8(AP), R0
 	CVTWL	-6(FP), R1
@@ -413,7 +476,7 @@ L_27:
 	CMPL	R0, 8(AP)
 	BLSSU	L_28
 	PUSHL	#35
-	PUSHL	#96
+	PUSHL	#126
 	PUSHAB	L_MODULE_NAME
 	PUSHL	#2
 	CALLS	#4, G^POC_TRAP
@@ -422,13 +485,13 @@ L_28:
 	BNEQ	L_29
 	JMP	L^L_26
 L_29:
-; line 97
+; line 127
 	MOVL	#1, -16(FP)
 	CVTWL	-6(FP), R0
 	CMPL	R0, 8(AP)
 	BLSSU	L_31
 	PUSHL	#29
-	PUSHL	#97
+	PUSHL	#127
 	PUSHAB	L_MODULE_NAME
 	PUSHL	#2
 	CALLS	#4, G^POC_TRAP
@@ -438,37 +501,37 @@ L_31:
 	BLBS	R0, L_32
 	JMP	L^L_30
 L_32:
-; line 97
+; line 127
 	ADDW3	#1, -6(FP), -8(FP)
 L_30:
-; line 98
+; line 128
 	INCW	-6(FP)
 	JMP	L^L_25
 L_26:
-; line 100
+; line 130
 	CVTWL	-8(FP), R0
 	RET
 	PUSHL	#3
-	PUSHL	#101
+	PUSHL	#131
 	PUSHAB	L_MODULE_NAME
 	PUSHL	#12
 	CALLS	#4, G^POC_TRAP
 ; PROCEDURE DefaultDirectory
 	.ENTRY	DIRECTORIES_DEFAULTDIR_67D92EEQ, ^M<R2,R3,R4,R5>
 	SUBL2	#8, SP
-; line 110
+; line 140
 	MOVL	8(AP), R0
 	TSTL	R0
 	BEQL	L_36
 	JMP	L^L_35
 L_36:
-; line 110
+; line 140
 	CLRL	R0
 	RET
 L_35:
-; line 111
+; line 141
 	CLRL	-4(FP)
-; line 112
+; line 142
 L_37:
 	CMPL	-4(FP), #256
 	BLSS	L_39
@@ -478,7 +541,7 @@ L_39:
 	CMPL	R0, #255
 	BLEQU	L_40
 	PUSHL	#51
-	PUSHL	#112
+	PUSHL	#142
 	PUSHAB	L_MODULE_NAME
 	PUSHL	#2
 	CALLS	#4, G^POC_TRAP
@@ -487,11 +550,11 @@ L_40:
 	BNEQ	L_41
 	JMP	L^L_38
 L_41:
-; line 112
+; line 142
 	INCL	-4(FP)
 	JMP	L^L_37
 L_38:
-; line 113
+; line 143
 	TSTL	-4(FP)
 	BNEQ	L_44
 	JMP	L^L_43
@@ -502,22 +565,22 @@ L_44:
 	JMP	L^L_42
 L_45:
 L_43:
-; line 113
+; line 143
 	CLRL	R0
 	CMPL	R0, 8(AP)
 	BLSSU	L_46
 	PUSHL	#44
-	PUSHL	#113
+	PUSHL	#143
 	PUSHAB	L_MODULE_NAME
 	PUSHL	#2
 	CALLS	#4, G^POC_TRAP
 L_46:
 	CLRB	@4(AP)[R0]
-; line 113
+; line 143
 	CLRL	R0
 	RET
 L_42:
-; line 114
+; line 144
 	MOVL	#256, -8(FP)
 	SUBL3	#1, 8(AP), R1
 	CMPL	-8(FP), R1
@@ -553,11 +616,11 @@ L_52:
 	BNEQ	L_51
 	ADDL2	#4, SP
 	CLRB	(R3)
-; line 115
+; line 145
 	MOVL	#1, R0
 	RET
 	PUSHL	#3
-	PUSHL	#116
+	PUSHL	#146
 	PUSHAB	L_MODULE_NAME
 	PUSHL	#12
 	CALLS	#4, G^POC_TRAP
@@ -584,30 +647,30 @@ L_79:
 	TSTL	(SP)
 	BNEQ	L_78
 	ADDL2	#4, SP
-; line 131
+; line 161
 	MOVL	16(AP), R0
 	TSTL	R0
 	BEQL	L_54
 	JMP	L^L_53
 L_54:
-; line 131
+; line 161
 	CLRL	R0
 	RET
 L_53:
-; line 132
+; line 162
 	CLRL	R0
 	CMPL	R0, 16(AP)
 	BLSSU	L_55
 	PUSHL	#10
-	PUSHL	#132
+	PUSHL	#162
 	PUSHAB	L_MODULE_NAME
 	PUSHL	#2
 	CALLS	#4, G^POC_TRAP
 L_55:
 	CLRB	@12(AP)[R0]
-; line 133
+; line 163
 	CLRW	-6(FP)
-; line 134
+; line 164
 L_56:
 	MOVL	8(AP), R0
 	CVTWL	-6(FP), R1
@@ -619,7 +682,7 @@ L_58:
 	CMPL	R0, 8(AP)
 	BLSSU	L_59
 	PUSHL	#35
-	PUSHL	#134
+	PUSHL	#164
 	PUSHAB	L_MODULE_NAME
 	PUSHL	#2
 	CALLS	#4, G^POC_TRAP
@@ -628,21 +691,21 @@ L_59:
 	BNEQ	L_60
 	JMP	L^L_57
 L_60:
-; line 135
+; line 165
 	CMPW	-6(FP), #255
 	BEQL	L_62
 	JMP	L^L_61
 L_62:
-; line 135
+; line 165
 	CLRL	R0
 	RET
 L_61:
-; line 136
+; line 166
 	CVTWL	-6(FP), R0
 	CMPL	R0, #255
 	BLEQU	L_63
 	PUSHL	#13
-	PUSHL	#136
+	PUSHL	#166
 	PUSHAB	L_MODULE_NAME
 	PUSHL	#2
 	CALLS	#4, G^POC_TRAP
@@ -651,37 +714,37 @@ L_63:
 	CMPL	R1, 8(AP)
 	BLSSU	L_64
 	PUSHL	#24
-	PUSHL	#136
+	PUSHL	#166
 	PUSHAB	L_MODULE_NAME
 	PUSHL	#2
 	CALLS	#4, G^POC_TRAP
 L_64:
 	MOVB	@-4(FP)[R1], DIRECTORIES_GIVEN_KUTJQGFB[R0]
-; line 136
+; line 166
 	INCW	-6(FP)
 	JMP	L^L_56
 L_57:
-; line 138
+; line 168
 	TSTW	-6(FP)
 	BEQL	L_66
 	JMP	L^L_65
 L_66:
-; line 138
+; line 168
 	CLRL	R0
 	RET
 L_65:
-; line 139
+; line 169
 	CVTWL	-6(FP), R0
 	CMPL	R0, #255
 	BLEQU	L_67
 	PUSHL	#11
-	PUSHL	#139
+	PUSHL	#169
 	PUSHAB	L_MODULE_NAME
 	PUSHL	#2
 	CALLS	#4, G^POC_TRAP
 L_67:
 	CLRB	DIRECTORIES_GIVEN_KUTJQGFB[R0]
-; line 140
+; line 170
 	MOVL	#4, -284(FP)
 	MOVAB	DIRECTORIES_GIVEN_KUTJQGFB, -280(FP)
 	CVTWL	-6(FP), -276(FP)
@@ -689,7 +752,7 @@ L_67:
 	MOVL	#255, -268(FP)
 	CALLG	-284(FP), G^POC_FULL_NAME
 	MOVW	R0, -8(FP)
-; line 141
+; line 171
 	TSTW	-8(FP)
 	BGEQ	L_70
 	JMP	L^L_69
@@ -701,24 +764,24 @@ L_70:
 	JMP	L^L_68
 L_71:
 L_69:
-; line 141
+; line 171
 	CLRL	R0
 	RET
 L_68:
-; line 142
+; line 172
 	CLRW	-6(FP)
-; line 143
+; line 173
 L_72:
 	CMPW	-6(FP), -8(FP)
 	BLSS	L_74
 	JMP	L^L_73
 L_74:
-; line 143
+; line 173
 	CVTWL	-6(FP), R0
 	CMPL	R0, 16(AP)
 	BLSSU	L_75
 	PUSHL	#30
-	PUSHL	#143
+	PUSHL	#173
 	PUSHAB	L_MODULE_NAME
 	PUSHL	#2
 	CALLS	#4, G^POC_TRAP
@@ -727,32 +790,32 @@ L_75:
 	CMPL	R1, #255
 	BLEQU	L_76
 	PUSHL	#45
-	PUSHL	#143
+	PUSHL	#173
 	PUSHAB	L_MODULE_NAME
 	PUSHL	#2
 	CALLS	#4, G^POC_TRAP
 L_76:
 	MOVB	-264(FP)[R1], @12(AP)[R0]
-; line 143
+; line 173
 	INCW	-6(FP)
 	JMP	L^L_72
 L_73:
-; line 144
+; line 174
 	CVTWL	-6(FP), R0
 	CMPL	R0, 16(AP)
 	BLSSU	L_77
 	PUSHL	#10
-	PUSHL	#144
+	PUSHL	#174
 	PUSHAB	L_MODULE_NAME
 	PUSHL	#2
 	CALLS	#4, G^POC_TRAP
 L_77:
 	CLRB	@12(AP)[R0]
-; line 145
+; line 175
 	MOVL	#1, R0
 	RET
 	PUSHL	#3
-	PUSHL	#146
+	PUSHL	#176
 	PUSHAB	L_MODULE_NAME
 	PUSHL	#12
 	CALLS	#4, G^POC_TRAP
@@ -778,7 +841,7 @@ L_81:
 	TSTL	(SP)
 	BNEQ	L_80
 	ADDL2	#4, SP
-; line 159
+; line 189
 	MOVL	#5, -28(FP)
 	MOVL	#2, -24(FP)
 	MOVL	-4(FP), -20(FP)
@@ -789,7 +852,7 @@ L_81:
 	MOVZBL	R0, R0
 	RET
 	PUSHL	#3
-	PUSHL	#160
+	PUSHL	#190
 	PUSHAB	L_MODULE_NAME
 	PUSHL	#12
 	CALLS	#4, G^POC_TRAP
@@ -816,7 +879,7 @@ L_83:
 	TSTL	(SP)
 	BNEQ	L_82
 	ADDL2	#4, SP
-; line 165
+; line 195
 	MOVL	#7, -40(FP)
 	MOVL	#2, -36(FP)
 	MOVL	-4(FP), -32(FP)
@@ -829,7 +892,7 @@ L_83:
 	MOVZBL	R0, R0
 	RET
 	PUSHL	#3
-	PUSHL	#166
+	PUSHL	#196
 	PUSHAB	L_MODULE_NAME
 	PUSHL	#12
 	CALLS	#4, G^POC_TRAP
@@ -855,7 +918,7 @@ L_85:
 	TSTL	(SP)
 	BNEQ	L_84
 	ADDL2	#4, SP
-; line 171
+; line 201
 	MOVL	#5, -28(FP)
 	MOVL	#2, -24(FP)
 	MOVL	-4(FP), -20(FP)
@@ -866,7 +929,7 @@ L_85:
 	MOVZBL	R0, R0
 	RET
 	PUSHL	#3
-	PUSHL	#172
+	PUSHL	#202
 	PUSHAB	L_MODULE_NAME
 	PUSHL	#12
 	CALLS	#4, G^POC_TRAP
@@ -892,7 +955,7 @@ L_87:
 	TSTL	(SP)
 	BNEQ	L_86
 	ADDL2	#4, SP
-; line 177
+; line 207
 	MOVL	#5, -28(FP)
 	MOVL	#2, -24(FP)
 	MOVL	-4(FP), -20(FP)
@@ -903,7 +966,7 @@ L_87:
 	MOVZBL	R0, R0
 	RET
 	PUSHL	#3
-	PUSHL	#178
+	PUSHL	#208
 	PUSHAB	L_MODULE_NAME
 	PUSHL	#12
 	CALLS	#4, G^POC_TRAP
@@ -929,7 +992,7 @@ L_89:
 	TSTL	(SP)
 	BNEQ	L_88
 	ADDL2	#4, SP
-; line 183
+; line 213
 	MOVL	#5, -28(FP)
 	MOVL	#2, -24(FP)
 	MOVL	-4(FP), -20(FP)
@@ -940,7 +1003,7 @@ L_89:
 	MOVZBL	R0, R0
 	RET
 	PUSHL	#3
-	PUSHL	#184
+	PUSHL	#214
 	PUSHAB	L_MODULE_NAME
 	PUSHL	#12
 	CALLS	#4, G^POC_TRAP
@@ -966,7 +1029,7 @@ L_91:
 	TSTL	(SP)
 	BNEQ	L_90
 	ADDL2	#4, SP
-; line 189
+; line 219
 	MOVL	#5, -28(FP)
 	MOVL	#2, -24(FP)
 	MOVL	-4(FP), -20(FP)
@@ -977,7 +1040,7 @@ L_91:
 	MOVZBL	R0, R0
 	RET
 	PUSHL	#3
-	PUSHL	#190
+	PUSHL	#220
 	PUSHAB	L_MODULE_NAME
 	PUSHL	#12
 	CALLS	#4, G^POC_TRAP
@@ -1003,7 +1066,7 @@ L_93:
 	TSTL	(SP)
 	BNEQ	L_92
 	ADDL2	#4, SP
-; line 195
+; line 225
 	MOVL	#5, -28(FP)
 	MOVL	#2, -24(FP)
 	MOVL	-4(FP), -20(FP)
@@ -1014,7 +1077,7 @@ L_93:
 	MOVZBL	R0, R0
 	RET
 	PUSHL	#3
-	PUSHL	#196
+	PUSHL	#226
 	PUSHAB	L_MODULE_NAME
 	PUSHL	#12
 	CALLS	#4, G^POC_TRAP
@@ -1040,7 +1103,7 @@ L_95:
 	TSTL	(SP)
 	BNEQ	L_94
 	ADDL2	#4, SP
-; line 201
+; line 231
 	MOVL	#5, -28(FP)
 	MOVL	#2, -24(FP)
 	MOVL	-4(FP), -20(FP)
@@ -1051,7 +1114,7 @@ L_95:
 	MOVZBL	R0, R0
 	RET
 	PUSHL	#3
-	PUSHL	#202
+	PUSHL	#232
 	PUSHAB	L_MODULE_NAME
 	PUSHL	#12
 	CALLS	#4, G^POC_TRAP
@@ -1077,7 +1140,7 @@ L_97:
 	TSTL	(SP)
 	BNEQ	L_96
 	ADDL2	#4, SP
-; line 207
+; line 237
 	MOVL	#5, -28(FP)
 	MOVL	#2, -24(FP)
 	MOVL	-4(FP), -20(FP)
@@ -1088,7 +1151,7 @@ L_97:
 	MOVZBL	R0, R0
 	RET
 	PUSHL	#3
-	PUSHL	#208
+	PUSHL	#238
 	PUSHAB	L_MODULE_NAME
 	PUSHL	#12
 	CALLS	#4, G^POC_TRAP
@@ -1114,7 +1177,7 @@ L_99:
 	TSTL	(SP)
 	BNEQ	L_98
 	ADDL2	#4, SP
-; line 213
+; line 243
 	MOVL	#5, -28(FP)
 	MOVL	#2, -24(FP)
 	MOVL	-4(FP), -20(FP)
@@ -1125,7 +1188,7 @@ L_99:
 	MOVZBL	R0, R0
 	RET
 	PUSHL	#3
-	PUSHL	#214
+	PUSHL	#244
 	PUSHAB	L_MODULE_NAME
 	PUSHL	#12
 	CALLS	#4, G^POC_TRAP
@@ -1170,7 +1233,7 @@ L_103:
 	TSTL	(SP)
 	BNEQ	L_102
 	ADDL2	#4, SP
-; line 219
+; line 249
 	MOVL	#5, -32(FP)
 	MOVL	#2, -28(FP)
 	MOVL	-4(FP), -24(FP)
@@ -1181,7 +1244,7 @@ L_103:
 	MOVZBL	R0, R0
 	RET
 	PUSHL	#3
-	PUSHL	#220
+	PUSHL	#250
 	PUSHAB	L_MODULE_NAME
 	PUSHL	#12
 	CALLS	#4, G^POC_TRAP
@@ -1207,7 +1270,7 @@ L_105:
 	TSTL	(SP)
 	BNEQ	L_104
 	ADDL2	#4, SP
-; line 225
+; line 255
 	MOVL	#3, -20(FP)
 	MOVL	#2, -16(FP)
 	MOVL	-4(FP), -12(FP)
@@ -1216,7 +1279,7 @@ L_105:
 	MOVZBL	R0, R0
 	RET
 	PUSHL	#3
-	PUSHL	#226
+	PUSHL	#256
 	PUSHAB	L_MODULE_NAME
 	PUSHL	#12
 	CALLS	#4, G^POC_TRAP
@@ -1242,7 +1305,7 @@ L_107:
 	TSTL	(SP)
 	BNEQ	L_106
 	ADDL2	#4, SP
-; line 231
+; line 261
 	MOVL	#3, -20(FP)
 	MOVL	#2, -16(FP)
 	MOVL	-4(FP), -12(FP)
@@ -1251,7 +1314,7 @@ L_107:
 	MOVZBL	R0, R0
 	RET
 	PUSHL	#3
-	PUSHL	#232
+	PUSHL	#262
 	PUSHAB	L_MODULE_NAME
 	PUSHL	#12
 	CALLS	#4, G^POC_TRAP
@@ -1277,7 +1340,7 @@ L_109:
 	TSTL	(SP)
 	BNEQ	L_108
 	ADDL2	#4, SP
-; line 237
+; line 267
 	MOVL	#3, -20(FP)
 	MOVL	#2, -16(FP)
 	MOVL	-4(FP), -12(FP)
@@ -1286,7 +1349,7 @@ L_109:
 	MOVZBL	R0, R0
 	RET
 	PUSHL	#3
-	PUSHL	#238
+	PUSHL	#268
 	PUSHAB	L_MODULE_NAME
 	PUSHL	#12
 	CALLS	#4, G^POC_TRAP
@@ -1312,7 +1375,7 @@ L_111:
 	TSTL	(SP)
 	BNEQ	L_110
 	ADDL2	#4, SP
-; line 243
+; line 273
 	MOVL	#3, -20(FP)
 	MOVL	#2, -16(FP)
 	MOVL	-4(FP), -12(FP)
@@ -1321,7 +1384,7 @@ L_111:
 	MOVZBL	R0, R0
 	RET
 	PUSHL	#3
-	PUSHL	#244
+	PUSHL	#274
 	PUSHAB	L_MODULE_NAME
 	PUSHL	#12
 	CALLS	#4, G^POC_TRAP
@@ -1366,7 +1429,7 @@ L_115:
 	TSTL	(SP)
 	BNEQ	L_114
 	ADDL2	#4, SP
-; line 249
+; line 279
 	MOVL	#5, -32(FP)
 	MOVL	#2, -28(FP)
 	MOVL	-4(FP), -24(FP)
@@ -1377,7 +1440,7 @@ L_115:
 	MOVZBL	R0, R0
 	RET
 	PUSHL	#3
-	PUSHL	#250
+	PUSHL	#280
 	PUSHAB	L_MODULE_NAME
 	PUSHL	#12
 	CALLS	#4, G^POC_TRAP
@@ -1422,7 +1485,7 @@ L_119:
 	TSTL	(SP)
 	BNEQ	L_118
 	ADDL2	#4, SP
-; line 255
+; line 285
 	MOVL	#5, -32(FP)
 	MOVL	#2, -28(FP)
 	MOVL	-4(FP), -24(FP)
@@ -1433,7 +1496,7 @@ L_119:
 	MOVZBL	R0, R0
 	RET
 	PUSHL	#3
-	PUSHL	#256
+	PUSHL	#286
 	PUSHAB	L_MODULE_NAME
 	PUSHL	#12
 	CALLS	#4, G^POC_TRAP
@@ -1459,7 +1522,7 @@ L_121:
 	TSTL	(SP)
 	BNEQ	L_120
 	ADDL2	#4, SP
-; line 261
+; line 291
 	MOVL	#3, -20(FP)
 	MOVL	#2, -16(FP)
 	MOVL	-4(FP), -12(FP)
@@ -1468,7 +1531,7 @@ L_121:
 	MOVZBL	R0, R0
 	RET
 	PUSHL	#3
-	PUSHL	#262
+	PUSHL	#292
 	PUSHAB	L_MODULE_NAME
 	PUSHL	#12
 	CALLS	#4, G^POC_TRAP
@@ -1494,7 +1557,7 @@ L_123:
 	TSTL	(SP)
 	BNEQ	L_122
 	ADDL2	#4, SP
-; line 267
+; line 297
 	MOVL	#3, -20(FP)
 	MOVL	#2, -16(FP)
 	MOVL	-4(FP), -12(FP)
@@ -1503,14 +1566,14 @@ L_123:
 	MOVZBL	R0, R0
 	RET
 	PUSHL	#3
-	PUSHL	#268
+	PUSHL	#298
 	PUSHAB	L_MODULE_NAME
 	PUSHL	#12
 	CALLS	#4, G^POC_TRAP
 ; PROCEDURE NullDevice
 	.ENTRY	DIRECTORIES_NULLDEVICE_KEU0PD9D, ^M<>
 	SUBL2	#16, SP
-; line 273
+; line 303
 	MOVL	#3, -16(FP)
 	MOVL	#2, -12(FP)
 	MOVL	4(AP), -8(FP)
@@ -1519,21 +1582,21 @@ L_123:
 	MOVZBL	R0, R0
 	RET
 	PUSHL	#3
-	PUSHL	#274
+	PUSHL	#304
 	PUSHAB	L_MODULE_NAME
 	PUSHL	#12
 	CALLS	#4, G^POC_TRAP
 ; PROCEDURE ListSeparator
 	.ENTRY	DIRECTORIES_LISTSEPARA_J1SKU1J5, ^M<>
 	SUBL2	#8, SP
-; line 279
+; line 309
 	MOVL	#1, -8(FP)
 	MOVL	#2, -4(FP)
 	CALLG	-8(FP), G^FILENAMES_LISTSEPARATO_48BCBHE0
 	MOVZBL	R0, R0
 	RET
 	PUSHL	#3
-	PUSHL	#280
+	PUSHL	#310
 	PUSHAB	L_MODULE_NAME
 	PUSHL	#12
 	CALLS	#4, G^POC_TRAP
@@ -1578,7 +1641,7 @@ L_127:
 	TSTL	(SP)
 	BNEQ	L_126
 	ADDL2	#4, SP
-; line 285
+; line 315
 	MOVL	#7, -40(FP)
 	MOVL	#2, -36(FP)
 	MOVL	-4(FP), -32(FP)
@@ -1591,7 +1654,7 @@ L_127:
 	MOVZBL	R0, R0
 	RET
 	PUSHL	#3
-	PUSHL	#286
+	PUSHL	#316
 	PUSHAB	L_MODULE_NAME
 	PUSHL	#12
 	CALLS	#4, G^POC_TRAP
@@ -1636,7 +1699,7 @@ L_131:
 	TSTL	(SP)
 	BNEQ	L_130
 	ADDL2	#4, SP
-; line 291
+; line 321
 	MOVL	#7, -40(FP)
 	MOVL	#2, -36(FP)
 	MOVL	-4(FP), -32(FP)
@@ -1649,7 +1712,7 @@ L_131:
 	MOVZBL	R0, R0
 	RET
 	PUSHL	#3
-	PUSHL	#292
+	PUSHL	#322
 	PUSHAB	L_MODULE_NAME
 	PUSHL	#12
 	CALLS	#4, G^POC_TRAP
@@ -1694,7 +1757,7 @@ L_135:
 	TSTL	(SP)
 	BNEQ	L_134
 	ADDL2	#4, SP
-; line 297
+; line 327
 	MOVL	#7, -40(FP)
 	MOVL	#2, -36(FP)
 	MOVL	-4(FP), -32(FP)
@@ -1707,7 +1770,7 @@ L_135:
 	MOVZBL	R0, R0
 	RET
 	PUSHL	#3
-	PUSHL	#298
+	PUSHL	#328
 	PUSHAB	L_MODULE_NAME
 	PUSHL	#12
 	CALLS	#4, G^POC_TRAP
@@ -1771,7 +1834,7 @@ L_141:
 	TSTL	(SP)
 	BNEQ	L_140
 	ADDL2	#4, SP
-; line 303
+; line 333
 	MOVL	#9, -52(FP)
 	MOVL	#2, -48(FP)
 	MOVL	-4(FP), -44(FP)
@@ -1786,7 +1849,7 @@ L_141:
 	MOVZBL	R0, R0
 	RET
 	PUSHL	#3
-	PUSHL	#304
+	PUSHL	#334
 	PUSHAB	L_MODULE_NAME
 	PUSHL	#12
 	CALLS	#4, G^POC_TRAP
@@ -1831,7 +1894,7 @@ L_145:
 	TSTL	(SP)
 	BNEQ	L_144
 	ADDL2	#4, SP
-; line 309
+; line 339
 	MOVL	#7, -40(FP)
 	MOVL	#2, -36(FP)
 	MOVL	-4(FP), -32(FP)
@@ -1844,7 +1907,7 @@ L_145:
 	MOVZBL	R0, R0
 	RET
 	PUSHL	#3
-	PUSHL	#310
+	PUSHL	#340
 	PUSHAB	L_MODULE_NAME
 	PUSHL	#12
 	CALLS	#4, G^POC_TRAP
@@ -1890,7 +1953,7 @@ L_153:
 	TSTL	(SP)
 	BNEQ	L_152
 	ADDL2	#4, SP
-; line 323
+; line 353
 	MOVL	#7, -296(FP)
 	MOVL	#2, -292(FP)
 	MOVL	-4(FP), -288(FP)
@@ -1903,11 +1966,11 @@ L_153:
 	BLBS	R0, L_147
 	JMP	L^L_146
 L_147:
-; line 323
+; line 353
 	MOVL	#1, R0
 	RET
 L_146:
-; line 324
+; line 354
 	MOVL	#4, -284(FP)
 	MOVL	-4(FP), -280(FP)
 	MOVL	8(AP), -276(FP)
@@ -1917,11 +1980,11 @@ L_146:
 	BLBC	R0, L_149
 	JMP	L^L_148
 L_149:
-; line 324
+; line 354
 	CLRL	R0
 	RET
 L_148:
-; line 325
+; line 355
 	MOVL	#7, -296(FP)
 	MOVL	#2, -292(FP)
 	MOVAB	-264(FP), -288(FP)
@@ -1934,7 +1997,7 @@ L_148:
 	MOVZBL	R0, R0
 	RET
 	PUSHL	#3
-	PUSHL	#326
+	PUSHL	#356
 	PUSHAB	L_MODULE_NAME
 	PUSHL	#12
 	CALLS	#4, G^POC_TRAP
@@ -1961,7 +2024,7 @@ L_159:
 	TSTL	(SP)
 	BNEQ	L_158
 	ADDL2	#4, SP
-; line 334
+; line 364
 	MOVL	#5, -284(FP)
 	MOVL	#2, -280(FP)
 	MOVL	-4(FP), -276(FP)
@@ -1972,11 +2035,11 @@ L_159:
 	BLBS	R0, L_155
 	JMP	L^L_154
 L_155:
-; line 334
+; line 364
 	MOVL	#1, R0
 	RET
 L_154:
-; line 335
+; line 365
 	MOVL	#4, -280(FP)
 	MOVL	-4(FP), -276(FP)
 	MOVL	8(AP), -272(FP)
@@ -1986,11 +2049,11 @@ L_154:
 	BLBC	R0, L_157
 	JMP	L^L_156
 L_157:
-; line 335
+; line 365
 	CLRL	R0
 	RET
 L_156:
-; line 336
+; line 366
 	MOVL	#5, -284(FP)
 	MOVL	#2, -280(FP)
 	MOVAB	-260(FP), -276(FP)
@@ -2001,7 +2064,7 @@ L_156:
 	MOVZBL	R0, R0
 	RET
 	PUSHL	#3
-	PUSHL	#337
+	PUSHL	#367
 	PUSHAB	L_MODULE_NAME
 	PUSHL	#12
 	CALLS	#4, G^POC_TRAP
@@ -2027,7 +2090,7 @@ L_161:
 	TSTL	(SP)
 	BNEQ	L_160
 	ADDL2	#4, SP
-; line 342
+; line 372
 	MOVL	#5, -28(FP)
 	MOVL	#2, -24(FP)
 	MOVL	-4(FP), -20(FP)
@@ -2038,7 +2101,7 @@ L_161:
 	MOVZBL	R0, R0
 	RET
 	PUSHL	#3
-	PUSHL	#343
+	PUSHL	#373
 	PUSHAB	L_MODULE_NAME
 	PUSHL	#12
 	CALLS	#4, G^POC_TRAP
@@ -2064,7 +2127,7 @@ L_163:
 	TSTL	(SP)
 	BNEQ	L_162
 	ADDL2	#4, SP
-; line 348
+; line 378
 	MOVL	#5, -28(FP)
 	MOVL	#2, -24(FP)
 	MOVL	-4(FP), -20(FP)
@@ -2075,19 +2138,19 @@ L_163:
 	MOVZBL	R0, R0
 	RET
 	PUSHL	#3
-	PUSHL	#349
+	PUSHL	#379
 	PUSHAB	L_MODULE_NAME
 	PUSHL	#12
 	CALLS	#4, G^POC_TRAP
 ; PROCEDURE StartSearch
 	.ENTRY	DIRECTORIES_STARTSEARC_MEPUV0MM, ^M<>
-; line 354
+; line 384
 	CLRL	@4(AP)
 	RET
 ; PROCEDURE NextFile
 	.ENTRY	DIRECTORIES_NEXTFILE_0H9PF8U5, ^M<R2,R3,R4,R5>
-	SUBL2	#292, SP
-	MOVC5	#0, (SP), #0, #256, -268(FP)
+	SUBL2	#296, SP
+	MOVC5	#0, (SP), #0, #256, -272(FP)
 	CLRL	-8(FP)
 	MOVL	16(AP), R0
 	ADDL3	#3, R0, R1
@@ -2108,51 +2171,51 @@ L_195:
 	TSTL	(SP)
 	BNEQ	L_194
 	ADDL2	#4, SP
-; line 365
+; line 395
 	MOVL	24(AP), R0
 	TSTL	R0
 	BEQL	L_165
 	JMP	L^L_164
 L_165:
-; line 365
+; line 395
 	CLRL	R0
 	RET
 L_164:
-; line 366
+; line 396
 	CLRL	R0
 	CMPL	R0, 24(AP)
 	BLSSU	L_166
 	PUSHL	#10
-	PUSHL	#366
+	PUSHL	#396
 	PUSHAB	L_MODULE_NAME
 	PUSHL	#2
 	CALLS	#4, G^POC_TRAP
 L_166:
 	CLRB	@20(AP)[R0]
-; line 367
-	MOVL	#3, -284(FP)
-	MOVL	-4(FP), -280(FP)
-	MOVL	16(AP), -276(FP)
-	MOVAB	-6(FP), -272(FP)
-	CALLG	-284(FP), DIRECTORIES_FILL_8JBOO9GR
+; line 397
+	MOVL	#3, -288(FP)
+	MOVL	-4(FP), -284(FP)
+	MOVL	16(AP), -280(FP)
+	MOVAB	-6(FP), -276(FP)
+	CALLG	-288(FP), DIRECTORIES_FILL_8JBOO9GR
 	BLBS	R0, L_169
 	JMP	L^L_168
 L_169:
-; line 369
-	CLRW	-10(FP)
-; line 369
+; line 399
+	CLRW	-8(FP)
+; line 399
 L_170:
 	MOVL	16(AP), R0
-	CVTWL	-10(FP), R1
+	CVTWL	-8(FP), R1
 	CMPL	R1, R0
 	BLSS	L_172
 	JMP	L^L_171
 L_172:
-	CVTWL	-10(FP), R0
+	CVTWL	-8(FP), R0
 	CMPL	R0, 16(AP)
 	BLSSU	L_173
 	PUSHL	#51
-	PUSHL	#369
+	PUSHL	#399
 	PUSHAB	L_MODULE_NAME
 	PUSHL	#2
 	CALLS	#4, G^POC_TRAP
@@ -2161,154 +2224,945 @@ L_173:
 	BNEQ	L_174
 	JMP	L^L_171
 L_174:
-; line 369
-	INCW	-10(FP)
+; line 399
+	INCW	-8(FP)
 	JMP	L^L_170
 L_171:
-; line 370
-	MOVL	#1, -276(FP)
-	SUBW3	#1, -10(FP), R0
+; line 400
+	MOVL	#1, -280(FP)
+	SUBW3	#1, -8(FP), R0
 	CVTWL	R0, R0
 	CMPL	R0, 16(AP)
 	BLSSU	L_176
 	PUSHL	#35
-	PUSHL	#370
+	PUSHL	#400
 	PUSHAB	L_MODULE_NAME
 	PUSHL	#2
 	CALLS	#4, G^POC_TRAP
 L_176:
-	MOVZBL	@-4(FP)[R0], -272(FP)
-	CALLG	-276(FP), DIRECTORIES_ENDSDIRECT_MKVPF033
+	MOVZBL	@-4(FP)[R0], -276(FP)
+	CALLG	-280(FP), DIRECTORIES_ENDSDIRECT_MKVPF033
 	BLBC	R0, L_177
 	JMP	L^L_175
 L_177:
-; line 370
+; line 400
 	DECW	-6(FP)
 L_175:
-; line 371
-	MOVL	#5, -292(FP)
-	MOVAB	DIRECTORIES_GIVEN_KUTJQGFB, -288(FP)
-	CVTWL	-6(FP), -284(FP)
-	MOVL	4(AP), -280(FP)
-	MOVAB	-268(FP), -276(FP)
-	MOVL	#255, -272(FP)
-	CALLG	-292(FP), G^POC_FIND_FILE
-	MOVW	R0, -8(FP)
+; line 401
+	MOVL	#5, -296(FP)
+	MOVAB	DIRECTORIES_GIVEN_KUTJQGFB, -292(FP)
+	CVTWL	-6(FP), -288(FP)
+	MOVL	4(AP), -284(FP)
+	MOVAB	-272(FP), -280(FP)
+	MOVL	#255, -276(FP)
+	CALLG	-296(FP), G^POC_FIND_FILE
+	MOVL	R0, -16(FP)
 	JMP	L^L_167
 L_168:
-; line 373
-	CLRW	-8(FP)
+; line 403
+	CLRL	-16(FP)
 L_167:
-; line 375
-	BLBC	-8(FP), L_179
+; line 405
+	BLBC	-16(FP), L_179
 	JMP	L^L_178
 L_179:
-; line 376
-	MOVL	#1, -276(FP)
-	MOVL	4(AP), -272(FP)
-	CALLG	-276(FP), G^POC_FIND_FILE_END
-	MOVW	R0, -8(FP)
-; line 376
+; line 406
+	MOVL	#1, -280(FP)
+	MOVL	4(AP), -276(FP)
+	CALLG	-280(FP), G^POC_FIND_FILE_END
+	MOVL	R0, -16(FP)
+; line 406
 	CLRL	@4(AP)
-; line 377
+; line 407
 	CLRL	R0
 	RET
 L_178:
-; line 380
-	CLRW	-10(FP)
-; line 381
+; line 410
+	CLRW	-8(FP)
+; line 411
 L_180:
-	CMPW	-10(FP), #255
+	CMPW	-8(FP), #255
 	BLSS	L_182
 	JMP	L^L_181
 L_182:
-	CVTWL	-10(FP), R0
+	CVTWL	-8(FP), R0
 	CMPL	R0, #255
 	BLEQU	L_183
 	PUSHL	#41
-	PUSHL	#381
+	PUSHL	#411
 	PUSHAB	L_MODULE_NAME
 	PUSHL	#2
 	CALLS	#4, G^POC_TRAP
 L_183:
-	CMPB	-268(FP)[R0], #32
+	CMPB	-272(FP)[R0], #32
 	BNEQ	L_184
 	JMP	L^L_181
 L_184:
-	CVTWL	-10(FP), R0
+	CVTWL	-8(FP), R0
 	CMPL	R0, #255
 	BLEQU	L_185
 	PUSHL	#60
-	PUSHL	#381
+	PUSHL	#411
 	PUSHAB	L_MODULE_NAME
 	PUSHL	#2
 	CALLS	#4, G^POC_TRAP
 L_185:
-	CMPB	-268(FP)[R0], #59
+	CMPB	-272(FP)[R0], #59
 	BNEQ	L_186
 	JMP	L^L_181
 L_186:
-; line 381
-	INCW	-10(FP)
+; line 411
+	INCW	-8(FP)
 	JMP	L^L_180
 L_181:
-; line 382
-	MOVW	-10(FP), -12(FP)
-; line 382
-	CLRW	-10(FP)
-; line 383
+; line 412
+	MOVW	-8(FP), -10(FP)
+; line 412
+	CLRW	-8(FP)
+; line 413
 L_187:
-	CMPW	-10(FP), -12(FP)
+	CMPW	-8(FP), -10(FP)
 	BLSS	L_189
 	JMP	L^L_188
 L_189:
 	MOVL	24(AP), R0
 	DECL	R0
-	CVTWL	-10(FP), R1
+	CVTWL	-8(FP), R1
 	CMPL	R1, R0
 	BLSS	L_190
 	JMP	L^L_188
 L_190:
-; line 383
-	CVTWL	-10(FP), R0
+; line 413
+	CVTWL	-8(FP), R0
 	CMPL	R0, 24(AP)
 	BLSSU	L_191
 	PUSHL	#51
-	PUSHL	#383
+	PUSHL	#413
 	PUSHAB	L_MODULE_NAME
 	PUSHL	#2
 	CALLS	#4, G^POC_TRAP
 L_191:
-	CVTWL	-10(FP), R1
+	CVTWL	-8(FP), R1
 	CMPL	R1, #255
 	BLEQU	L_192
 	PUSHL	#63
-	PUSHL	#383
+	PUSHL	#413
 	PUSHAB	L_MODULE_NAME
 	PUSHL	#2
 	CALLS	#4, G^POC_TRAP
 L_192:
-	MOVB	-268(FP)[R1], @20(AP)[R0]
-; line 383
-	INCW	-10(FP)
+	MOVB	-272(FP)[R1], @20(AP)[R0]
+; line 413
+	INCW	-8(FP)
 	JMP	L^L_187
 L_188:
-; line 384
-	CVTWL	-10(FP), R0
+; line 414
+	CVTWL	-8(FP), R0
 	CMPL	R0, 24(AP)
 	BLSSU	L_193
 	PUSHL	#10
-	PUSHL	#384
+	PUSHL	#414
 	PUSHAB	L_MODULE_NAME
 	PUSHL	#2
 	CALLS	#4, G^POC_TRAP
 L_193:
 	CLRB	@20(AP)[R0]
-; line 385
+; line 415
 	MOVL	#1, R0
 	RET
 	PUSHL	#3
-	PUSHL	#386
+	PUSHL	#416
+	PUSHAB	L_MODULE_NAME
+	PUSHL	#12
+	CALLS	#4, G^POC_TRAP
+; PROCEDURE CloseListing
+	.ENTRY	DIRECTORIES_CLOSELISTI_QU1OK202, ^M<>
+	SUBL2	#12, SP
+; line 432
+	TSTL	@4(AP)
+	BNEQ	L_197
+	JMP	L^L_196
+L_197:
+; line 432
+	MOVL	#1, -12(FP)
+	MOVL	4(AP), -8(FP)
+	CALLG	-12(FP), G^POC_FIND_FILE_END
+	MOVL	R0, -4(FP)
+L_196:
+; line 433
+	CLRL	@4(AP)
+; line 433
+	MOVL	4(AP), R0
+	CLRW	4(R0)
+; line 433
+	MOVL	4(AP), R0
+	CLRB	9(R0)
+	RET
+; PROCEDURE Open
+DIRECTORIES_OPEN_I7CDK5GM:
+	.WORD	^M<R2,R3,R4,R5>
+	SUBL2	#84, SP
+	CLRQ	-52(FP)
+	CLRQ	-44(FP)
+	CLRQ	-36(FP)
+	CLRQ	-28(FP)
+	CLRQ	-20(FP)
+	CLRQ	-12(FP)
+	MOVL	24(AP), R0
+	ADDL3	#3, R0, R1
+	BICL2	#3, R1
+	SUBL2	R1, SP
+	MOVL	SP, -4(FP)
+	PUSHL	R0
+	MOVL	20(AP), R1
+	MOVL	-4(FP), R3
+L_239:
+	MOVL	(SP), R0
+	CMPL	R0, #65535
+	BLEQU	L_240
+	MOVL	#65535, R0
+L_240:
+	SUBL2	R0, (SP)
+	MOVC3	R0, (R1), (R3)
+	TSTL	(SP)
+	BNEQ	L_239
+	ADDL2	#4, SP
+; line 441
+	MOVL	#2, -72(FP)
+	MOVL	4(AP), -68(FP)
+	MOVL	8(AP), -64(FP)
+	CALLG	-72(FP), DIRECTORIES_CLOSELISTI_QU1OK202
+; line 442
+	MOVL	4(AP), R0
+	CLRB	10(R0)
+; line 443
+	MOVL	4(AP), R0
+	CLRB	8(R0)
+; line 444
+	MOVL	#5, -84(FP)
+	MOVL	#2, -80(FP)
+	MOVL	12(AP), -76(FP)
+	MOVL	16(AP), -72(FP)
+	MOVAB	-52(FP), -68(FP)
+	MOVAB	G^FILENAMES_PARTS_5VMSL3ID, -64(FP)
+	CALLG	-84(FP), G^FILENAMES_SPLIT_2AVC6RMB
+	BLBC	R0, L_199
+	JMP	L^L_198
+L_199:
+; line 444
+	CLRL	R0
+	RET
+L_198:
+; line 445
+	CMPL	-28(FP), -24(FP)
+	BNEQ	L_202
+	JMP	L^L_201
+L_202:
+; line 447
+	MOVL	#5, -84(FP)
+	MOVL	#2, -80(FP)
+	MOVL	12(AP), -76(FP)
+	MOVL	16(AP), -72(FP)
+	MOVL	4(AP), R0
+	MOVAB	11(R0), -68(FP)
+	MOVL	#256, -64(FP)
+	CALLG	-84(FP), G^FILENAMES_ASDIRECTORY_8O77JSA8
+	BLBC	R0, L_204
+	JMP	L^L_203
+L_204:
+; line 447
+	CLRL	R0
+	RET
+L_203:
+	JMP	L^L_200
+L_201:
+; line 448
+	CMPL	-20(FP), -16(FP)
+	BNEQ	L_206
+	JMP	L^L_205
+L_206:
+; line 449
+	CLRL	R0
+	RET
+	JMP	L^L_200
+L_205:
+; line 450
+	CMPL	-12(FP), -8(FP)
+	BNEQ	L_208
+	JMP	L^L_207
+L_208:
+; line 451
+	CLRL	R0
+	RET
+	JMP	L^L_200
+L_207:
+; line 454
+	CLRW	-54(FP)
+; line 455
+L_209:
+	MOVL	16(AP), R0
+	CVTWL	-54(FP), R1
+	CMPL	R1, R0
+	BLSS	L_211
+	JMP	L^L_210
+L_211:
+	CVTWL	-54(FP), R0
+	CMPL	R0, 16(AP)
+	BLSSU	L_212
+	PUSHL	#35
+	PUSHL	#455
+	PUSHAB	L_MODULE_NAME
+	PUSHL	#2
+	CALLS	#4, G^POC_TRAP
+L_212:
+	TSTB	@12(AP)[R0]
+	BNEQ	L_213
+	JMP	L^L_210
+L_213:
+; line 456
+	CMPW	-54(FP), #255
+	BEQL	L_215
+	JMP	L^L_214
+L_215:
+; line 456
+	CLRL	R0
+	RET
+L_214:
+; line 457
+	MOVL	4(AP), R0
+	CVTWL	-54(FP), R1
+	CMPL	R1, #255
+	BLEQU	L_216
+	PUSHL	#25
+	PUSHL	#457
+	PUSHAB	L_MODULE_NAME
+	PUSHL	#2
+	CALLS	#4, G^POC_TRAP
+L_216:
+	CVTWL	-54(FP), R2
+	CMPL	R2, 16(AP)
+	BLSSU	L_217
+	PUSHL	#35
+	PUSHL	#457
+	PUSHAB	L_MODULE_NAME
+	PUSHL	#2
+	CALLS	#4, G^POC_TRAP
+L_217:
+	MOVB	@12(AP)[R2], 11(R0)[R1]
+; line 457
+	INCW	-54(FP)
+	JMP	L^L_209
+L_210:
+; line 459
+	MOVL	4(AP), R0
+	CVTWL	-54(FP), R1
+	CMPL	R1, #255
+	BLEQU	L_218
+	PUSHL	#23
+	PUSHL	#459
+	PUSHAB	L_MODULE_NAME
+	PUSHL	#2
+	CALLS	#4, G^POC_TRAP
+L_218:
+	CLRB	11(R0)[R1]
+L_200:
+; line 461
+	CLRW	-54(FP)
+; line 462
+L_219:
+	MOVL	4(AP), R0
+	CVTWL	-54(FP), R1
+	CMPL	R1, #255
+	BLEQU	L_221
+	PUSHL	#27
+	PUSHL	#462
+	PUSHAB	L_MODULE_NAME
+	PUSHL	#2
+	CALLS	#4, G^POC_TRAP
+L_221:
+	TSTB	11(R0)[R1]
+	BNEQ	L_222
+	JMP	L^L_220
+L_222:
+; line 462
+	INCW	-54(FP)
+	JMP	L^L_219
+L_220:
+; line 463
+	CLRW	-56(FP)
+; line 464
+L_223:
+	CVTWL	-56(FP), R0
+	CMPL	R0, 24(AP)
+	BLSSU	L_225
+	PUSHL	#18
+	PUSHL	#464
+	PUSHAB	L_MODULE_NAME
+	PUSHL	#2
+	CALLS	#4, G^POC_TRAP
+L_225:
+	TSTB	@-4(FP)[R0]
+	BNEQ	L_226
+	JMP	L^L_224
+L_226:
+; line 465
+	CMPW	-54(FP), #255
+	BEQL	L_228
+	JMP	L^L_227
+L_228:
+; line 465
+	CLRL	R0
+	RET
+L_227:
+; line 466
+	MOVL	4(AP), R0
+	CVTWL	-54(FP), R1
+	CMPL	R1, #255
+	BLEQU	L_229
+	PUSHL	#23
+	PUSHL	#466
+	PUSHAB	L_MODULE_NAME
+	PUSHL	#2
+	CALLS	#4, G^POC_TRAP
+L_229:
+	CVTWL	-56(FP), R2
+	CMPL	R2, 24(AP)
+	BLSSU	L_230
+	PUSHL	#36
+	PUSHL	#466
+	PUSHAB	L_MODULE_NAME
+	PUSHL	#2
+	CALLS	#4, G^POC_TRAP
+L_230:
+	MOVB	@-4(FP)[R2], 11(R0)[R1]
+; line 466
+	INCW	-54(FP)
+; line 466
+	INCW	-56(FP)
+	JMP	L^L_223
+L_224:
+; line 468
+	MOVL	4(AP), R0
+	CVTWL	-54(FP), R1
+	CMPL	R1, #255
+	BLEQU	L_231
+	PUSHL	#21
+	PUSHL	#468
+	PUSHAB	L_MODULE_NAME
+	PUSHL	#2
+	CALLS	#4, G^POC_TRAP
+L_231:
+	CLRB	11(R0)[R1]
+; line 468
+	MOVL	4(AP), R0
+	MOVW	-54(FP), 6(R0)
+; line 469
+	MOVL	#5, -84(FP)
+	MOVL	4(AP), R0
+	MOVAB	11(R0), -80(FP)
+	MOVL	4(AP), R0
+	CVTWL	6(R0), -76(FP)
+	MOVL	4(AP), -72(FP)
+	MOVL	4(AP), R0
+	MOVAB	267(R0), -68(FP)
+	MOVL	#255, -64(FP)
+	CALLG	-84(FP), G^POC_FIND_FILE
+	MOVL	R0, -60(FP)
+; line 471
+	BLBS	-60(FP), L_234
+	JMP	L^L_233
+L_234:
+; line 472
+	MOVL	4(AP), R0
+	MOVB	#1, 9(R0)
+; line 472
+	MOVL	4(AP), R0
+	MOVW	#1, 4(R0)
+	JMP	L^L_232
+L_233:
+; line 473
+	CMPL	-60(FP), #98962
+	BNEQ	L_237
+	JMP	L^L_236
+L_237:
+	CMPL	-60(FP), #99018
+	BEQL	L_238
+	JMP	L^L_235
+L_238:
+L_236:
+; line 475
+	MOVL	#1, -68(FP)
+	MOVL	4(AP), -64(FP)
+	CALLG	-68(FP), G^POC_FIND_FILE_END
+	MOVL	R0, -60(FP)
+; line 475
+	CLRL	@4(AP)
+; line 476
+	MOVL	4(AP), R0
+	MOVW	#2, 4(R0)
+	JMP	L^L_232
+L_235:
+; line 478
+	MOVL	#2, -72(FP)
+	MOVL	4(AP), -68(FP)
+	MOVL	8(AP), -64(FP)
+	CALLG	-72(FP), DIRECTORIES_CLOSELISTI_QU1OK202
+; line 479
+	CLRL	R0
+	RET
+L_232:
+; line 481
+	MOVL	#1, R0
+	RET
+	PUSHL	#3
+	PUSHL	#482
+	PUSHAB	L_MODULE_NAME
+	PUSHL	#12
+	CALLS	#4, G^POC_TRAP
+; PROCEDURE OpenListing
+	.ENTRY	DIRECTORIES_OPENLISTIN_T2IG9VRU, ^M<R2,R3,R4,R5>
+	SUBL2	#32, SP
+	MOVL	16(AP), R0
+	ADDL3	#3, R0, R1
+	BICL2	#3, R1
+	SUBL2	R1, SP
+	MOVL	SP, -4(FP)
+	PUSHL	R0
+	MOVL	12(AP), R1
+	MOVL	-4(FP), R3
+L_241:
+	MOVL	(SP), R0
+	CMPL	R0, #65535
+	BLEQU	L_242
+	MOVL	#65535, R0
+L_242:
+	SUBL2	R0, (SP)
+	MOVC3	R0, (R1), (R3)
+	TSTL	(SP)
+	BNEQ	L_241
+	ADDL2	#4, SP
+; line 494
+	MOVL	#6, -32(FP)
+	MOVL	4(AP), -28(FP)
+	MOVL	8(AP), -24(FP)
+	MOVL	-4(FP), -20(FP)
+	MOVL	16(AP), -16(FP)
+	MOVAB	L_STR_1, -12(FP)
+	MOVL	#4, -8(FP)
+	CALLG	-32(FP), DIRECTORIES_OPEN_I7CDK5GM
+	MOVZBL	R0, R0
+	RET
+	PUSHL	#3
+	PUSHL	#495
+	PUSHAB	L_MODULE_NAME
+	PUSHL	#12
+	CALLS	#4, G^POC_TRAP
+; PROCEDURE OpenListingAllVersions
+	.ENTRY	DIRECTORIES_OPENLISTIN_5BDTBLE4, ^M<R2,R3,R4,R5>
+	SUBL2	#36, SP
+	MOVL	16(AP), R0
+	ADDL3	#3, R0, R1
+	BICL2	#3, R1
+	SUBL2	R1, SP
+	MOVL	SP, -4(FP)
+	PUSHL	R0
+	MOVL	12(AP), R1
+	MOVL	-4(FP), R3
+L_243:
+	MOVL	(SP), R0
+	CMPL	R0, #65535
+	BLEQU	L_244
+	MOVL	#65535, R0
+L_244:
+	SUBL2	R0, (SP)
+	MOVC3	R0, (R1), (R3)
+	TSTL	(SP)
+	BNEQ	L_243
+	ADDL2	#4, SP
+; line 502
+	MOVL	#6, -36(FP)
+	MOVL	4(AP), -32(FP)
+	MOVL	8(AP), -28(FP)
+	MOVL	-4(FP), -24(FP)
+	MOVL	16(AP), -20(FP)
+	MOVAB	L_STR_2, -16(FP)
+	MOVL	#6, -12(FP)
+	CALLG	-36(FP), DIRECTORIES_OPEN_I7CDK5GM
+	MOVB	R0, -5(FP)
+; line 503
+	MOVL	4(AP), R0
+	MOVB	#1, 8(R0)
+; line 504
+	MOVZBL	-5(FP), R0
+	RET
+	PUSHL	#3
+	PUSHL	#505
+	PUSHAB	L_MODULE_NAME
+	PUSHL	#12
+	CALLS	#4, G^POC_TRAP
+; PROCEDURE NextEntry
+	.ENTRY	DIRECTORIES_NEXTENTRY_89BC9OLL, ^M<R2>
+	SUBL2	#40, SP
+; line 515
+	MOVL	16(AP), R0
+	TSTL	R0
+	BEQL	L_246
+	JMP	L^L_245
+L_246:
+; line 515
+	MOVL	4(AP), R0
+	MOVB	#1, 10(R0)
+; line 515
+	CLRL	R0
+	RET
+L_245:
+; line 516
+	CLRL	R0
+	CMPL	R0, 16(AP)
+	BLSSU	L_247
+	PUSHL	#10
+	PUSHL	#516
+	PUSHAB	L_MODULE_NAME
+	PUSHL	#2
+	CALLS	#4, G^POC_TRAP
+L_247:
+	CLRB	@12(AP)[R0]
+; line 517
+L_248:
+; line 518
+	MOVL	4(AP), R0
+	CMPW	4(R0), #1
+	BNEQ	L_251
+	JMP	L^L_250
+L_251:
+; line 518
+	CLRL	R0
+	RET
+L_250:
+; line 519
+	MOVL	4(AP), R0
+	BLBC	9(R0), L_253
+	JMP	L^L_252
+L_253:
+; line 520
+	MOVL	#5, -40(FP)
+	MOVL	4(AP), R0
+	MOVAB	11(R0), -36(FP)
+	MOVL	4(AP), R0
+	CVTWL	6(R0), -32(FP)
+	MOVL	4(AP), -28(FP)
+	MOVL	4(AP), R0
+	MOVAB	267(R0), -24(FP)
+	MOVL	#255, -20(FP)
+	CALLG	-40(FP), G^POC_FIND_FILE
+	MOVL	R0, -16(FP)
+; line 522
+	BLBC	-16(FP), L_255
+	JMP	L^L_254
+L_255:
+; line 523
+	CMPL	-16(FP), #99018
+	BNEQ	L_257
+	JMP	L^L_256
+L_257:
+; line 523
+	MOVL	4(AP), R0
+	MOVB	#1, 10(R0)
+L_256:
+; line 524
+	MOVL	#1, -24(FP)
+	MOVL	4(AP), -20(FP)
+	CALLG	-24(FP), G^POC_FIND_FILE_END
+	MOVL	R0, -16(FP)
+; line 524
+	CLRL	@4(AP)
+; line 525
+	MOVL	4(AP), R0
+	MOVW	#2, 4(R0)
+; line 526
+	CLRL	R0
+	RET
+L_254:
+L_252:
+; line 529
+	MOVL	4(AP), R0
+	CLRB	9(R0)
+; line 532
+	CLRW	-2(FP)
+; line 532
+	CLRW	-4(FP)
+; line 532
+	MOVW	#-1, -6(FP)
+; line 532
+	MOVW	#-1, -8(FP)
+; line 533
+L_258:
+	CMPW	-2(FP), #255
+	BLSS	L_260
+	JMP	L^L_259
+L_260:
+	MOVL	4(AP), R0
+	CVTWL	-2(FP), R1
+	CMPL	R1, #255
+	BLEQU	L_261
+	PUSHL	#51
+	PUSHL	#533
+	PUSHAB	L_MODULE_NAME
+	PUSHL	#2
+	CALLS	#4, G^POC_TRAP
+L_261:
+	CMPB	267(R0)[R1], #32
+	BNEQ	L_262
+	JMP	L^L_259
+L_262:
+; line 534
+	MOVL	#1, -24(FP)
+	MOVL	4(AP), R0
+	CVTWL	-2(FP), R1
+	CMPL	R1, #255
+	BLEQU	L_265
+	PUSHL	#40
+	PUSHL	#534
+	PUSHAB	L_MODULE_NAME
+	PUSHL	#2
+	CALLS	#4, G^POC_TRAP
+L_265:
+	MOVZBL	267(R0)[R1], -20(FP)
+	CALLG	-24(FP), DIRECTORIES_ENDSDIRECT_MKVPF033
+	BLBS	R0, L_266
+	JMP	L^L_264
+L_266:
+; line 535
+	ADDW3	#1, -2(FP), -4(FP)
+; line 535
+	MOVW	#-1, -6(FP)
+; line 535
+	MOVW	#-1, -8(FP)
+	JMP	L^L_263
+L_264:
+; line 536
+	MOVL	4(AP), R0
+	CVTWL	-2(FP), R1
+	CMPL	R1, #255
+	BLEQU	L_268
+	PUSHL	#29
+	PUSHL	#536
+	PUSHAB	L_MODULE_NAME
+	PUSHL	#2
+	CALLS	#4, G^POC_TRAP
+L_268:
+	CMPB	267(R0)[R1], #46
+	BEQL	L_269
+	JMP	L^L_267
+L_269:
+; line 537
+	TSTW	-6(FP)
+	BLSS	L_271
+	JMP	L^L_270
+L_271:
+; line 537
+	MOVW	-2(FP), -6(FP)
+L_270:
+	JMP	L^L_263
+L_267:
+; line 538
+	MOVL	4(AP), R0
+	CVTWL	-2(FP), R1
+	CMPL	R1, #255
+	BLEQU	L_272
+	PUSHL	#29
+	PUSHL	#538
+	PUSHAB	L_MODULE_NAME
+	PUSHL	#2
+	CALLS	#4, G^POC_TRAP
+L_272:
+	CMPB	267(R0)[R1], #59
+	BEQL	L_273
+	JMP	L^L_263
+L_273:
+; line 539
+	MOVW	-2(FP), -8(FP)
+L_263:
+; line 541
+	INCW	-2(FP)
+	JMP	L^L_258
+L_259:
+; line 543
+	MOVW	-2(FP), -10(FP)
+; line 544
+	TSTW	-8(FP)
+	BLSS	L_275
+	JMP	L^L_274
+L_275:
+; line 544
+	MOVW	-10(FP), -8(FP)
+L_274:
+; line 545
+	CLRW	@20(AP)
+; line 546
+	TSTW	-6(FP)
+	BGEQ	L_277
+	JMP	L^L_276
+L_277:
+	SUBW3	-6(FP), -8(FP), R0
+	CMPW	R0, #4
+	BEQL	L_278
+	JMP	L^L_276
+L_278:
+	SUBW3	-8(FP), -10(FP), R0
+	CMPW	R0, #2
+	BEQL	L_279
+	JMP	L^L_276
+L_279:
+; line 547
+	MOVL	4(AP), R0
+	ADDW3	#1, -6(FP), R1
+	CVTWL	R1, R1
+	CMPL	R1, #255
+	BLEQU	L_281
+	PUSHL	#31
+	PUSHL	#547
+	PUSHAB	L_MODULE_NAME
+	PUSHL	#2
+	CALLS	#4, G^POC_TRAP
+L_281:
+	CMPB	267(R0)[R1], #68
+	BEQL	L_282
+	JMP	L^L_280
+L_282:
+	MOVL	4(AP), R0
+	ADDW3	#2, -6(FP), R1
+	CVTWL	R1, R1
+	CMPL	R1, #255
+	BLEQU	L_283
+	PUSHL	#64
+	PUSHL	#547
+	PUSHAB	L_MODULE_NAME
+	PUSHL	#2
+	CALLS	#4, G^POC_TRAP
+L_283:
+	CMPB	267(R0)[R1], #73
+	BEQL	L_284
+	JMP	L^L_280
+L_284:
+	MOVL	4(AP), R0
+	ADDW3	#3, -6(FP), R1
+	CVTWL	R1, R1
+	CMPL	R1, #255
+	BLEQU	L_285
+	PUSHL	#97
+	PUSHL	#547
+	PUSHAB	L_MODULE_NAME
+	PUSHL	#2
+	CALLS	#4, G^POC_TRAP
+L_285:
+	CMPB	267(R0)[R1], #82
+	BEQL	L_286
+	JMP	L^L_280
+L_286:
+	MOVL	4(AP), R0
+	ADDW3	#1, -8(FP), R1
+	CVTWL	R1, R1
+	CMPL	R1, #255
+	BLEQU	L_287
+	PUSHL	#39
+	PUSHL	#548
+	PUSHAB	L_MODULE_NAME
+	PUSHL	#2
+	CALLS	#4, G^POC_TRAP
+L_287:
+	CMPB	267(R0)[R1], #49
+	BEQL	L_288
+	JMP	L^L_280
+L_288:
+; line 549
+	MOVW	#1, @20(AP)
+L_280:
+L_276:
+; line 552
+	MOVL	4(AP), R0
+	BLBC	8(R0), L_290
+	JMP	L^L_289
+L_290:
+; line 552
+	MOVW	-8(FP), -10(FP)
+L_289:
+; line 553
+	SUBW3	-4(FP), -10(FP), R0
+	MOVL	16(AP), R1
+	CVTWL	R0, R0
+	CMPL	R0, R1
+	BLSS	L_292
+	JMP	L^L_291
+L_292:
+; line 554
+	CLRW	-2(FP)
+; line 555
+L_293:
+	CMPW	-4(FP), -10(FP)
+	BLSS	L_295
+	JMP	L^L_294
+L_295:
+; line 555
+	CVTWL	-2(FP), R0
+	CMPL	R0, 16(AP)
+	BLSSU	L_296
+	PUSHL	#35
+	PUSHL	#555
+	PUSHAB	L_MODULE_NAME
+	PUSHL	#2
+	CALLS	#4, G^POC_TRAP
+L_296:
+	MOVL	4(AP), R1
+	CVTWL	-4(FP), R2
+	CMPL	R2, #255
+	BLEQU	L_297
+	PUSHL	#55
+	PUSHL	#555
+	PUSHAB	L_MODULE_NAME
+	PUSHL	#2
+	CALLS	#4, G^POC_TRAP
+L_297:
+	MOVB	267(R1)[R2], @12(AP)[R0]
+; line 555
+	INCW	-2(FP)
+; line 555
+	INCW	-4(FP)
+	JMP	L^L_293
+L_294:
+; line 556
+	CVTWL	-2(FP), R0
+	CMPL	R0, 16(AP)
+	BLSSU	L_298
+	PUSHL	#14
+	PUSHL	#556
+	PUSHAB	L_MODULE_NAME
+	PUSHL	#2
+	CALLS	#4, G^POC_TRAP
+L_298:
+	CLRB	@12(AP)[R0]
+; line 557
+	MOVL	#1, R0
+	RET
+L_291:
+; line 559
+	MOVL	4(AP), R0
+	MOVB	#1, 10(R0)
+	JMP	L^L_248
+L_249:
+	PUSHL	#3
+	PUSHL	#561
+	PUSHAB	L_MODULE_NAME
+	PUSHL	#12
+	CALLS	#4, G^POC_TRAP
+; PROCEDURE ListingFailed
+	.ENTRY	DIRECTORIES_LISTINGFAI_PKAM3J8V, ^M<>
+; line 567
+	MOVL	4(AP), R0
+	MOVZBL	10(R0), R0
+	RET
+	PUSHL	#3
+	PUSHL	#568
 	PUSHAB	L_MODULE_NAME
 	PUSHL	#12
 	CALLS	#4, G^POC_TRAP
@@ -2324,42 +3178,42 @@ L_193:
 	PUSHL	R0
 	MOVL	4(AP), R1
 	MOVL	-4(FP), R3
-L_200:
+L_303:
 	MOVL	(SP), R0
 	CMPL	R0, #65535
-	BLEQU	L_201
+	BLEQU	L_304
 	MOVL	#65535, R0
-L_201:
+L_304:
 	SUBL2	R0, (SP)
 	MOVC3	R0, (R1), (R3)
 	TSTL	(SP)
-	BNEQ	L_200
+	BNEQ	L_303
 	ADDL2	#4, SP
-; line 393
+; line 575
 	MOVL	#3, -24(FP)
 	MOVL	-4(FP), -20(FP)
 	MOVL	8(AP), -16(FP)
 	MOVAB	-6(FP), -12(FP)
 	CALLG	-24(FP), DIRECTORIES_FILL_8JBOO9GR
-	BLBS	R0, L_198
-	JMP	L^L_196
-L_198:
+	BLBS	R0, L_301
+	JMP	L^L_299
+L_301:
 	MOVL	#2, -20(FP)
 	MOVAB	DIRECTORIES_GIVEN_KUTJQGFB, -16(FP)
 	CVTWL	-6(FP), -12(FP)
 	CALLG	-20(FP), G^POC_PARSE
-	BLBS	R0, L_199
-	JMP	L^L_196
-L_199:
+	BLBS	R0, L_302
+	JMP	L^L_299
+L_302:
 	MOVB	#1, R0
-	BRB	L_197
-L_196:
+	BRB	L_300
+L_299:
 	CLRB	R0
-L_197:
+L_300:
 	MOVZBL	R0, R0
 	RET
 	PUSHL	#3
-	PUSHL	#394
+	PUSHL	#576
 	PUSHAB	L_MODULE_NAME
 	PUSHL	#12
 	CALLS	#4, G^POC_TRAP
@@ -2375,42 +3229,42 @@ L_197:
 	PUSHL	R0
 	MOVL	4(AP), R1
 	MOVL	-4(FP), R3
-L_206:
+L_309:
 	MOVL	(SP), R0
 	CMPL	R0, #65535
-	BLEQU	L_207
+	BLEQU	L_310
 	MOVL	#65535, R0
-L_207:
+L_310:
 	SUBL2	R0, (SP)
 	MOVC3	R0, (R1), (R3)
 	TSTL	(SP)
-	BNEQ	L_206
+	BNEQ	L_309
 	ADDL2	#4, SP
-; line 401
+; line 583
 	MOVL	#3, -24(FP)
 	MOVL	-4(FP), -20(FP)
 	MOVL	8(AP), -16(FP)
 	MOVAB	-6(FP), -12(FP)
 	CALLG	-24(FP), DIRECTORIES_FILL_8JBOO9GR
-	BLBS	R0, L_204
-	JMP	L^L_202
-L_204:
+	BLBS	R0, L_307
+	JMP	L^L_305
+L_307:
 	MOVL	#2, -20(FP)
 	MOVAB	DIRECTORIES_GIVEN_KUTJQGFB, -16(FP)
 	CVTWL	-6(FP), -12(FP)
 	CALLG	-20(FP), G^POC_CREATE_DIRECTORY
-	BLBS	R0, L_205
-	JMP	L^L_202
-L_205:
+	BLBS	R0, L_308
+	JMP	L^L_305
+L_308:
 	MOVB	#1, R0
-	BRB	L_203
-L_202:
+	BRB	L_306
+L_305:
 	CLRB	R0
-L_203:
+L_306:
 	MOVZBL	R0, R0
 	RET
 	PUSHL	#3
-	PUSHL	#402
+	PUSHL	#584
 	PUSHAB	L_MODULE_NAME
 	PUSHL	#12
 	CALLS	#4, G^POC_TRAP
@@ -2427,6 +3281,6 @@ L_BODY:
 	RET
 
 ; the module's key, which its importers refer to
-POC_K1_3E7C6A53F3760ADE == 0
+POC_K1_3EE15B4674567086 == 0
 
 	.END

@@ -468,40 +468,48 @@ MODULE Libraries;
 
   (* The targets other than this one whose tuple directory for sizeModel
      under base, <base>/<target>/<sizeModel>, has the module name, separated
-     by spaces, in targets: "" when there are none, or base has a quote in
-     it. The shell lists them, since Files cannot read a directory. For
-     saying a module is there for another target: clang's default target
-     is not the one poc was built for (NetBSD 11.0 with pkgsrc's clang for
-     10.0, 2026-10-08). *)
+     by spaces in the order of their names, in targets: "" when there are
+     none (Directories' listing of base, library item 9 step 4; 32 at
+     most). For saying a module is there for another target:
+     clang's default target is not the one poc was built for (NetBSD 11.0
+     with pkgsrc's clang for 10.0, 2026-10-08). *)
   PROCEDURE OtherTargets*(base, sizeModel, name: ARRAY OF CHAR; VAR targets: ARRAY OF CHAR);
+    CONST maxTargets = 32;
     VAR
-      scratch: ARRAY 64 OF CHAR; command: ARRAY 2 * pathLength OF CHAR; line: Name;
-      i, status: INTEGER; f: Files.File; r: Files.Rider;
+      listing: Directories.Listing;
+      entry: Name; owner: Path;
+      found: ARRAY maxTargets OF Name;
+      count, kind, i, k: INTEGER;
+      f: Files.File;
   BEGIN
     targets[0] := 0X;
-    i := 0;
-    WHILE base[i] # 0X DO
-      IF base[i] = "'" THEN RETURN END; (* not worth quoting *)
-      INC(i)
-    END;
-    ScratchFile("targets", scratch);
-    command := "cd '"; Append(command, base); Append(command, "' 2>/dev/null && for f in */");
-    Append(command, sizeModel); Append(command, "/"); Append(command, name);
-    Append(command, '.owner; do [ -f "$f" ] && echo "${f%%/*}"; done >'); Append(command, scratch);
-    Diagnostics.ReportCommand(command); status := Platform.System(command);
-    f := Files.Old(scratch);
-    IF f # NIL THEN
-      Files.Set(r, f, 0);
-      REPEAT
-        Files.ReadLine(r, line);
-        IF (line[0] # 0X) & (line # triple) THEN
-          IF targets[0] # 0X THEN Append(targets, " ") END;
-          Append(targets, line)
+    count := 0;
+    IF Directories.OpenListing(listing, base) THEN
+      WHILE Directories.NextEntry(listing, entry, kind) DO
+        IF ((kind = Directories.directory) OR (kind = Directories.link)) & (entry # triple) THEN
+          COPY(base, owner);
+          i := 0; WHILE owner[i] # 0X DO INC(i) END;
+          IF (i > 0) & (owner[i - 1] # "/") THEN Append(owner, "/") END;
+          Append(owner, entry); Append(owner, "/"); Append(owner, sizeModel); Append(owner, "/");
+          Append(owner, name); Append(owner, ".owner");
+          f := Files.Old(owner);
+          IF f # NIL THEN
+            Files.Close(f);
+            IF count < maxTargets THEN
+              (* kept in the order of their names *)
+              k := count;
+              WHILE (k > 0) & (entry < found[k - 1]) DO found[k] := found[k - 1]; DEC(k) END;
+              found[k] := entry; INC(count)
+            END
+          END
         END
-      UNTIL r.eof;
-      Files.Close(f)
+      END;
+      Directories.CloseListing(listing)
     END;
-    status := Platform.Unlink(scratch)
+    FOR i := 0 TO count - 1 DO
+      IF i > 0 THEN Append(targets, " ") END;
+      Append(targets, found[i])
+    END
   END OtherTargets;
 
   PROCEDURE Exclude*(name: ARRAY OF CHAR);

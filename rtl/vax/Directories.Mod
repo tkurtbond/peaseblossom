@@ -21,7 +21,12 @@ MODULE Directories;
      (rtl/common), in its host form, the syntax argument left out and
      syntax given as the host's; MakePath and SubDirectory (until then
      MakeSubdirectory, a procedure) are such functions, FALSE with path ""
-     when the name is not one or does not fit. *)
+     when the name is not one or does not fit.
+
+     Library item 9 step 4 (2026-12-16): a directory's listing
+     (OpenListing, NextEntry, CloseListing), through LIB$FIND_FILE on
+     the directory and "*.*" (or "*.*;*"), sorted by name as it gives
+     them; a subdirectory is its file, SUB.DIR. *)
 
   IMPORT SYSTEM, Platform, FileNames;
 
@@ -32,6 +37,18 @@ MODULE Directories;
     pathSeparator* = ",";
 
     nameLength = 256; (* a name and its 0X *)
+
+    (* the kinds of a listing's entry (NextEntry): a regular file, a
+       directory, a symbolic link (not followed), anything else; VMS gives
+       only the first two *)
+    regular* = 0; directory* = 1; link* = 2; other* = 3;
+
+    (* a listing's states; a zeroed Listing is closed *)
+    listingClosed = 0; listingOpen = 1; listingEnded = 2;
+
+    (* LIB$FIND_FILE's statuses for no more files, and for none at all
+       (RMSDEF's RMS$_NMF and RMS$_FNF) *)
+    noMoreFiles = 99018; fileNotFound = 98962;
 
   TYPE
     (* a name's parts, as FileNames splits it (Split) *)
@@ -45,6 +62,18 @@ MODULE Directories;
       context: SYSTEM.INT32
     END;
 
+    (* the entries of a directory, one at a time (OpenListing, NextEntry,
+       CloseListing): LIB$FIND_FILE's context and the pattern it searches,
+       whether the listing is open, whether it gives every version, the
+       entry found but not yet given (OpenListing finds the first), and
+       whether an entry was passed over or the search failed *)
+    Listing* = RECORD
+      context: SYSTEM.INT32;
+      state, patternLength: INTEGER;
+      allVersions, pending, failed: BOOLEAN;
+      pattern, found: Name
+    END;
+
   VAR
     given: Name; (* the name given to a service *)
 
@@ -56,10 +85,11 @@ MODULE Directories;
      (FullName); its length, or -1 *)
   PROCEDURE ["VMS"] POC_FULL_NAME(VAR name: Name; length: INTEGER; VAR value: Name; size: INTEGER): INTEGER;
   (* LIB$FIND_FILE's next file, blank-padded to size, and its status;
-     LIB$FIND_FILE_END *)
+     LIB$FIND_FILE_END. A status is a longword, wider than an INTEGER
+     under -O2 *)
   PROCEDURE ["VMS"] POC_FIND_FILE(VAR name: Name; length: INTEGER; VAR context: SYSTEM.INT32;
-                                  VAR value: Name; size: INTEGER): INTEGER;
-  PROCEDURE ["VMS"] POC_FIND_FILE_END(VAR context: SYSTEM.INT32): INTEGER;
+                                  VAR value: Name; size: INTEGER): SYSTEM.INT32;
+  PROCEDURE ["VMS"] POC_FIND_FILE_END(VAR context: SYSTEM.INT32): SYSTEM.INT32;
 
   (* Whether c ends a directory. *)
   PROCEDURE EndsDirectory(c: CHAR): BOOLEAN;
@@ -360,7 +390,7 @@ MODULE Directories;
      specification without its version, DUA1:[A]B.MOD; a pattern without
      a wildcard gives the file it names, if it is there. *)
   PROCEDURE NextFile*(VAR search: Search; pattern: ARRAY OF CHAR; VAR name: ARRAY OF CHAR): BOOLEAN;
-    VAR length, status, i, end: INTEGER; found: Name;
+    VAR length, i, end: INTEGER; status: SYSTEM.INT32; found: Name;
   BEGIN
     IF LEN(name) = 0 THEN RETURN FALSE END;
     name[0] := 0X;
@@ -384,6 +414,158 @@ MODULE Directories;
     name[i] := 0X;
     RETURN TRUE
   END NextFile;
+
+  (* ---- Listing a directory (library item 9 step 4) ----
+
+     The names of the files of a directory, one at a time, as LIB$FIND_FILE
+     finds them: sorted by name, in capitals, each name with its type
+     ("ALPHA.MOD", "SUB.DIR"), and with all versions its version, the
+     newest first ("ALPHA.MOD;2", "ALPHA.MOD;1"). A file of type .DIR and
+     version 1 is a directory, any other a regular file. A Listing not
+     closed keeps LIB$FIND_FILE's context. *)
+
+  (* The listing closed (LIB$FIND_FILE_END): nothing for one that is
+     closed already, or a zeroed one. *)
+  PROCEDURE CloseListing*(VAR listing: Listing);
+    VAR status: SYSTEM.INT32;
+  BEGIN
+    IF listing.context # 0 THEN status := POC_FIND_FILE_END(listing.context) END;
+    listing.context := 0; listing.state := listingClosed; listing.pending := FALSE
+  END CloseListing;
+
+  (* Opens a listing of dir, as OpenListing and OpenListingAllVersions say,
+     the pattern dir followed by ending. *)
+  PROCEDURE Open(VAR listing: Listing; VAR dir: ARRAY OF CHAR; ending: ARRAY OF CHAR): BOOLEAN;
+    VAR parts: Parts; i, k: INTEGER; status: SYSTEM.INT32;
+  BEGIN
+    CloseListing(listing);
+    listing.failed := FALSE;
+    listing.allVersions := FALSE;
+    IF ~FileNames.Split(syntax, dir, parts) THEN RETURN FALSE END;
+    IF parts.name.start # parts.name.end THEN
+      (* a directory's file, LIB.DIR *)
+      IF ~FileNames.AsDirectory(syntax, dir, listing.pattern) THEN RETURN FALSE END
+    ELSIF parts.extension.start # parts.extension.end THEN
+      RETURN FALSE
+    ELSIF parts.version.start # parts.version.end THEN
+      RETURN FALSE
+    ELSE
+      (* a directory, a device or logical name with ":", or "" *)
+      i := 0;
+      WHILE (i < LEN(dir)) & (dir[i] # 0X) DO
+        IF i = nameLength - 1 THEN RETURN FALSE END;
+        listing.pattern[i] := dir[i]; INC(i)
+      END;
+      listing.pattern[i] := 0X
+    END;
+    i := 0;
+    WHILE listing.pattern[i] # 0X DO INC(i) END;
+    k := 0;
+    WHILE ending[k] # 0X DO
+      IF i = nameLength - 1 THEN RETURN FALSE END;
+      listing.pattern[i] := ending[k]; INC(i); INC(k)
+    END;
+    listing.pattern[i] := 0X; listing.patternLength := i;
+    status := POC_FIND_FILE(listing.pattern, listing.patternLength, listing.context,
+                            listing.found, nameLength - 1);
+    IF ODD(status) THEN
+      listing.pending := TRUE; listing.state := listingOpen
+    ELSIF (status = fileNotFound) OR (status = noMoreFiles) THEN
+      (* an empty directory *)
+      status := POC_FIND_FILE_END(listing.context); listing.context := 0;
+      listing.state := listingEnded
+    ELSE
+      CloseListing(listing);
+      RETURN FALSE
+    END;
+    RETURN TRUE
+  END Open;
+
+  (* Opens a listing of the directory dir after closing listing if it is
+     open: a directory ("[.LIB]", "DUA1:[X]"), a device or logical name
+     with its ":" ("SYS$LOGIN:"), a directory's file ("LIB.DIR"), or "" the
+     current directory. FALSE for any other name, a bare "LIB" or
+     "SYS$LOGIN" among them, and for a directory that is not there or
+     cannot be read. An empty directory opens, and its first NextEntry is
+     FALSE. Each file is given once, without its version (LIB$FIND_FILE of
+     dir followed by "*.*"). *)
+  PROCEDURE OpenListing*(VAR listing: Listing; dir: ARRAY OF CHAR): BOOLEAN;
+  BEGIN
+    RETURN Open(listing, dir, "*.*")
+  END OpenListing;
+
+  (* OpenListing, but each version of each file is given, with its
+     version, the newest first (dir followed by "*.*;*"). *)
+  PROCEDURE OpenListingAllVersions*(VAR listing: Listing; dir: ARRAY OF CHAR): BOOLEAN;
+    VAR opened: BOOLEAN;
+  BEGIN
+    opened := Open(listing, dir, "*.*;*");
+    listing.allVersions := TRUE;
+    RETURN opened
+  END OpenListingAllVersions;
+
+  (* The listing's next entry, its name alone in name and its kind
+     (regular or directory) in kind: FALSE, name "", at the end, and ever
+     after until it is opened again. An entry whose name does not fit in
+     name is passed over, and a search that fails ends the listing; either
+     makes ListingFailed TRUE. *)
+  PROCEDURE NextEntry*(VAR listing: Listing; VAR name: ARRAY OF CHAR; VAR kind: INTEGER): BOOLEAN;
+    VAR i, start, dot, semicolon, end: INTEGER; status: SYSTEM.INT32;
+  BEGIN
+    IF LEN(name) = 0 THEN listing.failed := TRUE; RETURN FALSE END;
+    name[0] := 0X;
+    LOOP
+      IF listing.state # listingOpen THEN RETURN FALSE END;
+      IF ~listing.pending THEN
+        status := POC_FIND_FILE(listing.pattern, listing.patternLength, listing.context,
+                                listing.found, nameLength - 1);
+        IF ~ODD(status) THEN
+          IF status # noMoreFiles THEN listing.failed := TRUE END;
+          status := POC_FIND_FILE_END(listing.context); listing.context := 0;
+          listing.state := listingEnded;
+          RETURN FALSE
+        END
+      END;
+      listing.pending := FALSE;
+      (* the specification's name, type and version: after its directory,
+         up to its blanks *)
+      i := 0; start := 0; dot := -1; semicolon := -1;
+      WHILE (i < nameLength - 1) & (listing.found[i] # " ") DO
+        IF EndsDirectory(listing.found[i]) THEN
+          start := i + 1; dot := -1; semicolon := -1
+        ELSIF listing.found[i] = "." THEN
+          IF dot < 0 THEN dot := i END
+        ELSIF listing.found[i] = ";" THEN
+          semicolon := i
+        END;
+        INC(i)
+      END;
+      end := i;
+      IF semicolon < 0 THEN semicolon := end END;
+      kind := regular;
+      IF (dot >= 0) & (semicolon - dot = 4) & (end - semicolon = 2) THEN
+        IF (listing.found[dot + 1] = "D") & (listing.found[dot + 2] = "I") & (listing.found[dot + 3] = "R")
+           & (listing.found[semicolon + 1] = "1") THEN
+          kind := directory
+        END
+      END;
+      IF ~listing.allVersions THEN end := semicolon END;
+      IF end - start < LEN(name) THEN
+        i := 0;
+        WHILE start < end DO name[i] := listing.found[start]; INC(i); INC(start) END;
+        name[i] := 0X;
+        RETURN TRUE
+      END;
+      listing.failed := TRUE
+    END
+  END NextEntry;
+
+  (* Whether an entry of the listing was passed over, its name too long
+     for NextEntry's name, or the search failed, since it was opened. *)
+  PROCEDURE ListingFailed*(VAR listing: Listing): BOOLEAN;
+  BEGIN
+    RETURN listing.failed
+  END ListingFailed;
 
   (* Whether dir names a directory that exists: RMS parses it, which looks
      the directory up ($PARSE, with no file name). *)

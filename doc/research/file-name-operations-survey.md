@@ -1701,7 +1701,25 @@ when `path` does not split or the part does not fit.
    `LLVMToolchainDriver.Normalize` stays as it is.
 4. The listing (5.7) in `rtl/llvm`, `rtl/vax` and `rtl/voc`. Then
    `Poc.ModuleNameIgnoringCase` and `Libraries.OtherTargets` drop the
-   shell: library item 9.
+   shell: library item 9. **Done 2026-12-16** (the user's choices that
+   day): `OpenListing` is FALSE when `dir` is missing, not a directory
+   or cannot be read, and TRUE for an empty one, whose first
+   `NextEntry` is FALSE; on VMS it makes the first `LIB$FIND_FILE`
+   call and keeps that entry. On VMS `dir` is a directory spec
+   (`[.LIB]`, `DUA1:[X]`, `SYS$LOGIN:`), a directory file (`LIB.DIR`,
+   `LIB.DIR;1`, through `AsDirectory`) or `""`, and anything else,
+   a bare `LIB` or `SYS$LOGIN` included, is FALSE; on Unix `lib`,
+   `lib/` and `""` all list. Opening a listing that is open closes it
+   first (but in `rtl/voc`, whose locals start as garbage), `NextEntry`
+   after the end stays FALSE, a second `CloseListing` does nothing, and
+   a zeroed `Listing` is closed; a listing never closed is documented,
+   not checked. `ModuleNameIgnoringCase` lists, in its three passes, the
+   library tuple directories (`.owner`), then `.` and the import path
+   (`.mod`, `.Mod`), then the interface directory, `.` and the import
+   path (`.sym`); `OtherTargets` lists the library directory and tries
+   `<entry>/<model>/<M>.owner` for each directory or link but the
+   target's own. Fixtures `llvm-directory-listing` and
+   `vax-directory-listing` run one program on both.
 
 ### 5.6 Decisions and questions
 

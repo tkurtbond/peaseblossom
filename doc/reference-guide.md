@@ -1243,6 +1243,11 @@ Library item 9 step 2 (2026-12-16): every procedure of FileNames
 syntax given as the host's; MakePath and SubDirectory (until then
 MakeSubdirectory, a procedure) are such functions, FALSE with path ""
 when the name is not one or does not fit.
+
+Library item 9 step 4 (2026-12-16): a directory's listing
+(OpenListing, NextEntry, CloseListing), through opendir, readdir and
+closedir in Directories.c; an entry's kind comes from d_type, or
+from fstatat when the file system does not give it.
 ```
 
 ```oberon
@@ -1253,6 +1258,13 @@ MODULE Directories;
 
     (* what separates the directories of a list of them *)
     pathSeparator* = ":";
+
+    (* the kinds of a listing's entry (NextEntry): a regular file, a
+       directory, a symbolic link (not followed), anything else *)
+    regular* = 0;
+    directory* = 1;
+    link* = 2;
+    other* = 3;
   TYPE
     (* a name's parts, as FileNames splits it (Split) *)
     Span* = FileNames.Span;
@@ -1260,6 +1272,11 @@ MODULE Directories;
 
     (* a search for the files a pattern names (StartSearch, NextFile) *)
     Search* = RECORD  END;
+
+    (* the entries of a directory, one at a time (OpenListing, NextEntry,
+       CloseListing): its DIR (Directories.c), whether it is open, and
+       whether an entry was passed over or reading failed *)
+    Listing* = RECORD  END;
 
   (* Where the file's own name starts in path: after its last "/", or 0. *)
   PROCEDURE NameStart*(path: ARRAY OF CHAR): INTEGER;
@@ -1378,6 +1395,31 @@ MODULE Directories;
   (* Makes the directory dir and those it is in that are missing, as mkdir
      -p does; whether dir is a directory afterwards. *)
   PROCEDURE MakeDirectory*(dir: ARRAY OF CHAR): BOOLEAN;
+
+  (* The listing closed: nothing for one that is closed already, or a
+     zeroed one. *)
+  PROCEDURE CloseListing*(VAR listing: Listing);
+
+  (* Opens a listing of the directory dir, "" the current one, after
+     closing listing if it is open: FALSE if dir is not there, is not a
+     directory, or cannot be read. An empty directory opens, and its first
+     NextEntry is FALSE. *)
+  PROCEDURE OpenListing*(VAR listing: Listing; dir: ARRAY OF CHAR): BOOLEAN;
+
+  (* OpenListing: Unix keeps no versions of a file. *)
+  PROCEDURE OpenListingAllVersions*(VAR listing: Listing; dir: ARRAY OF CHAR): BOOLEAN;
+
+  (* The listing's next entry, its name alone in name and its kind
+     (regular, directory, link, other) in kind: FALSE, name "", at the end,
+     and ever after until it is opened again. An entry whose name does not
+     fit in name is passed over, and a read that fails ends the listing;
+     either makes ListingFailed TRUE. *)
+  PROCEDURE NextEntry*(VAR listing: Listing; VAR name: ARRAY OF CHAR; VAR kind: INTEGER): BOOLEAN;
+
+  (* Whether an entry of the listing was passed over, its name too long
+     for NextEntry's name, or reading the directory failed, since it was
+     opened. *)
+  PROCEDURE ListingFailed*(VAR listing: Listing): BOOLEAN;
 END Directories.
 ```
 

@@ -1,0 +1,67 @@
+build status: %X10000001
+tree [[.TREE]]:
+  ALPHA.MOD regular
+  BETA.TXT regular
+  EMPTY.DIR directory
+  SUB.DIR directory
+  4 entries
+  after the end, name empty TRUE
+  failed FALSE
+  another entry FALSE
+  after closing, an entry FALSE
+tree, every version [[.TREE]]:
+  ALPHA.MOD;2 regular
+  ALPHA.MOD;1 regular
+  BETA.TXT;1 regular
+  EMPTY.DIR;1 directory
+  SUB.DIR;1 directory
+  5 entries
+  after the end, name empty TRUE
+  failed FALSE
+  another entry FALSE
+  after closing, an entry FALSE
+its file [TREE.DIR]:
+  ALPHA.MOD regular
+  BETA.TXT regular
+  EMPTY.DIR directory
+  SUB.DIR directory
+  4 entries
+  after the end, name empty TRUE
+  failed FALSE
+  another entry FALSE
+  after closing, an entry FALSE
+its file, version 1 [TREE.DIR;1]:
+  ALPHA.MOD regular
+  BETA.TXT regular
+  EMPTY.DIR directory
+  SUB.DIR directory
+  4 entries
+  after the end, name empty TRUE
+  failed FALSE
+  another entry FALSE
+  after closing, an entry FALSE
+names of 7 characters at most [[.TREE]]:
+  SUB.DIR directory
+  1 entries
+  after the end, name empty TRUE
+  failed TRUE
+  another entry FALSE
+  after closing, an entry FALSE
+empty [[.TREE.EMPTY]]:
+  0 entries
+  after the end, name empty TRUE
+  failed FALSE
+  another entry FALSE
+  after closing, an entry FALSE
+missing [[.NOSUCHDIRECTORY]]: not opened
+a file [[.TREE]ALPHA.MOD]: not opened
+a file of type DIR, version 2 [TREE.DIR;2]: not opened
+a bare logical name [SYS$LOGIN]: not opened
+a bare name [TREE]: not opened
+[SYS$LOGIN:] has TREE.DIR: TRUE
+[] has TREE.DIR: TRUE
+open again: first TRUE
+  an entry TRUE
+  second TRUE
+  an entry of the second FALSE
+run status: %X00000001

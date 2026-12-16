@@ -20,7 +20,12 @@ MODULE Directories;
      (rtl/common), in its host form, the syntax argument left out and
      syntax given as the host's; MakePath and SubDirectory (until then
      MakeSubdirectory, a procedure) are such functions, FALSE with path ""
-     when the name is not one or does not fit. *)
+     when the name is not one or does not fit.
+
+     Library item 9 step 4 (2026-12-16): a directory's listing
+     (OpenListing, NextEntry, CloseListing), through opendir, readdir and
+     closedir in Directories.c; an entry's kind comes from d_type, or
+     from fstatat when the file system does not give it. *)
 
   IMPORT SYSTEM, Platform, FileNames;
 
@@ -29,6 +34,13 @@ MODULE Directories;
     syntax* = FileNames.unix;
     (* what separates the directories of a list of them *)
     pathSeparator* = ":";
+
+    (* the kinds of a listing's entry (NextEntry): a regular file, a
+       directory, a symbolic link (not followed), anything else *)
+    regular* = 0; directory* = 1; link* = 2; other* = 3;
+
+    (* a listing's states; a zeroed Listing is closed *)
+    listingClosed = 0; listingOpen = 1; listingEnded = 2;
 
   TYPE
     (* a name's parts, as FileNames splits it (Split) *)
@@ -40,9 +52,21 @@ MODULE Directories;
       context: INTEGER
     END;
 
+    (* the entries of a directory, one at a time (OpenListing, NextEntry,
+       CloseListing): its DIR (Directories.c), whether it is open, and
+       whether an entry was passed over or reading failed *)
+    Listing* = RECORD
+      handle: SYSTEM.ADDRESS;
+      state: INTEGER;
+      failed: BOOLEAN
+    END;
+
   PROCEDURE ["C", "Directories.-is-directory"] CIsDirectory(name: SYSTEM.ADDRESS): SYSTEM.INT32;
   PROCEDURE ["C", "Directories.-make"] CMake(name: SYSTEM.ADDRESS): SYSTEM.INT32;
   PROCEDURE ["C", "Directories.-real-path"] CRealPath(name, result, size: SYSTEM.ADDRESS): SYSTEM.INT32;
+  PROCEDURE ["C", "Directories.-open-listing"] COpenListing(name: SYSTEM.ADDRESS): SYSTEM.ADDRESS;
+  PROCEDURE ["C", "Directories.-next-entry"] CNextEntry(dir, name, size, kind: SYSTEM.ADDRESS): SYSTEM.INT32;
+  PROCEDURE ["C", "Directories.-close-listing"] CCloseListing(dir: SYSTEM.ADDRESS);
 
   (* Whether s has a terminating 0X inside its array. *)
   PROCEDURE Terminated(VAR s: ARRAY OF CHAR): BOOLEAN;
@@ -381,5 +405,85 @@ MODULE Directories;
     e := CMake(SYSTEM.ADR(dir));
     RETURN CIsDirectory(SYSTEM.ADR(dir)) # 0
   END MakeDirectory;
+
+  (* ---- Listing a directory (library item 9 step 4) ----
+
+     The names of the entries of a directory, one at a time, in the order
+     the system gives them, "." and ".." left out: opendir, readdir and
+     closedir (Directories.c), the kind of each from its d_type, or
+     fstatat's when the file system does not say, a symbolic link not
+     followed. A Listing not closed keeps its directory open. *)
+
+  (* The listing closed: nothing for one that is closed already, or a
+     zeroed one. *)
+  PROCEDURE CloseListing*(VAR listing: Listing);
+  BEGIN
+    IF listing.state # listingClosed THEN CCloseListing(listing.handle) END;
+    listing.handle := 0; listing.state := listingClosed
+  END CloseListing;
+
+  (* Opens a listing of the directory dir, "" the current one, after
+     closing listing if it is open: FALSE if dir is not there, is not a
+     directory, or cannot be read. An empty directory opens, and its first
+     NextEntry is FALSE. *)
+  PROCEDURE OpenListing*(VAR listing: Listing; dir: ARRAY OF CHAR): BOOLEAN;
+    VAR current: ARRAY 2 OF CHAR; handle: SYSTEM.ADDRESS;
+  BEGIN
+    CloseListing(listing);
+    listing.failed := FALSE;
+    IF ~Terminated(dir) THEN RETURN FALSE END;
+    IF dir[0] = 0X THEN
+      current := "."; handle := COpenListing(SYSTEM.ADR(current))
+    ELSE
+      handle := COpenListing(SYSTEM.ADR(dir))
+    END;
+    IF handle = 0 THEN RETURN FALSE END;
+    listing.handle := handle; listing.state := listingOpen;
+    RETURN TRUE
+  END OpenListing;
+
+  (* OpenListing: Unix keeps no versions of a file. *)
+  PROCEDURE OpenListingAllVersions*(VAR listing: Listing; dir: ARRAY OF CHAR): BOOLEAN;
+  BEGIN
+    RETURN OpenListing(listing, dir)
+  END OpenListingAllVersions;
+
+  (* The listing's next entry, its name alone in name and its kind
+     (regular, directory, link, other) in kind: FALSE, name "", at the end,
+     and ever after until it is opened again. An entry whose name does not
+     fit in name is passed over, and a read that fails ends the listing;
+     either makes ListingFailed TRUE. *)
+  PROCEDURE NextEntry*(VAR listing: Listing; VAR name: ARRAY OF CHAR; VAR kind: INTEGER): BOOLEAN;
+    VAR result, entryKind: SYSTEM.INT32;
+  BEGIN
+    IF LEN(name) = 0 THEN listing.failed := TRUE; RETURN FALSE END;
+    name[0] := 0X;
+    LOOP
+      IF listing.state # listingOpen THEN RETURN FALSE END;
+      result := CNextEntry(listing.handle, SYSTEM.ADR(name), SYSTEM.VAL(SYSTEM.ADDRESS, LEN(name)),
+                           SYSTEM.ADR(entryKind));
+      IF result = 1 THEN
+        IF entryKind = 0 THEN kind := regular
+        ELSIF entryKind = 1 THEN kind := directory
+        ELSIF entryKind = 2 THEN kind := link
+        ELSE kind := other
+        END;
+        RETURN TRUE
+      ELSIF result = -2 THEN
+        listing.failed := TRUE
+      ELSE
+        IF result # 0 THEN listing.failed := TRUE END;
+        listing.state := listingEnded
+      END
+    END
+  END NextEntry;
+
+  (* Whether an entry of the listing was passed over, its name too long
+     for NextEntry's name, or reading the directory failed, since it was
+     opened. *)
+  PROCEDURE ListingFailed*(VAR listing: Listing): BOOLEAN;
+  BEGIN
+    RETURN listing.failed
+  END ListingFailed;
 
 END Directories.

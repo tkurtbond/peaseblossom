@@ -8,7 +8,8 @@ MODULE Directories;
      did before it had this module. FileNames' host forms (library item 9
      step 2) are here too, over rtl/common/FileNames.Mod, which Stage 0
      compiles first, and FullName (step 3) calls realpath(3) through one
-     of voc's C procedures (survey decision 13). *)
+     of voc's C procedures (survey decision 13). The listing (step 4) is
+     opendir, readdir, closedir and fstatat through more of them. *)
 
   IMPORT SYSTEM, Platform, FileNames;
 
@@ -17,6 +18,12 @@ MODULE Directories;
     syntax* = FileNames.unix;
     (* what separates the directories of a list of them *)
     pathSeparator* = ":";
+
+    (* the kinds of a listing's entry (NextEntry) *)
+    regular* = 0; directory* = 1; link* = 2; other* = 3;
+
+    (* a listing's states *)
+    listingClosed = 0; listingOpen = 1; listingEnded = 2;
 
   TYPE
     (* a name's parts, as FileNames splits it (Split) *)
@@ -28,9 +35,36 @@ MODULE Directories;
       context: INTEGER
     END;
 
+    (* the entries of a directory, one at a time (OpenListing) *)
+    Listing* = RECORD
+      handle: SYSTEM.ADDRESS;
+      state: INTEGER;
+      failed: BOOLEAN
+    END;
+
   PROCEDURE -AincludeStdlib '#include <stdlib.h>';
   (* realpath(3), resolved at least PATH_MAX long *)
   PROCEDURE -realpath(VAR name, resolved: ARRAY OF CHAR): SYSTEM.PTR "realpath((char*)name, (char*)resolved)";
+
+  PROCEDURE -AincludeDirent '#include <dirent.h>';
+  PROCEDURE -AincludeErrno '#include <errno.h>';
+  PROCEDURE -AincludeFcntl '#include <fcntl.h>';
+  PROCEDURE -AincludeStat '#include <sys/stat.h>';
+  PROCEDURE -opendir(VAR name: ARRAY OF CHAR): SYSTEM.ADDRESS "(ADDRESS)opendir((char*)name)";
+  PROCEDURE -readdir(dir: SYSTEM.ADDRESS): SYSTEM.ADDRESS "(ADDRESS)readdir((DIR*)dir)";
+  PROCEDURE -closedir(dir: SYSTEM.ADDRESS) "closedir((DIR*)dir)";
+  PROCEDURE -clearErrno "errno = 0";
+  PROCEDURE -errno(): INTEGER "errno";
+  PROCEDURE -entryName(entry: SYSTEM.ADDRESS): SYSTEM.ADDRESS "(ADDRESS)((struct dirent*)entry)->d_name";
+  PROCEDURE -entryType(entry: SYSTEM.ADDRESS): INTEGER "(INT32)((struct dirent*)entry)->d_type";
+  PROCEDURE -typeRegular(): INTEGER "DT_REG";
+  PROCEDURE -typeDirectory(): INTEGER "DT_DIR";
+  PROCEDURE -typeLink(): INTEGER "DT_LNK";
+  PROCEDURE -typeUnknown(): INTEGER "DT_UNKNOWN";
+  (* the kind of the entry name of the directory dir, a link not followed:
+     a statement expression (gcc's and clang's), as a voc C procedure is a
+     macro *)
+  PROCEDURE -kindAt(dir, name: SYSTEM.ADDRESS): INTEGER "({ struct stat s_; fstatat(dirfd((DIR*)dir), (char*)name, &s_, AT_SYMLINK_NOFOLLOW) != 0 ? 3 : S_ISREG(s_.st_mode) ? 0 : S_ISDIR(s_.st_mode) ? 1 : S_ISLNK(s_.st_mode) ? 2 : 3; })";
 
   (* Where the file's own name starts in path: after its last "/", or 0. *)
   PROCEDURE NameStart*(path: ARRAY OF CHAR): INTEGER;
@@ -376,5 +410,87 @@ MODULE Directories;
     status := Platform.System(command);
     RETURN IsDirectory(dir)
   END MakeDirectory;
+
+  (* ---- Listing a directory (library item 9 step 4) ----
+
+     rtl/llvm/Directories.Mod's. voc does not zero a procedure's
+     variables, so OpenListing cannot tell an open listing from a new one,
+     and does not close it: close every listing it opened. *)
+
+  (* The listing closed, if it is open. *)
+  PROCEDURE CloseListing*(VAR listing: Listing);
+  BEGIN
+    IF listing.state # listingClosed THEN closedir(listing.handle) END;
+    listing.handle := 0; listing.state := listingClosed
+  END CloseListing;
+
+  (* Opens a listing of the directory dir, "" the current one: FALSE if
+     dir is not there, is not a directory, or cannot be read. *)
+  PROCEDURE OpenListing*(VAR listing: Listing; dir: ARRAY OF CHAR): BOOLEAN;
+    VAR current: ARRAY 2 OF CHAR;
+  BEGIN
+    listing.failed := FALSE;
+    IF dir[0] = 0X THEN
+      current := "."; listing.handle := opendir(current)
+    ELSE
+      listing.handle := opendir(dir)
+    END;
+    IF listing.handle = 0 THEN listing.state := listingClosed; RETURN FALSE END;
+    listing.state := listingOpen;
+    RETURN TRUE
+  END OpenListing;
+
+  (* OpenListing: Unix keeps no versions of a file. *)
+  PROCEDURE OpenListingAllVersions*(VAR listing: Listing; dir: ARRAY OF CHAR): BOOLEAN;
+  BEGIN
+    RETURN OpenListing(listing, dir)
+  END OpenListingAllVersions;
+
+  (* The listing's next entry, but "." and "..", its name in name and its
+     kind in kind: FALSE, name "", at the end. *)
+  PROCEDURE NextEntry*(VAR listing: Listing; VAR name: ARRAY OF CHAR; VAR kind: INTEGER): BOOLEAN;
+    VAR entry, address: SYSTEM.ADDRESS; type, i: INTEGER; c: CHAR;
+  BEGIN
+    IF LEN(name) = 0 THEN listing.failed := TRUE; RETURN FALSE END;
+    name[0] := 0X;
+    LOOP
+      IF listing.state # listingOpen THEN RETURN FALSE END;
+      clearErrno;
+      entry := readdir(listing.handle);
+      IF entry = 0 THEN
+        IF errno() # 0 THEN listing.failed := TRUE END;
+        listing.state := listingEnded;
+        RETURN FALSE
+      END;
+      address := entryName(entry);
+      i := 0;
+      SYSTEM.GET(address, c);
+      WHILE (c # 0X) & (i < LEN(name) - 1) DO
+        name[i] := c; INC(i); SYSTEM.GET(address + i, c)
+      END;
+      name[i] := 0X;
+      IF c # 0X THEN
+        listing.failed := TRUE; name[0] := 0X
+      ELSIF (name = ".") OR (name = "..") THEN
+        name[0] := 0X
+      ELSE
+        type := entryType(entry);
+        IF type = typeRegular() THEN kind := regular
+        ELSIF type = typeDirectory() THEN kind := directory
+        ELSIF type = typeLink() THEN kind := link
+        ELSIF type = typeUnknown() THEN kind := kindAt(listing.handle, address)
+        ELSE kind := other
+        END;
+        RETURN TRUE
+      END
+    END
+  END NextEntry;
+
+  (* Whether an entry was passed over, its name too long, or reading the
+     directory failed. *)
+  PROCEDURE ListingFailed*(VAR listing: Listing): BOOLEAN;
+  BEGIN
+    RETURN listing.failed
+  END ListingFailed;
 
 END Directories.

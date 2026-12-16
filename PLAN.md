@@ -1099,7 +1099,16 @@ Those done while Phase 15 was current, 1 and 2, are in
       no `.` or `..`; the system's order. `opendir`/`readdir` on Unix,
       `LIB$FIND_FILE` on VMS, voc's own C procedures in `rtl/voc`.
       `NextFile` stays. Then `Poc.ModuleNameIgnoringCase` and
-      `Libraries.OtherTargets` drop the shell.
+      `Libraries.OtherTargets` drop the shell. Step 4 built 2026-12-16
+      on the `listing` branch (the user's choices that day): an open
+      fails on a name that is no directory, an empty one opens and
+      gives no entry; on VMS `dir` is a directory spec, a directory
+      file (`LIB.DIR`) or `""`, a bare `LIB` or `SYS$LOGIN` refused; a
+      listing opened again is closed first, and a zeroed one is
+      closed. `ModuleNameIgnoringCase` (still Unix only) and
+      `OtherTargets` (on Unix; still `""` on VMS) list directories with
+      it, so `-verbose -verbose` no longer shows their shell commands.
+      Fixtures `llvm-directory-listing` and `vax-directory-listing`.
 
 10. `Out.Hex` as voc 5.4.3's, and `HexDigits` [done]:
     `doc/history/ongoing-work.md`.

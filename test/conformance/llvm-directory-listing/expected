@@ -1,0 +1,58 @@
+-O2: exit 0
+-OC: exit 0
+tree [tree]:
+  Beta.txt regular
+  alpha.mod regular
+  empty directory
+  link link
+  sub directory
+  5 entries
+  after the end, name empty TRUE
+  failed FALSE
+  another entry FALSE
+  after closing, an entry FALSE
+tree/ [tree/]:
+  Beta.txt regular
+  alpha.mod regular
+  empty directory
+  link link
+  sub directory
+  5 entries
+  after the end, name empty TRUE
+  failed FALSE
+  another entry FALSE
+  after closing, an entry FALSE
+tree, every version [tree]:
+  Beta.txt regular
+  alpha.mod regular
+  empty directory
+  link link
+  sub directory
+  5 entries
+  after the end, name empty TRUE
+  failed FALSE
+  another entry FALSE
+  after closing, an entry FALSE
+names of 7 characters at most [tree]:
+  empty directory
+  link link
+  sub directory
+  3 entries
+  after the end, name empty TRUE
+  failed TRUE
+  another entry FALSE
+  after closing, an entry FALSE
+empty [tree/empty]:
+  0 entries
+  after the end, name empty TRUE
+  failed FALSE
+  another entry FALSE
+  after closing, an entry FALSE
+missing [no-such-directory]: not opened
+a file [tree/alpha.mod]: not opened
+[] has tree: TRUE
+[.] has tree: TRUE
+open again: first TRUE
+  an entry TRUE
+  second TRUE
+  an entry of the second FALSE
