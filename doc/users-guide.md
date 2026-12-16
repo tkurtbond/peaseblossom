@@ -1075,6 +1075,38 @@ each collection, so that collections come about twice as often. A larger factor
 (up to 1000 per cent) collects less often in more memory. Values below
 125 or above 1000 change nothing.
 
+**Settings from the environment.** The heap's settings can also be given
+when a program is run, without changing it, by five environment
+variables, read when the program starts:
+
+| Name | Setting | Value |
+|---|---|---|
+| `POC_HEAP_LIMIT` | `SetHeapLimit` | a size, 1 byte or more |
+| `POC_HEAP_CHUNK` | `SetChunkSize` | a size, 1K to 256M |
+| `POC_HEAP_GROWTH` | `SetGrowthFactor` | 125 to 1000 (per cent) |
+| `POC_HEAP_FUTILE` | `SetFutileCollectionLimit` | `freePercent,inARow`: 0 to 99, a comma, then 1 or more |
+| `POC_HEAP_MARK_STACK` | `SetMarkStackCapacity` | 1 entry or more |
+
+A size is a number of bytes, or a number followed by `K`, `M` or `G` (in
+either case) for 1024 bytes, 1024 K or 1024 M: `POC_HEAP_LIMIT=64M
+./program`. A setting given this way wins over the program's own: its
+call of the setter then changes nothing, so the person running a program
+has the last word. A value that is not one of these is ignored, with one
+line on standard error saying so, and the program runs with the setting
+it would have had:
+
+```
+POC_HEAP_GROWTH="124" ignored: not 125..1000
+```
+
+On VAX/VMS they are logical names, found through `LNM$FILE_DEV` as a
+file name's logical names are: `DEFINE POC_HEAP_LIMIT 64M` before `RUN`,
+or `DEFINE/USER_MODE` for one image only. Case does not matter, so
+`DEFINE`'s capitals are no trouble, and `DEFINE POC_HEAP_FUTILE 2,5` works
+although DCL makes it a search list of two strings: their strings are
+joined with commas. A warning goes to `SYS$ERROR`. Every program poc
+builds reads them, and so does poc itself.
+
 ## 11. Coroutines
 
 A coroutine is a procedure running on a stack of its own, which can stop

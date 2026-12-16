@@ -3277,3 +3277,43 @@ were current are in those phases' records, `doc/history/phases/`.
     paid 11 to 26% more instructions for 1 to 2 MB, and on `doc/just`
     peaked higher at 150 than at 200. The user's choice: poroff keeps
     the default for every tool.
+
+29. The collector's settings from the environment [done] (the user,
+    2026-12-15, after item 28 was measured on poroff). Proposed: whoever
+    runs a program can change its collector's settings without
+    rebuilding it, as Go's `GOGC` does. `GarbageCollectedHeap`'s body
+    reads one name per setting: on POSIX an environment variable
+    (`getenv`), on VMS a logical name (`$TRNLNM` through `LNM$FILE_DEV`,
+    so a process, job, group or system definition). Decided (#1b #2a
+    #3a):
+    - Every setting a user would change: the heap limit, the chunk
+      size, the growth factor and the futile-collection limit, each
+      under its own name.
+    - The name wins: a setting it gave is kept when the program calls
+      the setter (that call is ignored), since whoever runs the program
+      has the last word.
+    - On VMS a logical name, not a DCL symbol.
+    Decided too (#1a #2b #3b #4b):
+    - The names: `POC_HEAP_LIMIT`, `POC_HEAP_CHUNK`, `POC_HEAP_GROWTH`,
+      `POC_HEAP_FUTILE` ("freePercent,inARow", e.g. `2,5`) and
+      `POC_HEAP_MARK_STACK` (the mark stack's capacity in entries).
+    - A value out of range or unreadable is ignored, with a one-line
+      warning on standard error naming it.
+    - The limit and the chunk in bytes, or with a `K`, `M` or `G`
+      suffix (`POC_HEAP_LIMIT=512M`).
+
+    Built 2026-12-15: `GarbageCollectedHeap`'s body, after its defaults,
+    reads the five names (`ReadEnvironment`) and records each setting
+    one gave in `fromEnvironment`, which the five setters check. LLVM
+    reads them with `getenv`; the VAX runtime with `POC_TRNLNM` through
+    `LNM$FILE_DEV`, case ignored, every string of a search list joined
+    with commas (DCL makes `DEFINE POC_HEAP_FUTILE 2,5` a list of two).
+    Ranges: the limit 1 byte or more, the chunk 1K..256M, the growth
+    125..1000, the futile limit 0..99 then 1..2147483647, the mark stack
+    1 entry up to what an address can hold. A warning (`write` to
+    descriptor 2, `SYS$ERROR` on VMS) quotes at most 64 characters of the
+    value. Fixtures `llvm-gc-environment` (both size models: each name
+    taking effect and winning over the program's call, `K`/`M`/`G` in
+    either case, bad values warned of and ignored) and
+    `vax-gc-environment` (the same program on the guest, with
+    `DEFINE/USER_MODE`, passed both ways).

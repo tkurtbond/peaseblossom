@@ -2053,11 +2053,15 @@ MODULE GarbageCollectedHeap;
   PROCEDURE RunningFinalizer*(): BOOLEAN;
 
   (* The most bytes the heap may ask calloc for in total. A limit already
-     below what is held is accepted; the heap just cannot grow. *)
+     below what is held is accepted; the heap just cannot grow.
+     POC_HEAP_LIMIT, read when the program starts, wins over this call
+     (SETTINGS FROM THE ENVIRONMENT below). *)
   PROCEDURE SetHeapLimit*(bytes: SYSTEM.ADDRESS);
 
   (* The size the heap grows by (a bigger request gets a chunk of its
-     own size). Takes effect for the next chunk. *)
+     own size). Takes effect for the next chunk.
+     POC_HEAP_CHUNK, read when the program starts, wins over this call
+     (SETTINGS FROM THE ENVIRONMENT below). *)
   PROCEDURE SetChunkSize*(bytes: SYSTEM.ADDRESS);
 
   (* How much room a collection leaves: after one, the heap grows until
@@ -2067,7 +2071,9 @@ MODULE GarbageCollectedHeap;
      leaves room for half the live data, at 200 for all of it, so
      collections come twice as often). Values outside 125..1000 leave the
      setting as it was. Takes effect at the next collection. (PLAN.md,
-     "Ongoing implementation enhancements", 28.) *)
+     "Ongoing implementation enhancements", 28.)
+     POC_HEAP_GROWTH, read when the program starts, wins over this call
+     (SETTINGS FROM THE ENVIRONMENT below). *)
   PROCEDURE SetGrowthFactor*(percent: LONGINT);
 
   (* When Allocate gives up on a heap at its ceiling: after inARow
@@ -2079,11 +2085,15 @@ MODULE GarbageCollectedHeap;
      every byte the program gets. The default is 2 and 5; freePercent 0
      turns the rule off, and values outside 0..99, or an inARow below 1,
      leave the setting as it was. A Collect the program calls is never
-     counted. (PLAN.md, "Ongoing implementation enhancements", 16.) *)
+     counted. (PLAN.md, "Ongoing implementation enhancements", 16.)
+     POC_HEAP_FUTILE, read when the program starts, wins over this call
+     (SETTINGS FROM THE ENVIRONMENT below). *)
   PROCEDURE SetFutileCollectionLimit*(freePercent: LONGINT; inARow: LONGINT);
 
   (* How many entries the mark stack holds - a tiny one exercises the
-     overflow fallback. Only effective before the first collection. *)
+     overflow fallback. Only effective before the first collection.
+     POC_HEAP_MARK_STACK, read when the program starts, wins over this call
+     (SETTINGS FROM THE ENVIRONMENT below). *)
   PROCEDURE SetMarkStackCapacity*(entries: SYSTEM.ADDRESS);
 
   (* The number of collections so far. *)

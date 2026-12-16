@@ -1,0 +1,35 @@
+build status: %X10000001
+== 0 400
+heap within 400..500 per cent of the live data
+== POC_HEAP_GROWTH 150: 0 150
+heap within 150..187 per cent of the live data
+== 1
+kept 1000 records of 4 KB
+== POC_HEAP_LIMIT 1M: 1, its messages not shown
+run status: %X10158214
+== POC_HEAP_LIMIT 64m (DEFINE makes it 64M): 1
+kept 1000 records of 4 KB
+== 2
+heap 8 KB or more
+== POC_HEAP_CHUNK 2K: 2
+heap under 8 KB
+== POC_HEAP_MARK_STACK 1: 3
+list of 20000
+== POC_HEAP_FUTILE 0,1 (a search list): 3
+list of 20000
+== POC_HEAP_FUTILE "2,5": 3
+list of 20000
+== values ignored: 3
+list of 20000
+POC_HEAP_LIMIT="12X" ignored: not a size of 1 byte or more
+POC_HEAP_CHUNK="512M" ignored: not a size of 1K..256M
+POC_HEAP_GROWTH="124" ignored: not 125..1000
+POC_HEAP_FUTILE="2,0" ignored: not 0..99, a comma, then 1 or more
+POC_HEAP_MARK_STACK="ABC" ignored: not 1 entry or more
+== values ignored: 3
+list of 20000
+POC_HEAP_LIMIT="8G" ignored: not a size of 1 byte or more
+POC_HEAP_CHUNK="1023" ignored: not a size of 1K..256M
+POC_HEAP_GROWTH="150%" ignored: not 125..1000
+POC_HEAP_FUTILE="100,5" ignored: not 0..99, a comma, then 1 or more
+POC_HEAP_MARK_STACK="0" ignored: not 1 entry or more

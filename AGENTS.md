@@ -259,7 +259,7 @@ out-of-memory hooks (`GarbageCollectedHeap.AddOutOfMemoryHook`, 16 at most:
 a 17th is exit 21), never leaving NIL (2026-11-30); at the heap's ceiling
 also after five collections in a row that each left under 2% free
 (`SetFutileCollectionLimit`, 2026-12-01). After a collection the heap grows
-to twice the live data (`SetGrowthFactor`, 125..1000 per cent, 2026-12-15). `&` and `OR` short-circuit. `NEW` pulls in
+to twice the live data (`SetGrowthFactor`, 125..1000 per cent, 2026-12-15). Five environment variables (VMS: logical names) `POC_HEAP_LIMIT`, `_CHUNK`, `_GROWTH`, `_FUTILE`, `_MARK_STACK` give these settings when a program starts, winning over its setter calls (item 29). `&` and `OR` short-circuit. `NEW` pulls in
 `GarbageCollectedHeap`/`ModuleTable` from the import path. Every variable
 starts at zero, locals included (Phase 11 D16, 2026-09-26).
 `GarbageCollectedHeap.RegisterFinalizer` (Phase 12 step 5c, voc's `Heap`'s):

@@ -262,7 +262,15 @@ has the full account; all probed against real voc 2026-09-19):
   block area is twice the live data;
   `GarbageCollectedHeap.SetGrowthFactor(percent)` (`PLAN.md`, item 28,
   2026-12-15) sets that factor, 125 to 1000 per cent, so a program can
-  hold less memory for more frequent collections (`llvm-gc-growth`). voc
+  hold less memory for more frequent collections (`llvm-gc-growth`). The
+  module's body reads `POC_HEAP_LIMIT`, `POC_HEAP_CHUNK`,
+  `POC_HEAP_GROWTH`, `POC_HEAP_FUTILE` (`freePercent,inARow`) and
+  `POC_HEAP_MARK_STACK` (item 29, 2026-12-15): environment variables from
+  `getenv`, on VMS logical names through `LNM$FILE_DEV`, case ignored, a
+  search list's strings joined by commas. A size takes `K`, `M` or `G`. A
+  setting given so wins over the program's setter call, which then
+  changes nothing; a bad value is ignored with one line on standard error
+  (`llvm-gc-environment`, `vax-gc-environment`). voc
   has none of these. Only the *behavior* matches voc's; the exit statuses
   are poc's own numbering (voc's Halt codes come out as 246 for NIL, 251
   for a failed guard, 249 for `WITH`).

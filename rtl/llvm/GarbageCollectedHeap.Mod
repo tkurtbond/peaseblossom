@@ -231,6 +231,32 @@ MODULE GarbageCollectedHeap;
     hookCount: LONGINT;
     inHook: BOOLEAN;
 
+  CONST
+    (* SETTINGS FROM THE ENVIRONMENT (ReadEnvironment): the elements of
+       fromEnvironment, one for each setting a name gave, whose setter
+       then changes nothing *)
+    limitSetting = 0;
+    chunkSetting = 1;
+    growthSetting = 2;
+    futileSetting = 3;
+    markStackSetting = 4;
+    maxInARow = 2147483647;
+
+  TYPE
+    SettingText = ARRAY 256 OF CHAR;
+
+  VAR
+    fromEnvironment: SET;
+    maxAddress: SYSTEM.ADDRESS; (* MAX(SYSTEM.ADDRESS), set by the module body *)
+    (* the value ReadSetting found, 0X-terminated; settingTooLong when it
+       did not fit, and scanPosition, the next character to scan *)
+    settingText: SettingText;
+    settingTooLong: BOOLEAN;
+    scanPosition: LONGINT;
+    (* Warn's line *)
+    message: SettingText;
+    messageLength: SYSTEM.INT32;
+
   PROCEDURE ["C", "calloc"] CAllocate(count, size: SYSTEM.ADDRESS): SYSTEM.ADDRESS;
   PROCEDURE ["C", "free"] CFree(block: SYSTEM.ADDRESS);
   PROCEDURE ["C", "llvm.eh.unwind.init"] SpillRegisters;
@@ -239,6 +265,8 @@ MODULE GarbageCollectedHeap;
      returns to caller (inHook 1 if the NEW was in a hook), and trap 21 *)
   PROCEDURE ["C", "GarbageCollectedHeap.OutOfMemory"] OutOfMemory(caller: SYSTEM.ADDRESS; inHook: SYSTEM.INT32);
   PROCEDURE ["C", "GarbageCollectedHeap.-hook-table-full"] HookTableFull;
+  PROCEDURE ["C", "getenv"] CGetEnv(name: SYSTEM.ADDRESS): SYSTEM.ADDRESS;
+  PROCEDURE ["C", "write"] SysWrite(descriptor: SYSTEM.INT32; buffer, count: SYSTEM.ADDRESS);
 
   (* ---- word and byte access ---- *)
 
@@ -1051,17 +1079,23 @@ MODULE GarbageCollectedHeap;
   END RunningFinalizer;
 
   (* The most bytes the heap may ask calloc for in total. A limit already
-     below what is held is accepted; the heap just cannot grow. *)
+     below what is held is accepted; the heap just cannot grow.
+     POC_HEAP_LIMIT, read when the program starts, wins over this call
+     (SETTINGS FROM THE ENVIRONMENT below). *)
   PROCEDURE SetHeapLimit*(bytes: SYSTEM.ADDRESS);
   BEGIN
-    heapLimit := bytes
+    IF ~(limitSetting IN fromEnvironment) THEN heapLimit := bytes END
   END SetHeapLimit;
 
   (* The size the heap grows by (a bigger request gets a chunk of its
-     own size). Takes effect for the next chunk. *)
+     own size). Takes effect for the next chunk.
+     POC_HEAP_CHUNK, read when the program starts, wins over this call
+     (SETTINGS FROM THE ENVIRONMENT below). *)
   PROCEDURE SetChunkSize*(bytes: SYSTEM.ADDRESS);
   BEGIN
-    IF (bytes >= 1024) & (bytes <= maxChunkBytes) THEN chunkBytes := bytes END
+    IF (bytes >= 1024) & (bytes <= maxChunkBytes) & ~(chunkSetting IN fromEnvironment) THEN
+      chunkBytes := bytes
+    END
   END SetChunkSize;
 
   (* How much room a collection leaves: after one, the heap grows until
@@ -1071,10 +1105,12 @@ MODULE GarbageCollectedHeap;
      leaves room for half the live data, at 200 for all of it, so
      collections come twice as often). Values outside 125..1000 leave the
      setting as it was. Takes effect at the next collection. (PLAN.md,
-     "Ongoing implementation enhancements", 28.) *)
+     "Ongoing implementation enhancements", 28.)
+     POC_HEAP_GROWTH, read when the program starts, wins over this call
+     (SETTINGS FROM THE ENVIRONMENT below). *)
   PROCEDURE SetGrowthFactor*(percent: LONGINT);
   BEGIN
-    IF (percent >= 125) & (percent <= 1000) THEN
+    IF (percent >= 125) & (percent <= 1000) & ~(growthSetting IN fromEnvironment) THEN
       growthPercent := SYSTEM.VAL(SYSTEM.ADDRESS, percent)
     END
   END SetGrowthFactor;
@@ -1088,10 +1124,13 @@ MODULE GarbageCollectedHeap;
      every byte the program gets. The default is 2 and 5; freePercent 0
      turns the rule off, and values outside 0..99, or an inARow below 1,
      leave the setting as it was. A Collect the program calls is never
-     counted. (PLAN.md, "Ongoing implementation enhancements", 16.) *)
+     counted. (PLAN.md, "Ongoing implementation enhancements", 16.)
+     POC_HEAP_FUTILE, read when the program starts, wins over this call
+     (SETTINGS FROM THE ENVIRONMENT below). *)
   PROCEDURE SetFutileCollectionLimit*(freePercent, inARow: LONGINT);
   BEGIN
-    IF (freePercent >= 0) & (freePercent <= 99) & (inARow >= 1) THEN
+    IF (freePercent >= 0) & (freePercent <= 99) & (inARow >= 1)
+        & ~(futileSetting IN fromEnvironment) THEN
       futileFreePercent := freePercent;
       futileInARow := inARow;
       futileCount := 0
@@ -1099,11 +1138,189 @@ MODULE GarbageCollectedHeap;
   END SetFutileCollectionLimit;
 
   (* How many entries the mark stack holds - a tiny one exercises the
-     overflow fallback. Only effective before the first collection. *)
+     overflow fallback. Only effective before the first collection.
+     POC_HEAP_MARK_STACK, read when the program starts, wins over this call
+     (SETTINGS FROM THE ENVIRONMENT below). *)
   PROCEDURE SetMarkStackCapacity*(entries: SYSTEM.ADDRESS);
   BEGIN
-    IF (entries >= 1) & (markStack = 0) THEN markStackCapacity := entries END
+    IF (entries >= 1) & (markStack = 0) & ~(markStackSetting IN fromEnvironment) THEN
+      markStackCapacity := entries
+    END
   END SetMarkStackCapacity;
+
+  (* ---- settings from the environment ---- *)
+
+  (* SETTINGS FROM THE ENVIRONMENT. The module body reads five environment
+     variables, and a setting one of them gives wins over the program's
+     own: the setter for it then changes nothing. (PLAN.md, "Ongoing
+     implementation enhancements", 29.)
+
+       POC_HEAP_LIMIT       SetHeapLimit's bytes, 1 or more
+       POC_HEAP_CHUNK       SetChunkSize's bytes, 1K..256M
+       POC_HEAP_GROWTH      SetGrowthFactor's percent, 125..1000
+       POC_HEAP_FUTILE      SetFutileCollectionLimit's freePercent and
+                            inARow, as "2,5": 0..99, then 1 or more
+       POC_HEAP_MARK_STACK  SetMarkStackCapacity's entries, 1 or more
+
+     A size is decimal digits, then K, M or G for that many KiB, MiB or
+     GiB if any (either case). A value that is not of its form or not in
+     its range is ignored, with a line on standard error that names it:
+     POC_HEAP_GROWTH="50" ignored: not 125..1000. *)
+
+  (* The value of the environment variable name, in settingText; FALSE
+     if there is none. *)
+  PROCEDURE ReadSetting(name: ARRAY OF CHAR): BOOLEAN;
+    VAR value: SYSTEM.ADDRESS; i: LONGINT; ch: CHAR;
+  BEGIN
+    value := CGetEnv(SYSTEM.ADR(name));
+    IF value = 0 THEN RETURN FALSE END;
+    i := 0;
+    SYSTEM.GET(value, ch);
+    WHILE (ch # 0X) & (i < LEN(settingText) - 1) DO
+      settingText[i] := ch;
+      INC(i);
+      SYSTEM.GET(value + i, ch)
+    END;
+    settingText[i] := 0X;
+    settingTooLong := ch # 0X;
+    RETURN TRUE
+  END ReadSetting;
+
+  (* message, a line on standard error *)
+  PROCEDURE WriteMessage;
+  BEGIN
+    message[messageLength] := 0AX;
+    SysWrite(2, SYSTEM.ADR(message), messageLength + 1)
+  END WriteMessage;
+
+  (* The decimal number at scanPosition, at most max, in value, scanned
+     past; FALSE if there is no digit there or it is too big. *)
+  PROCEDURE ScanNumber(max: SYSTEM.ADDRESS; VAR value: SYSTEM.ADDRESS): BOOLEAN;
+    VAR digit: SYSTEM.ADDRESS; any: BOOLEAN;
+  BEGIN
+    value := 0;
+    any := FALSE;
+    IF settingTooLong THEN RETURN FALSE END;
+    WHILE (settingText[scanPosition] >= "0") & (settingText[scanPosition] <= "9") DO
+      digit := ORD(settingText[scanPosition]) - ORD("0");
+      IF value > (max - digit) DIV 10 THEN RETURN FALSE END;
+      value := value * 10 + digit;
+      INC(scanPosition);
+      any := TRUE
+    END;
+    RETURN any
+  END ScanNumber;
+
+  (* The whole value a number at most max, in value. *)
+  PROCEDURE ScanWhole(max: SYSTEM.ADDRESS; VAR value: SYSTEM.ADDRESS): BOOLEAN;
+  BEGIN
+    scanPosition := 0;
+    RETURN ScanNumber(max, value) & (settingText[scanPosition] = 0X)
+  END ScanWhole;
+
+  (* The whole value a size, in bytes. *)
+  PROCEDURE ScanSize(VAR bytes: SYSTEM.ADDRESS): BOOLEAN;
+    VAR unit: SYSTEM.ADDRESS; ch: CHAR;
+  BEGIN
+    scanPosition := 0;
+    IF ~ScanNumber(maxAddress, bytes) THEN RETURN FALSE END;
+    ch := settingText[scanPosition];
+    unit := 1;
+    IF (ch = "K") OR (ch = "k") THEN unit := 1024
+    ELSIF (ch = "M") OR (ch = "m") THEN unit := 1048576
+    ELSIF (ch = "G") OR (ch = "g") THEN unit := 1073741824
+    END;
+    IF unit > 1 THEN
+      IF bytes > maxAddress DIV unit THEN RETURN FALSE END;
+      bytes := bytes * unit;
+      INC(scanPosition)
+    END;
+    RETURN settingText[scanPosition] = 0X
+  END ScanSize;
+
+  (* text added to message, as much as fits *)
+  PROCEDURE AppendToMessage(text: ARRAY OF CHAR);
+    VAR i: LONGINT;
+  BEGIN
+    i := 0;
+    WHILE (i < LEN(text)) & (text[i] # 0X) & (messageLength < LEN(message) - 1) DO
+      message[messageLength] := text[i];
+      INC(messageLength);
+      INC(i)
+    END;
+    message[messageLength] := 0X
+  END AppendToMessage;
+
+  (* The line that says name's value is ignored, and why: the value's
+     first 64 characters, then "..." if there are more. *)
+  PROCEDURE Warn(name, reason: ARRAY OF CHAR);
+    VAR shown: ARRAY 68 OF CHAR; i: LONGINT;
+  BEGIN
+    i := 0;
+    WHILE (i < 64) & (settingText[i] # 0X) DO shown[i] := settingText[i]; INC(i) END;
+    shown[i] := 0X;
+    IF (settingText[i] # 0X) OR settingTooLong THEN
+      shown[i] := "."; shown[i + 1] := "."; shown[i + 2] := "."; shown[i + 3] := 0X
+    END;
+    messageLength := 0;
+    AppendToMessage(name);
+    AppendToMessage('="');
+    AppendToMessage(shown);
+    AppendToMessage('" ignored: ');
+    AppendToMessage(reason);
+    WriteMessage
+  END Warn;
+
+  (* The settings the names give (SETTINGS FROM THE ENVIRONMENT above),
+     over the defaults, from the module body. *)
+  PROCEDURE ReadEnvironment;
+    VAR value, inARow: SYSTEM.ADDRESS;
+  BEGIN
+    IF ReadSetting("POC_HEAP_LIMIT") THEN
+      IF ScanSize(value) & (value >= 1) THEN
+        heapLimit := value;
+        INCL(fromEnvironment, limitSetting)
+      ELSE Warn("POC_HEAP_LIMIT", "not a size of 1 byte or more")
+      END
+    END;
+    IF ReadSetting("POC_HEAP_CHUNK") THEN
+      IF ScanSize(value) & (value >= 1024) & (value <= maxChunkBytes) THEN
+        chunkBytes := value;
+        INCL(fromEnvironment, chunkSetting)
+      ELSE Warn("POC_HEAP_CHUNK", "not a size of 1K..256M")
+      END
+    END;
+    IF ReadSetting("POC_HEAP_GROWTH") THEN
+      IF ScanWhole(1000, value) & (value >= 125) THEN
+        growthPercent := value;
+        INCL(fromEnvironment, growthSetting)
+      ELSE Warn("POC_HEAP_GROWTH", "not 125..1000")
+      END
+    END;
+    IF ReadSetting("POC_HEAP_FUTILE") THEN
+      scanPosition := 0;
+      IF ScanNumber(99, value) & (settingText[scanPosition] = ",") THEN
+        INC(scanPosition);
+        IF ScanNumber(maxInARow, inARow) & (settingText[scanPosition] = 0X)
+            & (inARow >= 1) THEN
+          futileFreePercent := SYSTEM.VAL(LONGINT, value);
+          futileInARow := SYSTEM.VAL(LONGINT, inARow);
+          futileCount := 0;
+          INCL(fromEnvironment, futileSetting)
+        END
+      END;
+      IF ~(futileSetting IN fromEnvironment) THEN
+        Warn("POC_HEAP_FUTILE", "not 0..99, a comma, then 1 or more")
+      END
+    END;
+    IF ReadSetting("POC_HEAP_MARK_STACK") THEN
+      IF ScanWhole(maxAddress DIV 64, value) & (value >= 1) THEN
+        markStackCapacity := value;
+        INCL(fromEnvironment, markStackSetting)
+      ELSE Warn("POC_HEAP_MARK_STACK", "not 1 entry or more")
+      END
+    END
+  END ReadEnvironment;
 
   (* ---- observation, for tests and tools ---- *)
 
@@ -1228,5 +1445,7 @@ BEGIN
   markStackCapacity := defaultMarkStackEntries;
   futileFreePercent := defaultFutileFreePercent;
   futileInARow := defaultFutileInARow;
-  growthPercent := defaultGrowthPercent
+  growthPercent := defaultGrowthPercent;
+  maxAddress := -(orderBias + 1);
+  ReadEnvironment
 END GarbageCollectedHeap.

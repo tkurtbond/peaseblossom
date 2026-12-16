@@ -1,0 +1,140 @@
+== -O2 ./llvm-gc-environment 0 400
+heap within 400..500 per cent of the live data
+exit=0
+== -O2 POC_HEAP_GROWTH=150 ./llvm-gc-environment 0 150
+heap within 150..187 per cent of the live data
+exit=0
+== -O2 ./llvm-gc-environment 1
+kept 1000 records of 4 KB
+exit=0
+== -O2 POC_HEAP_LIMIT=1M ./llvm-gc-environment 1
+heap exhausted: NEW cannot allocate the block (at llvm-gc-environment+0x...)
+exit=11
+== -O2 POC_HEAP_LIMIT=1048576 ./llvm-gc-environment 1
+heap exhausted: NEW cannot allocate the block (at llvm-gc-environment+0x...)
+exit=11
+== -O2 POC_HEAP_LIMIT=64m ./llvm-gc-environment 1
+kept 1000 records of 4 KB
+exit=0
+== -O2 POC_HEAP_LIMIT=1g ./llvm-gc-environment 1
+kept 1000 records of 4 KB
+exit=0
+== -O2 ./llvm-gc-environment 2
+heap 8 KB or more
+exit=0
+== -O2 POC_HEAP_CHUNK=2K ./llvm-gc-environment 2
+heap under 8 KB
+exit=0
+== -O2 POC_HEAP_MARK_STACK=1 ./llvm-gc-environment 3
+list of 20000
+exit=0
+== -O2 POC_HEAP_FUTILE=0,1 ./llvm-gc-environment 3
+list of 20000
+exit=0
+== -O2 POC_HEAP_FUTILE=2,5 POC_HEAP_CHUNK=1024 ./llvm-gc-environment 3
+list of 20000
+exit=0
+== -O2 POC_HEAP_LIMIT=0 POC_HEAP_CHUNK=1023 POC_HEAP_GROWTH=124 POC_HEAP_FUTILE=100,5 POC_HEAP_MARK_STACK=0 ./llvm-gc-environment 3
+POC_HEAP_LIMIT="0" ignored: not a size of 1 byte or more
+POC_HEAP_CHUNK="1023" ignored: not a size of 1K..256M
+POC_HEAP_GROWTH="124" ignored: not 125..1000
+POC_HEAP_FUTILE="100,5" ignored: not 0..99, a comma, then 1 or more
+POC_HEAP_MARK_STACK="0" ignored: not 1 entry or more
+list of 20000
+exit=0
+== -O2 POC_HEAP_LIMIT=12X POC_HEAP_CHUNK=512M POC_HEAP_GROWTH=1001 POC_HEAP_FUTILE=2,0 POC_HEAP_MARK_STACK=abc ./llvm-gc-environment 3
+POC_HEAP_LIMIT="12X" ignored: not a size of 1 byte or more
+POC_HEAP_CHUNK="512M" ignored: not a size of 1K..256M
+POC_HEAP_GROWTH="1001" ignored: not 125..1000
+POC_HEAP_FUTILE="2,0" ignored: not 0..99, a comma, then 1 or more
+POC_HEAP_MARK_STACK="abc" ignored: not 1 entry or more
+list of 20000
+exit=0
+== -O2 POC_HEAP_LIMIT=99999999999999999999G POC_HEAP_CHUNK= POC_HEAP_GROWTH= 150 POC_HEAP_FUTILE=2 POC_HEAP_MARK_STACK=99999999999999999999 ./llvm-gc-environment 3
+POC_HEAP_LIMIT="99999999999999999999G" ignored: not a size of 1 byte or more
+POC_HEAP_CHUNK="" ignored: not a size of 1K..256M
+POC_HEAP_GROWTH=" 150" ignored: not 125..1000
+POC_HEAP_FUTILE="2" ignored: not 0..99, a comma, then 1 or more
+POC_HEAP_MARK_STACK="99999999999999999999" ignored: not 1 entry or more
+list of 20000
+exit=0
+== -O2 POC_HEAP_LIMIT=8589934592G POC_HEAP_FUTILE=2,5x POC_HEAP_GROWTH=150% ./llvm-gc-environment 3
+POC_HEAP_LIMIT="8589934592G" ignored: not a size of 1 byte or more
+POC_HEAP_GROWTH="150%" ignored: not 125..1000
+POC_HEAP_FUTILE="2,5x" ignored: not 0..99, a comma, then 1 or more
+list of 20000
+exit=0
+== -O2 POC_HEAP_GROWTH=150150150150150150150150150150150150150150150150150150150150150150150150150150150150150150150150150150150150150150150150150150150150150150150150150150150150150150150150150150150150150150150150150150150150150150150150150150150150150150150150150150150150150150150 ./llvm-gc-environment 3
+POC_HEAP_GROWTH="1501501501501501501501501501501501501501501501501501501501501501..." ignored: not 125..1000
+list of 20000
+exit=0
+== -OC ./llvm-gc-environment 0 400
+heap within 400..500 per cent of the live data
+exit=0
+== -OC POC_HEAP_GROWTH=150 ./llvm-gc-environment 0 150
+heap within 150..187 per cent of the live data
+exit=0
+== -OC ./llvm-gc-environment 1
+kept 1000 records of 4 KB
+exit=0
+== -OC POC_HEAP_LIMIT=1M ./llvm-gc-environment 1
+heap exhausted: NEW cannot allocate the block (at llvm-gc-environment+0x...)
+exit=11
+== -OC POC_HEAP_LIMIT=1048576 ./llvm-gc-environment 1
+heap exhausted: NEW cannot allocate the block (at llvm-gc-environment+0x...)
+exit=11
+== -OC POC_HEAP_LIMIT=64m ./llvm-gc-environment 1
+kept 1000 records of 4 KB
+exit=0
+== -OC POC_HEAP_LIMIT=1g ./llvm-gc-environment 1
+kept 1000 records of 4 KB
+exit=0
+== -OC ./llvm-gc-environment 2
+heap 8 KB or more
+exit=0
+== -OC POC_HEAP_CHUNK=2K ./llvm-gc-environment 2
+heap under 8 KB
+exit=0
+== -OC POC_HEAP_MARK_STACK=1 ./llvm-gc-environment 3
+list of 20000
+exit=0
+== -OC POC_HEAP_FUTILE=0,1 ./llvm-gc-environment 3
+list of 20000
+exit=0
+== -OC POC_HEAP_FUTILE=2,5 POC_HEAP_CHUNK=1024 ./llvm-gc-environment 3
+list of 20000
+exit=0
+== -OC POC_HEAP_LIMIT=0 POC_HEAP_CHUNK=1023 POC_HEAP_GROWTH=124 POC_HEAP_FUTILE=100,5 POC_HEAP_MARK_STACK=0 ./llvm-gc-environment 3
+POC_HEAP_LIMIT="0" ignored: not a size of 1 byte or more
+POC_HEAP_CHUNK="1023" ignored: not a size of 1K..256M
+POC_HEAP_GROWTH="124" ignored: not 125..1000
+POC_HEAP_FUTILE="100,5" ignored: not 0..99, a comma, then 1 or more
+POC_HEAP_MARK_STACK="0" ignored: not 1 entry or more
+list of 20000
+exit=0
+== -OC POC_HEAP_LIMIT=12X POC_HEAP_CHUNK=512M POC_HEAP_GROWTH=1001 POC_HEAP_FUTILE=2,0 POC_HEAP_MARK_STACK=abc ./llvm-gc-environment 3
+POC_HEAP_LIMIT="12X" ignored: not a size of 1 byte or more
+POC_HEAP_CHUNK="512M" ignored: not a size of 1K..256M
+POC_HEAP_GROWTH="1001" ignored: not 125..1000
+POC_HEAP_FUTILE="2,0" ignored: not 0..99, a comma, then 1 or more
+POC_HEAP_MARK_STACK="abc" ignored: not 1 entry or more
+list of 20000
+exit=0
+== -OC POC_HEAP_LIMIT=99999999999999999999G POC_HEAP_CHUNK= POC_HEAP_GROWTH= 150 POC_HEAP_FUTILE=2 POC_HEAP_MARK_STACK=99999999999999999999 ./llvm-gc-environment 3
+POC_HEAP_LIMIT="99999999999999999999G" ignored: not a size of 1 byte or more
+POC_HEAP_CHUNK="" ignored: not a size of 1K..256M
+POC_HEAP_GROWTH=" 150" ignored: not 125..1000
+POC_HEAP_FUTILE="2" ignored: not 0..99, a comma, then 1 or more
+POC_HEAP_MARK_STACK="99999999999999999999" ignored: not 1 entry or more
+list of 20000
+exit=0
+== -OC POC_HEAP_LIMIT=8589934592G POC_HEAP_FUTILE=2,5x POC_HEAP_GROWTH=150% ./llvm-gc-environment 3
+POC_HEAP_LIMIT="8589934592G" ignored: not a size of 1 byte or more
+POC_HEAP_GROWTH="150%" ignored: not 125..1000
+POC_HEAP_FUTILE="2,5x" ignored: not 0..99, a comma, then 1 or more
+list of 20000
+exit=0
+== -OC POC_HEAP_GROWTH=150150150150150150150150150150150150150150150150150150150150150150150150150150150150150150150150150150150150150150150150150150150150150150150150150150150150150150150150150150150150150150150150150150150150150150150150150150150150150150150150150150150150150150150 ./llvm-gc-environment 3
+POC_HEAP_GROWTH="1501501501501501501501501501501501501501501501501501501501501501..." ignored: not 125..1000
+list of 20000
+exit=0
