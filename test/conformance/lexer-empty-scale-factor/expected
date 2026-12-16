@@ -1,0 +1,14 @@
+1:1: real '1.0E5'
+1:7: real '2.5D-3'
+scale-factors.txt:1:18: error: digit expected in scale factor
+1:14: real '1.0E'
+1:18: semicolon ';'
+scale-factors.txt:2:4: error: digit expected in scale factor
+2:1: real '2.D'
+scale-factors.txt:2:9: error: digit expected in scale factor
+2:5: real '3.E+'
+scale-factors.txt:2:15: error: digit expected in scale factor
+2:10: real '4.5E-'
+2:15: ident 'x'
+3:1: eof
+4 error(s)

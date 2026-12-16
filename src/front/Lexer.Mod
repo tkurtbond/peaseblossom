@@ -252,6 +252,11 @@ MODULE Lexer;
         IF len < maxLexemeLength THEN t.lexeme[len] := ch; INC(len) END;
         Advance(s); ch := CurrentChar(s)
       END;
+      (* Oberon2.pdf section 3: ScaleFactor = ("E" | "D") ["+" | "-"]
+         digit {digit} (PLAN.md bug 50) *)
+      IF ~IsDigit(ch) THEN
+        Diagnostics.Error(s.line, s.column, "digit expected in scale factor")
+      END;
       WHILE IsDigit(ch) DO
         IF len < maxLexemeLength THEN t.lexeme[len] := ch; INC(len) END;
         Advance(s); ch := CurrentChar(s)

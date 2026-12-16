@@ -1007,13 +1007,8 @@ Those fixed while Phase 18 was current, 8-10, are in
     is accepted, and a constant of it overflows poc's stack [fixed]:
     `doc/history/ongoing-work.md`.
 
-50. A real constant with an empty scale factor is accepted (found
-    writing the Reference Guide's syntax appendix, item 26 of "Ongoing
-    implementation enhancements", 2026-12-14). `x := 1.0E; y := 2.D;`
-    checks with no error, where `Oberon2.pdf` §3 requires `ScaleFactor =
-    ("E" | "D") ["+" | "-"] digit {digit}`: `Lexer.ScanRealTail` reads
-    the digits with a `WHILE` that accepts none. The appendix gives the
-    report's rule; the lexer should report a missing exponent.
+50. A real constant with an empty scale factor is accepted [fixed]:
+    `doc/history/ongoing-work.md`.
 
 51. `llvm-coroutines-traps` (case 6) and `llvm-tasks-traps` (case 13)
     fail at `-opt 2` on 32-bit x86 [fixed]: `doc/history/ongoing-work.md`.

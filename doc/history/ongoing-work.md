@@ -1098,6 +1098,19 @@ were current are in those phases' records, `doc/history/phases/`.
     or a forward `POINTER TO`, it is accepted as before. Fixture
     `semantic-reject-direct-self-extension`.
 
+50. **[fixed] A real constant with an empty scale factor is accepted.**
+    Found 2026-12-14 writing the Reference Guide's syntax appendix (item
+    26 of "Ongoing implementation enhancements"). `x := 1.0E; y := 2.D;`
+    checked with no error, where `Oberon2.pdf` section 3 requires
+    `ScaleFactor = ("E" | "D") ["+" | "-"] digit {digit}`:
+    `Lexer.ScanRealTail` read the exponent's digits with a `WHILE` that
+    accepted none.
+
+    Fixed 2026-12-15: `ScanRealTail` reports "digit expected in scale
+    factor" at the character where the digit should be, after the `E`
+    or `D` and any sign, and still returns the real token, so parsing
+    goes on. Fixture `lexer-empty-scale-factor`.
+
 51. **[fixed] `llvm-coroutines-traps` (case 6) and `llvm-tasks-traps`
     (case 13) fail at `-opt 2` on 32-bit x86.** Found 2026-12-15
     running `check-opt2` on cymoril for item 27 of "Ongoing
