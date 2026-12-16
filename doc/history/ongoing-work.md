@@ -3263,5 +3263,17 @@ were current are in those phases' records, `doc/history/phases/`.
     Fixture `llvm-gc-growth` (also in the VAX suite): the heap after
     20000 kept records stays within factor..1.25 factor of the live data
     at the last collection, for 200, 150 and 400, and values out of
-    range leave 150. The trade-off on poroff's corpus is still to be
-    measured, in poroff.
+    range leave 150.
+
+    Measured on poroff, 2026-12-15 (atla, a scratch copy reading the
+    factor from the environment; poroff's `PLAN.md`, Phase 14.3, "The
+    collector's growth factor"): over the corpus (`tools/memcorpus`),
+    poroff's peaks summed to 1.33 times the reference's at 200, 1.32 at
+    150 and 1.30 at 125; troff's sum fell 1.0% and 3.7%, dpost's 1.4%
+    and 4.1%, nroff's not at all, since most runs never grow the heap
+    past its first chunk. On one large document the setting pays: troff
+    on heirloom's `doc/troff` peaked at 20.0 MB at 200 and 16.0 MB at
+    150, for 2.3% more instructions (125: 16.2 MB, 3.4% more). dpost
+    paid 11 to 26% more instructions for 1 to 2 MB, and on `doc/just`
+    peaked higher at 150 than at 200. The user's choice: poroff keeps
+    the default for every tool.
