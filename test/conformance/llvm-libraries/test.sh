@@ -21,7 +21,7 @@ poc() { command poc -clear-library-path "$@"; }
 rm -rf work && mkdir work && cd work || exit 1
 : >../result
 echo "== poc-rtl and shapes" >>../result
-poc -output-dir lib -library poc-rtl ../../../../rtl/llvm/*.Mod 2>&1 | mask >>../result
+poc -output-dir lib -library poc-rtl ../../../../rtl/llvm/*.Mod ../../../../rtl/common/*.Mod 2>&1 | mask >>../result
 poc -library-path lib -output-dir lib -library shapes ../src/Lists.Mod ../src/Stacks.Mod 2>&1 | mask >>../result
 mask <lib/$triple/O2/shapes.library >>../result
 ls lib/$triple/O2 | grep -e '^lib' -e 'Lists\.' | mask | LC_ALL=C sort >>../result
@@ -47,7 +47,7 @@ echo "exit=$?" >>../result
 mask <out >>../result
 echo "== shapes against an older Out" >>../result
 # poc-rtl rebuilt, in a copy, from an Out with one more procedure
-cp -r lib libstale && mkdir rtl && cp ../../../../rtl/llvm/*.Mod ../../../../rtl/llvm/*.c ../../../../rtl/llvm/*.h rtl/
+cp -r lib libstale && mkdir rtl && cp ../../../../rtl/llvm/*.Mod ../../../../rtl/common/*.Mod ../../../../rtl/llvm/*.c ../../../../rtl/llvm/*.h rtl/
 awk '/^BEGIN$/ { print "  PROCEDURE Extra*;"; print "  END Extra;"; print "" } { print }' ../../../../rtl/llvm/Out.Mod >rtl/Out.Mod
 poc -library-path libstale -output-dir libstale -library poc-rtl rtl/*.Mod 2>&1 | mask >>../result
 poc -library-path libstale -o main -build ../main.mod 2>&1 | mask >>../result

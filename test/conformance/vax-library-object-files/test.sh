@@ -76,15 +76,16 @@ every_object() {
 }
 : >result
 rtl=../../../../rtl/vax
+common=../../../../rtl/common
 lib=libs/vax-dec-vms/O2
 cp ExtLib.mod ExtUse.mod Helper.mod work/
 cp hand-Thrice.mar work/Thrice.mar
 (cd work && poc -target vax-dec-vms -emit-vax-object Helper.mod) >>result 2>&1
 mv work/Helper.obj work/other/Helper.obj
 every_object >work/Every.obj
-(cd work && poc -target vax-dec-vms -output-dir libs -link 'SYS$SYSTEM:SYS.STB/SELECTIVE_SEARCH' -library POCRTL $(LC_ALL=C ls $rtl/*.Mod) $rtl/PocRtl.mar $rtl/CoroutineSwitch.mar) >>result 2>&1
+(cd work && poc -target vax-dec-vms -output-dir libs -link 'SYS$SYSTEM:SYS.STB/SELECTIVE_SEARCH' -library POCRTL $(LC_ALL=C ls $rtl/*.Mod) $(LC_ALL=C ls $common/*.Mod) $rtl/PocRtl.mar $rtl/CoroutineSwitch.mar) >>result 2>&1
 echo "POCRTL exit $?" >>result
-(cd work && poc -target vax-dec-vms -vax-objects -output-dir olibs -link 'SYS$SYSTEM:SYS.STB/SELECTIVE_SEARCH' -library POCRTL $(LC_ALL=C ls $rtl/*.Mod) $rtl/PocRtl.mar $rtl/CoroutineSwitch.mar) >>result 2>&1
+(cd work && poc -target vax-dec-vms -vax-objects -output-dir olibs -link 'SYS$SYSTEM:SYS.STB/SELECTIVE_SEARCH' -library POCRTL $(LC_ALL=C ls $rtl/*.Mod) $(LC_ALL=C ls $common/*.Mod) $rtl/PocRtl.mar $rtl/CoroutineSwitch.mar) >>result 2>&1
 echo "POCRTL from objects exit $?" >>result
 run -target vax-dec-vms -output-dir libs -library-path libs -library EXT ExtLib.mod Thrice.mar other/Helper.obj Every.obj
 compare expected-EXT_build.com $lib/EXT_build.com

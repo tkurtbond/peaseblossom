@@ -3,7 +3,8 @@
 # PLAN.md Phase 16 step 4 (doc/developer/vax-macro32-backend.md, section
 # 15, proposals 3 to 8): rtl/vax's Platform, and Directories, which both
 # runtimes have (MakePath, IsDirectory, MakeDirectory, pathSeparator; and
-# MakeSubdirectory and NameStart, Phase 17 step 1). poc
+# MakeSubdirectory, now SubDirectory, and NameStart, Phase 17 step 1;
+# FileNames' host forms and rtl/common, library item 9 step 2). poc
 # -emit-macro32's output for PlatformUse.mod, rtl/vax/Platform.Mod,
 # Directories.Mod and LineOutput.Mod (which Platform imports since Phase
 # 17 step 3) against the reviewed expected-vax.mar,
@@ -19,10 +20,14 @@
 # this runs under POC's alone, not POC2's (tools/vax-lock.sh)
 VAX_USER=poc; export VAX_USER
 rtl=../../../rtl/vax
+common=../../../rtl/common
 rm -f PlatformOut.com
 rm -rf made
 : >result
-vax_mar PlatformUse -import-path $rtl
+# FileNames (Directories' import) is checked by running, here and in
+# llvm-file-names, not as reviewed MACRO-32 (../../vaxfixture.sh)
+vax_mar_unchecked=FileNames
+vax_mar PlatformUse -import-path $rtl -import-path $common
 # status N: the status VMS has where LLVM exits with N (design section 14,
 # item 10)
 status() {
@@ -43,9 +48,9 @@ for model in -O2 -OC; do
   rm -rf made doomed.tmp
   cmp -s output output.expected || { echo "the LLVM backend's output, $model:" >>result; diff output.expected output >>result; }
   rm -f *.sym
-  poc $model -target vax-dec-vms $vax_way_option -import-path $rtl -build PlatformOut.mod >>result 2>&1
+  poc $model -target vax-dec-vms $vax_way_option -import-path $rtl -import-path $common -build PlatformOut.mod >>result 2>&1
   echo "VAX build $model exit $?" >>result
-  vax_do guest-run.com guest-run.expected PlatformOut.com PlatformOut.mar Platform.mar Directories.mar Modules.mar Out.mar \
+  vax_do guest-run.com guest-run.expected PlatformOut.com PlatformOut.mar Platform.mar Directories.mar FileNames.mar Modules.mar Out.mar \
     LineOutput.mar FormattedOutput.mar FormattedText.mar RealDigits.mar GarbageCollectedHeap.mar $rtl/PocRtl.mar
 done
 }

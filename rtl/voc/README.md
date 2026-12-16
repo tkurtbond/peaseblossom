@@ -15,8 +15,9 @@ place of an `rtl/llvm` one that voc cannot compile.
   there and `HUGEINT` here, voc having no unsigned types ("Unsigned
   integer types" in `doc/developer/language-extensions.md`).
 - `Directories.Mod` - `rtl/llvm/Directories.Mod`'s interface
-  (`pathSeparator`, `MakePath`, `IsDirectory`, `MakeDirectory`) over voc's
-  `Platform`, which has no such procedures: `IsDirectory` changes to the
+  (`pathSeparator`, `IsDirectory`, `MakeDirectory`, and `FileNames`' host
+  forms over `rtl/common/FileNames.Mod`, which Stage 0 compiles first)
+  over voc's `Platform`, which has no such procedures: `IsDirectory` changes to the
   directory and back, and `MakeDirectory` runs `mkdir -p`. poc's own
   source names its files and directories through it (Phase 16 step 4).
 - `GarbageCollectedHeap.Mod` - the part of `rtl/llvm/GarbageCollectedHeap.Mod`

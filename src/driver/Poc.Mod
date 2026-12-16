@@ -1164,13 +1164,13 @@ MODULE Poc;
      there is one and -lto, no .o, or a .o that is bitcode (which nm cannot
      read everywhere); else the .o. FALSE when there is neither. *)
   PROCEDURE CompiledFiles(symPath: ARRAY OF CHAR; VAR objectPath, irPath: ARRAY OF CHAR): BOOLEAN;
-    VAR i: INTEGER; hasObject: BOOLEAN;
+    VAR hasObject: BOOLEAN;
   BEGIN
-    objectPath[0] := 0X; irPath[0] := 0X;
-    i := 0; WHILE symPath[i] # 0X DO INC(i) END;
-    IF (i < 4) OR (symPath[i - 4] # ".") THEN RETURN FALSE END;
-    COPY(symPath, objectPath); objectPath[i - 3] := "o"; objectPath[i - 2] := 0X;
-    COPY(symPath, irPath); irPath[i - 3] := "l"; irPath[i - 2] := "l"; irPath[i - 1] := 0X;
+    IF ~Directories.HasExtension(symPath, ".sym") THEN
+      objectPath[0] := 0X; irPath[0] := 0X; RETURN FALSE
+    END;
+    IF ~Directories.ReplaceExtension(symPath, ".o", objectPath) THEN irPath[0] := 0X; RETURN FALSE END;
+    IF ~Directories.ReplaceExtension(symPath, ".ll", irPath) THEN objectPath[0] := 0X; RETURN FALSE END;
     hasObject := FileExists(objectPath);
     IF FileExists(irPath)
        & (LLVMBackEnd.Lto() OR ~hasObject OR Libraries.IsBitcode(objectPath)) THEN
@@ -1184,21 +1184,12 @@ MODULE Poc;
   (* For file <base>.sym, <base>.o or <base>.ll, <base>.sym; FALSE for any
      other *)
   PROCEDURE PairFiles(file: ARRAY OF CHAR; VAR symFile: ARRAY OF CHAR): BOOLEAN;
-    VAR i: INTEGER; base: Libraries.Path;
   BEGIN
-    i := 0; WHILE file[i] # 0X DO INC(i) END;
-    COPY(file, base);
-    IF (i > 4) & (file[i - 4] = ".") & (file[i - 3] = "s") & (file[i - 2] = "y") & (file[i - 1] = "m") THEN
-      base[i - 4] := 0X
-    ELSIF (i > 2) & (file[i - 2] = ".") & (file[i - 1] = "o") THEN
-      base[i - 2] := 0X
-    ELSIF (i > 3) & (file[i - 3] = ".") & (file[i - 2] = "l") & (file[i - 1] = "l") THEN
-      base[i - 3] := 0X
-    ELSE
-      RETURN FALSE
+    IF Directories.HasExtension(file, ".sym") OR Directories.HasExtension(file, ".o")
+       OR Directories.HasExtension(file, ".ll") THEN
+      RETURN Directories.ReplaceExtension(file, ".sym", symFile)
     END;
-    COPY(base, symFile); Strcat(symFile, ".sym");
-    RETURN TRUE
+    RETURN FALSE
   END PairFiles;
 
   (* A key of info's list for module, or NIL *)
@@ -1324,7 +1315,9 @@ MODULE Poc;
       savedFileName: ARRAY Diagnostics.fileNameLength + 1 OF CHAR; savedStrict: BOOLEAN;
       symPath: ModuleLists.SourcePath; member: Libraries.Member;
   BEGIN
-    Directories.MakePath(lib.dir, name, symPath); Strcat(symPath, ".sym");
+    IF ~Directories.Compose(lib.dir, name, ".sym", symPath) THEN
+      failed := TRUE; Diagnostics.CannotName(lib.dir, name); ok := FALSE; RETURN
+    END;
     (* checked already when another module imported it (PLAN.md, "Ongoing
        implementation enhancements" 21, step 1) *)
     IF ~SemanticActions.FindValidInterface(name, module, scope) THEN
@@ -2196,18 +2189,15 @@ MODULE Poc;
   (* file, a .mar, a .cld or a .obj, added to the list parts, by its file
      name without the extension, which must be a VMS file name *)
   PROCEDURE AddVaxPart(file: ARRAY OF CHAR; VAR parts: VaxPart; VAR ok: BOOLEAN);
-    VAR part, p: VaxPart; i, start, j: INTEGER;
+    VAR part, p: VaxPart; extension: ARRAY 8 OF CHAR;
   BEGIN
     NEW(part); COPY(file, part.path); part.next := NIL;
-    start := Directories.NameStart(file);
-    i := 0; WHILE file[i] # 0X DO INC(i) END;
-    j := 0;
-    WHILE (start + j < i - 4) & (j < LEN(part.name) - 1) DO part.name[j] := file[start + j]; INC(j) END;
-    part.name[j] := 0X;
+    IF ~Directories.BaseName(file, part.name) THEN part.name[0] := 0X END;
     IF ~VaxToolchainDriver.IsVmsFileName(part.name) THEN
+      IF ~Directories.Extension(file, extension) THEN extension[0] := 0X END;
       failed := TRUE; Err.String("poc: "); Err.String(file);
       Err.String(" does not name a VMS file (1 to 39 letters, digits, _, $ and -, then ");
-      FOR j := i - 4 TO i - 1 DO Err.Char(file[j]) END; (* its extension, as written *)
+      Err.String(extension); (* its extension, as written *)
       Err.String(")"); Err.Ln;
       ok := FALSE; RETURN
     END;
@@ -2432,30 +2422,26 @@ MODULE Poc;
      last component, without ".exe", must be a VMS file name. FALSE,
      reported, if not. *)
   PROCEDURE VaxImagePaths(exePath: ARRAY OF CHAR; VAR comPath, image: ARRAY OF CHAR): BOOLEAN;
-    VAR i, j, slash: INTEGER; ext: ARRAY 5 OF CHAR;
+    VAR i: INTEGER; ext: ARRAY 8 OF CHAR; ok: BOOLEAN;
   BEGIN
-    COPY(exePath, comPath);
-    slash := Directories.NameStart(comPath) - 1;
-    i := 0; WHILE comPath[i] # 0X DO INC(i) END;
-    IF i - slash > 4 THEN
-      FOR j := 0 TO 3 DO
-        ext[j] := comPath[i - 4 + j];
-        IF (ext[j] >= "a") & (ext[j] <= "z") THEN ext[j] := CHR(ORD(ext[j]) - ORD("a") + ORD("A")) END
+    ok := Directories.Extension(exePath, ext);
+    IF ok THEN
+      i := 0;
+      WHILE ext[i] # 0X DO
+        IF (ext[i] >= "a") & (ext[i] <= "z") THEN ext[i] := CHR(ORD(ext[i]) - ORD("a") + ORD("A")) END;
+        INC(i)
       END;
-      ext[4] := 0X;
-      IF ext = ".EXE" THEN DEC(i, 4); comPath[i] := 0X END
+      IF (ext # "") & (ext # ".EXE") THEN ok := FALSE END
     END;
-    j := 0;
-    WHILE (slash + 1 + j < i) & (j < LEN(image) - 1) DO image[j] := comPath[slash + 1 + j]; INC(j) END;
-    image[j] := 0X;
-    IF (slash + 1 + j < i) OR ~VaxToolchainDriver.IsVmsFileName(image) THEN
+    IF ok THEN ok := Directories.BaseName(exePath, image) END;
+    IF ok THEN ok := VaxToolchainDriver.IsVmsFileName(image) END;
+    IF ok THEN ok := Directories.ReplaceExtension(exePath, ".com", comPath) END;
+    IF ~ok THEN
       failed := TRUE;
       Err.String("poc: "); Err.String(exePath);
-      Err.String(" does not name a VMS image (1 to 39 letters, digits, _, $ and -, then .exe or nothing)"); Err.Ln;
-      RETURN FALSE
+      Err.String(" does not name a VMS image (1 to 39 letters, digits, _, $ and -, then .exe or nothing)"); Err.Ln
     END;
-    Strcat(comPath, ".com");
-    RETURN TRUE
+    RETURN ok
   END VaxImagePaths;
 
   (* The files a build writes for each module, as vaxObjects says (PLAN.md
@@ -2699,7 +2685,9 @@ MODULE Poc;
         Err.Ln;
         RETURN
       END;
-      Directories.MakePath(outputDir, table.name, path); Strcat(path, ".cld");
+      IF ~Directories.Compose(outputDir, table.name, ".cld", path) THEN
+        failed := TRUE; Diagnostics.CannotName(outputDir, table.name); RETURN
+      END;
       IF ~VaxToolchainDriver.CopyText(table.path, path) THEN
         failed := TRUE; Err.String("poc: cannot copy "); Err.String(table.path); Err.String(" to ");
         Err.String(path); Err.Ln;
@@ -2742,7 +2730,9 @@ MODULE Poc;
         Err.String(" is not a VAX object in the counted form"); Err.Ln;
         RETURN
       END;
-      Directories.MakePath(outputDir, object.name, path); Strcat(path, ".obj");
+      IF ~Directories.Compose(outputDir, object.name, ".obj", path) THEN
+        failed := TRUE; Diagnostics.CannotName(outputDir, object.name); RETURN
+      END;
       IF ~VaxToolchainDriver.CopyObject(object.path, path) THEN
         failed := TRUE; Err.String("poc: cannot copy "); Err.String(object.path); Err.String(" to ");
         Err.String(path); Err.Ln;
@@ -3123,7 +3113,9 @@ MODULE Poc;
     (* each hand-written .mar copied beside the modules' *)
     parts := NIL; partsTail := NIL; part := vaxParts;
     WHILE part # NIL DO
-      Directories.MakePath(dir, part.name, path); Strcat(path, ".mar");
+      IF ~Directories.Compose(dir, part.name, ".mar", path) THEN
+        failed := TRUE; Diagnostics.CannotName(dir, part.name); RETURN
+      END;
       IF ~VaxToolchainDriver.CopyText(part.path, path) THEN
         failed := TRUE; Err.String("poc: cannot copy "); Err.String(part.path); Err.String(" to "); Err.String(dir); Err.Ln;
         RETURN
@@ -3136,7 +3128,9 @@ MODULE Poc;
     (* and each object file, as <name>.obj *)
     named := NIL; namedTail := NIL; object := vaxObjectFiles;
     WHILE object # NIL DO
-      Directories.MakePath(dir, object.name, path); Strcat(path, ".obj");
+      IF ~Directories.Compose(dir, object.name, ".obj", path) THEN
+        failed := TRUE; Diagnostics.CannotName(dir, object.name); RETURN
+      END;
       IF ~VaxToolchainDriver.CopyObject(object.path, path) THEN
         failed := TRUE; Err.String("poc: cannot copy "); Err.String(object.path); Err.String(" to "); Err.String(dir); Err.Ln;
         RETURN
@@ -3250,11 +3244,8 @@ MODULE Poc;
      the archive and the shared library as it is. *)
   (* path's last component *)
   PROCEDURE FileNameOf(path: ARRAY OF CHAR; VAR name: ARRAY OF CHAR);
-    VAR i, j: INTEGER;
   BEGIN
-    i := Directories.NameStart(path); j := 0;
-    WHILE (path[i] # 0X) & (j < LEN(name) - 1) DO name[j] := path[i]; INC(i); INC(j) END;
-    name[j] := 0X
+    IF ~Directories.NamePart(path, name) THEN name[0] := 0X END
   END FileNameOf;
 
   (* Whether the object files can go into library name's archive, where
@@ -3362,7 +3353,9 @@ MODULE Poc;
           IF member.irPath[0] # 0X THEN Err.String(" and "); Err.String(member.irPath) END;
           Err.String(" to "); Err.String(dir); Err.Ln; ok := FALSE
         ELSIF member.irPath[0] # 0X THEN
-          Directories.MakePath(dir, member.name, member.irPath); Strcat(member.irPath, ".ll")
+          IF ~Directories.Compose(dir, member.name, ".ll", member.irPath) THEN
+            failed := TRUE; Diagnostics.CannotName(dir, member.name); ok := FALSE
+          END
         END
       END;
       member := member.next
@@ -3820,7 +3813,7 @@ MODULE Poc;
   PROCEDURE DeleteIn(dir, name: ARRAY OF CHAR);
     VAR path: Libraries.Path; res: INTEGER;
   BEGIN
-    Directories.MakePath(dir, name, path); Files.Delete(path, res);
+    IF Directories.MakePath(dir, name, path) THEN Files.Delete(path, res) END;
     Libraries.ForgetOwners
   END DeleteIn;
 
@@ -3829,7 +3822,12 @@ MODULE Poc;
   PROCEDURE CopyInto(from, to, name: ARRAY OF CHAR): BOOLEAN;
     VAR source, target: Libraries.Path;
   BEGIN
-    Directories.MakePath(from, name, source); Directories.MakePath(to, name, target);
+    IF ~Directories.MakePath(from, name, source) THEN
+      failed := TRUE; Diagnostics.CannotName(from, name); RETURN FALSE
+    END;
+    IF ~Directories.MakePath(to, name, target) THEN
+      failed := TRUE; Diagnostics.CannotName(to, name); RETURN FALSE
+    END;
     Libraries.ForgetOwners;
     IF ~VaxToolchainDriver.CopyText(source, target) THEN
       failed := TRUE; Err.String("poc: cannot copy "); Err.String(source); Err.String(" to ");
@@ -3844,7 +3842,12 @@ MODULE Poc;
   PROCEDURE CopyObjectInto(from, to, name: ARRAY OF CHAR): BOOLEAN;
     VAR source, target: Libraries.Path;
   BEGIN
-    Directories.MakePath(from, name, source); Directories.MakePath(to, name, target);
+    IF ~Directories.MakePath(from, name, source) THEN
+      failed := TRUE; Diagnostics.CannotName(from, name); RETURN FALSE
+    END;
+    IF ~Directories.MakePath(to, name, target) THEN
+      failed := TRUE; Diagnostics.CannotName(to, name); RETURN FALSE
+    END;
     IF ~VaxToolchainDriver.CopyObject(source, target) THEN
       failed := TRUE; Err.String("poc: cannot copy "); Err.String(source); Err.String(" to ");
       Err.String(to); Err.Ln;
@@ -3859,12 +3862,12 @@ MODULE Poc;
     VAR file: ARRAY 72 OF CHAR; path: Libraries.Path; f: Files.File; same: BOOLEAN;
   BEGIN
     COPY(name, file); Strcat(file, ".probe");
-    Directories.MakePath(a, file, path);
+    IF ~Directories.MakePath(a, file, path) THEN RETURN FALSE END;
     f := Files.New(path);
     IF f = NIL THEN RETURN FALSE END;
     Files.Register(f); Files.Close(f);
-    Directories.MakePath(b, file, path);
-    f := Files.Old(path); same := f # NIL;
+    IF Directories.MakePath(b, file, path) THEN f := Files.Old(path) ELSE f := NIL END;
+    same := f # NIL;
     IF same THEN Files.Close(f) END;
     DeleteIn(a, file);
     RETURN same
@@ -3926,7 +3929,9 @@ MODULE Poc;
     END;
     IF ~ok THEN RETURN END;
     (* the files of a copy installed before *)
-    Directories.MakePath(dir, name, file); Strcat(file, ".library");
+    IF ~Directories.Compose(dir, name, ".library", file) THEN
+      failed := TRUE; Diagnostics.CannotName(dir, name); RETURN
+    END;
     f := Files.Old(file);
     IF f # NIL THEN
       Files.Close(f);
@@ -4036,7 +4041,9 @@ MODULE Poc;
     END;
     IF ~ok THEN RETURN END;
     (* the files of a copy installed before *)
-    Directories.MakePath(dir, name, file); Strcat(file, ".library");
+    IF ~Directories.Compose(dir, name, ".library", file) THEN
+      failed := TRUE; Diagnostics.CannotName(dir, name); RETURN
+    END;
     f := Files.Old(file);
     IF f # NIL THEN
       Files.Close(f);
@@ -4060,7 +4067,7 @@ MODULE Poc;
     IF lib.noShared THEN
       (* a copy installed before may have one, which -l<name> would find
          (doc/developer/static-only-libraries.md, item 3) *)
-      Directories.MakePath(dir, file, sharedPath); status := Platform.Unlink(sharedPath)
+      IF Directories.MakePath(dir, file, sharedPath) THEN status := Platform.Unlink(sharedPath) END
     ELSE
       ok := AppendQuoted(command, file)
     END;
@@ -4071,9 +4078,10 @@ MODULE Poc;
       m := m.next
     END;
     (* after the cd, a relative dir is from the current directory *)
-    IF dir[0] = "/" THEN ok := AppendQuoted(command, dir)
-    ELSE COPY(Platform.CWD, file); Strcat(file, "/"); Strcat(file, dir); ok := AppendQuoted(command, file)
+    IF ~Directories.MakePath(Platform.CWD, dir, file) THEN
+      failed := TRUE; Diagnostics.CannotName(Platform.CWD, dir); RETURN
     END;
+    ok := AppendQuoted(command, file);
     IF ~RunShellCommand(command) THEN
       failed := TRUE; Err.String("poc: installing library "); Err.String(name); Err.String(" in ");
       Err.String(dir); Err.String(" failed"); Err.Ln;

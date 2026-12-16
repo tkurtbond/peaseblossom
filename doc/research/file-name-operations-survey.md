@@ -1664,7 +1664,20 @@ when `path` does not split or the part does not fit.
    from memory, and the fixture's VMS rows include 3.6.1's cases.
 2. `Directories` gains `syntax` and the host forms. `src/` moves to them:
    the eight places in section 4 except the shell commands, with
-   `SubDirectory` fixing `ModelDirectory`/`OwnerFor` for VMS.
+   `SubDirectory` fixing `ModelDirectory`/`OwnerFor` for VMS. **Done
+   2026-12-16** (the user's choices that day): every procedure of
+   `FileNames` in its host form in all three `Directories`; `MakePath`
+   becomes a function and `MakeSubdirectory` the function
+   `SubDirectory`, both FALSE with `""` when the name does not fit, an
+   incompatible change; on VMS `SubDirectory` still translates a logical
+   name first, and a device stands for its top directory (`DUA1:` and
+   `B` give `DUA1:[B]`). poc reports a name it cannot make ("cannot make
+   a file name of ... in ...") rather than going on with a shortened
+   one; `Libraries`, `ModuleInterface`, `Poc` and both toolchain
+   drivers take apart names with `BaseName`, `Extension`,
+   `HasExtension`, `ReplaceExtension`, `Compose` and `NamePart` instead
+   of their own loops. Stage 0, the stages, the seed and the VAX stages
+   build `rtl/common` too.
 3. `IsInDirectory`, `SameName`, `IsValidName` (folding section 15's
    39-character check into it), `DefaultDirectory`, then `FullName` on
    both targets. `RelativeName` last (built 2026-12-15).

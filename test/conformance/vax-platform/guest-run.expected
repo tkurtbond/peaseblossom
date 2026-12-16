@@ -3,10 +3,11 @@ separator ,
 path [SYS$LOGIN:x.mod]
 path [x.mod]
 path [lib:x.mod]
-path [lib/:x.mod]
+path [] FALSE
 path [DISK:x.mod]
 path [[LIB]x.mod]
-cut short [dir:x.m]
+cut short: FALSE
+cut short []
 subdirectory [DUA1:[USERS.POC.sub]]
 subdirectory [[.sub]]
 subdirectory [lib:[sub]]
@@ -16,7 +17,8 @@ subdirectory [DISK:[A.sub]]
 subdirectory [<A.B.sub>]
 subdirectory [DISK:[sub]]
 subdirectory [[A.sub]]
-cut short [[A.subd]
+cut short: FALSE
+cut short []
 name of [dir/x.mod] at 0
 name of [DISK:[A]x.mod] at 8
 name of [<A>x.mod] at 3

@@ -7,8 +7,10 @@ Stage 0/1/2 build scripts (see `PLAN.md`, "Bootstrap terminology"):
   `FormattedOutput`, `FormattedText`, `RealDigits`) from `rtl/llvm` first, over
   `rtl/voc/FileDescriptorOutput.Mod`, since voc has no `Err` (Phase 11 D11),
   and `rtl/voc/Directories.Mod`, `rtl/llvm/Directories.Mod`'s interface
-  over voc's `Platform` (Phase 16 step 4), and `rtl/voc/CardinalTypes.Mod`,
-  since voc has no unsigned types.
+  over voc's `Platform` (Phase 16 step 4), after `rtl/common/FileNames.Mod`,
+  whose host forms it gives (library item 9 step 2), and
+  `rtl/voc/CardinalTypes.Mod`, since voc has no unsigned types. Every
+  stage has `rtl/common` on its import path.
 - **Stage 1** (`stage1`): the Stage-0-built `poc` compiles poc's own
   source again, giving `build/stage1/bin/poc`.
 - **Stage 2** (`stage2`): Stage-1's `poc` compiles poc's own source a third

@@ -185,7 +185,7 @@ MODULE LLVMToolchainDriver;
     VAR name: ARRAY nameBufferLength OF CHAR;
   BEGIN
     COPY(moduleName, name); Strcat(name, suffix);
-    Directories.MakePath(outputDir, name, path)
+    IF ~Directories.MakePath(outputDir, name, path) THEN Diagnostics.CannotName(outputDir, name) END
   END ModuleFilePath;
 
   PROCEDURE ^ CompanionSource(m: ModuleLists.ModuleList; VAR path: ARRAY OF CHAR; VAR cxx: BOOLEAN): BOOLEAN;

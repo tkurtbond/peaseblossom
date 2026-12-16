@@ -60,7 +60,7 @@ grep -x lto three/lib/$triple/O2/small.library >>../result
 (cd two && poc -library-path ../three/lib -shared-libraries -o mains -build main.mod 2>&1 | mask \
   && ./mains) >>../result
 echo "-- poc-rtl built with -lto" >>../result
-poc -lto -clear-library-path -output-dir rtl -library poc-rtl ../../../../rtl/llvm/*.Mod 2>&1 \
+poc -lto -clear-library-path -output-dir rtl -library poc-rtl ../../../../rtl/llvm/*.Mod ../../../../rtl/common/*.Mod 2>&1 \
   | sed "s|$PWD/||" | mask >>../result
 (cd one && poc -clear-library-path -library-path ../rtl -o main -build main.mod 2>&1 | mask && ./main) >>../result
 (cd one && poc -clear-library-path -library-path ../rtl -lto -o main -build main.mod 2>&1 | mask \

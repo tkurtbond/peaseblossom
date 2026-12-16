@@ -3211,8 +3211,9 @@ image found through the logical name `SHRLIB`:
   `vax-emit-errors` no longer has an `-install-library` case, and the
   refusal for a later phase (`ReportUnavailable`) is gone.
 - *The library path on VMS* (proposal 6, 2026-10-12). `Directories`
-  has two more procedures, in all three runtimes: `MakeSubdirectory`,
-  the join proposal 6 asked for (on Unix `MakePath`'s; on VMS `[A]` and
+  has two more procedures, in all three runtimes: `MakeSubdirectory`
+  (since library item 9 step 2 the function `SubDirectory`, over
+  `FileNames`, as `MakePath` is), the join proposal 6 asked for (on Unix `MakePath`'s; on VMS `[A]` and
   `B` give `[A.B]`, `[]` gives `[.B]`, a rooted `[A.]` gives `[A.B]`),
   and `NameStart`, where a file's own name starts in a path (after the
   last `/`; on VMS after the last `:`, `]` or `>`), which `-o` and a

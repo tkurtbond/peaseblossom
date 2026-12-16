@@ -284,13 +284,10 @@ MODULE ModuleInterface;
 
   (* ---- File naming ---- *)
 
+  (* <moduleName>.sym, or "" when it does not fit result *)
   PROCEDURE SymFileName*(moduleName: ARRAY OF CHAR; VAR result: ARRAY OF CHAR);
-    VAR i: INTEGER;
   BEGIN
-    i := 0;
-    WHILE moduleName[i] # 0X DO result[i] := moduleName[i]; INC(i) END;
-    result[i] := "."; result[i + 1] := "s"; result[i + 2] := "y"; result[i + 3] := "m";
-    result[i + 4] := 0X
+    IF ~Directories.Compose("", moduleName, ".sym", result) THEN result[0] := 0X END
   END SymFileName;
 
   (* ---- IMPORT search path ---- *)
@@ -352,8 +349,7 @@ MODULE ModuleInterface;
     f := Files.Old(name);
     e := searchPathHead;
     WHILE (f = NIL) & (e # NIL) DO
-      Directories.MakePath(e.dir, name, path);
-      f := Files.Old(path);
+      IF Directories.MakePath(e.dir, name, path) THEN f := Files.Old(path) END;
       e := e.next
     END;
     RETURN f
@@ -545,12 +541,10 @@ MODULE ModuleInterface;
     SymFileName(moduleName, name);
     f := NIL;
     IF (libraryLookup # NIL) & libraryLookup(moduleName, dir) THEN
-      Directories.MakePath(dir, name, path);
-      f := Files.Old(path)
+      IF Directories.MakePath(dir, name, path) THEN f := Files.Old(path) END
     END;
     IF (f = NIL) & (interfaceDir[0] # 0X) THEN
-      Directories.MakePath(interfaceDir, name, path);
-      f := Files.Old(path)
+      IF Directories.MakePath(interfaceDir, name, path) THEN f := Files.Old(path) END
     END;
     IF f = NIL THEN f := OpenFound(name, path) END;
     RETURN f
@@ -626,12 +620,8 @@ MODULE ModuleInterface;
      so compiling an IMPORTed module for real needs its own genuine
      source, found the same way (cwd first, then the search path). *)
   PROCEDURE ModFileName*(moduleName: SyntaxTree.Ident; VAR result: ARRAY OF CHAR);
-    VAR i: INTEGER;
   BEGIN
-    i := 0;
-    WHILE moduleName[i] # 0X DO result[i] := moduleName[i]; INC(i) END;
-    result[i] := "."; result[i + 1] := "m"; result[i + 2] := "o"; result[i + 3] := "d";
-    result[i + 4] := 0X
+    IF ~Directories.Compose("", moduleName, ".mod", result) THEN result[0] := 0X END
   END ModFileName;
 
   (* Mirrors ReadSource* exactly except for the file name it opens (see
@@ -1736,8 +1726,12 @@ MODULE ModuleInterface;
     SymFileName(module.name^, name);
     ok := TRUE;
     IF outputDir[0] # 0X THEN
-      Directories.MakePath(outputDir, name, pathOut);
-      ok := Directories.IsDirectory(outputDir)
+      ok := Directories.MakePath(outputDir, name, pathOut);
+      IF ok THEN
+        ok := Directories.IsDirectory(outputDir)
+      ELSE
+        Diagnostics.CannotName(outputDir, name); COPY(name, pathOut)
+      END
     ELSE
       COPY(name, pathOut)
     END;

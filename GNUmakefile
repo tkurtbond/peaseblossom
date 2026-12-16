@@ -310,7 +310,7 @@ check-o2: $(STAGE1_BIN) $(BUILD_INFO)
 	status=0; \
 	out=$$(cd $(CHECK_O2_DIR) && $(abspath $(STAGE1_BIN)) -O2 -clear-library-path \
 	  -import-path $(abspath src/front) -import-path $(abspath src/back/llvm) \
-	  -import-path $(abspath src/back/vax) -import-path $(abspath src/back/vax/host) -import-path $(abspath rtl/llvm) \
+	  -import-path $(abspath src/back/vax) -import-path $(abspath src/back/vax/host) -import-path $(abspath rtl/llvm) -import-path $(abspath rtl/common) \
 	  -import-path $(abspath src/driver) -import-path $(abspath src/driver/llvm) \
 	  -import-path $(abspath $(BUILD_DIR)/gen) -emit-llvm-ir $(abspath src/driver/Poc.Mod) 2>&1) || status=1; \
 	if [ $$status != 0 ]; then echo "$$out"; fi; \

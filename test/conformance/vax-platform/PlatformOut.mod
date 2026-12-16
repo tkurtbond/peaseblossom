@@ -4,12 +4,15 @@ MODULE PlatformOut;
      names the command line gives, which differ between Unix and VMS: 1 a directory
      there is, 2 one there is not, 3 one to make, two levels below one
      there is not yet, 4 a variable or logical name. A file doomed.tmp is
-     there to be deleted. MakeSubdirectory and NameStart (Phase 17 step 1)
-     on names of both systems: on VMS, a logical name is translated; and
+     there to be deleted. SubDirectory (MakeSubdirectory until library
+     item 9 step 2, 2026-12-16, which made it and MakePath functions,
+     FALSE with "" when the result does not fit) and NameStart (Phase 17
+     step 1) on names of both systems: on VMS, a logical name is translated; and
      the files patterns name (NextFile), which on Unix is each pattern
      itself. *)
   IMPORT Platform, Directories, Modules, Out;
   VAR dir, missing, made, name, path, value: ARRAY 256 OF CHAR; s: ARRAY 8 OF CHAR;
+    ok: BOOLEAN;
 
   PROCEDURE Bool(text: ARRAY OF CHAR; b: BOOLEAN);
   BEGIN
@@ -18,7 +21,8 @@ MODULE PlatformOut;
 
   PROCEDURE Sub(dir: ARRAY OF CHAR);
   BEGIN
-    Directories.MakeSubdirectory(dir, "sub", path); Out.String("subdirectory ["); Out.String(path); Out.String("]"); Out.Ln
+    ok := Directories.SubDirectory(dir, "sub", path);
+    Out.String("subdirectory ["); Out.String(path); Out.String("]"); IF ~ok THEN Out.String(" FALSE") END; Out.Ln
   END Sub;
 
   PROCEDURE Start(path: ARRAY OF CHAR);
@@ -38,16 +42,17 @@ MODULE PlatformOut;
 
   PROCEDURE Path(dir: ARRAY OF CHAR);
   BEGIN
-    Directories.MakePath(dir, "x.mod", path); Out.String("path ["); Out.String(path); Out.String("]"); Out.Ln
+    ok := Directories.MakePath(dir, "x.mod", path);
+    Out.String("path ["); Out.String(path); Out.String("]"); IF ~ok THEN Out.String(" FALSE") END; Out.Ln
   END Path;
 
 BEGIN
   Modules.GetArg(1, dir); Modules.GetArg(2, missing); Modules.GetArg(3, made); Modules.GetArg(4, name);
   Out.String("separator "); Out.Char(Directories.pathSeparator); Out.Ln;
   Path(dir); Path(""); Path("lib"); Path("lib/"); Path("DISK:"); Path("[LIB]");
-  Directories.MakePath("dir", "x.mod", s); Out.String("cut short ["); Out.String(s); Out.String("]"); Out.Ln;
+  ok := Directories.MakePath("dir", "x.mod", s); Bool("cut short:", ok); Out.String("cut short ["); Out.String(s); Out.String("]"); Out.Ln;
   Sub(dir); Sub(""); Sub("lib"); Sub("[LIB]"); Sub("[]"); Sub("DISK:[A.]"); Sub("<A.B>"); Sub("DISK:"); Sub(name);
-  Directories.MakeSubdirectory("[A]", "subdirectory", s); Out.String("cut short ["); Out.String(s); Out.String("]"); Out.Ln;
+  ok := Directories.SubDirectory("[A]", "subdirectory", s); Bool("cut short:", ok); Out.String("cut short ["); Out.String(s); Out.String("]"); Out.Ln;
   Start("dir/x.mod"); Start("DISK:[A]x.mod"); Start("<A>x.mod"); Start("x.mod");
   Bool("is a directory:", Directories.IsDirectory(dir));
   Bool("missing is a directory:", Directories.IsDirectory(missing));

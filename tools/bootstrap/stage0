@@ -58,6 +58,8 @@ voc -OC -s "$ROOT/rtl/llvm/FormattedText.Mod"
 voc -OC -s "$ROOT/rtl/llvm/FormattedOutput.Mod"
 voc -OC -s "$ROOT/rtl/llvm/Err.Mod"
 # Directories (Phase 16 step 4), which voc's runtime has not: voc's version
+# FileNames, pure name operations of rtl/common, which Directories uses
+voc -OC -s "$ROOT/rtl/common/FileNames.Mod"
 voc -OC -s "$ROOT/rtl/voc/Directories.Mod"
 voc -OC -s "$ROOT/src/front/Diagnostics.Mod"
 voc -OC -s "$ROOT/src/front/Lexer.Mod"

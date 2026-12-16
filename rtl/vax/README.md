@@ -129,11 +129,12 @@ come, and what each needs, is in `doc/research/vms-module-inventory.md`.
   error tests over RMS and system-service statuses; `StdOut` and
   `StdErr` go through `LineOutput`. Earlier, `GetEnv`, `Unlink`,
   `System` and `Exit` (section 15, proposals 3 and 5 to 8).
-- `Directories.Mod` (`pathSeparator`, `MakePath`, `MakeSubdirectory`,
-  `NameStart`, `IsDirectory`, `MakeDirectory`, and `Search`,
-  `StartSearch`, `NextFile` for wildcards): directories, and the names
-  of the files in them, as VMS writes them (section 15, proposal 4;
-  section 18.5).
+- `Directories.Mod` (`pathSeparator`, `NameStart`, `IsDirectory`,
+  `MakeDirectory`, and `Search`, `StartSearch`, `NextFile` for
+  wildcards; and `syntax` and every procedure of `rtl/common`'s
+  `FileNames` in its host form, `MakePath` and `SubDirectory` among
+  them, library item 9 step 2): directories, and the names of the files
+  in them, as VMS writes them (section 15, proposal 4; section 18.5).
 
 - `Files.Mod`: voc's and `rtl/llvm`'s whole interface (section 19.3,
   Phase 17 step 3). The files it makes are Stream_LF, written and read by

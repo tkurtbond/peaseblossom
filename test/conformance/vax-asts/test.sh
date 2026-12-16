@@ -13,6 +13,7 @@
 vms=../../../rtl/vax/vms
 vmslib=../../../rtl/vax/vmslib
 rtl=../../../rtl/vax
+common=../../../rtl/common
 : >result
 # Built and run both ways, from MACRO-32 and from poc's objects (vax_build).
 builds() {
@@ -20,7 +21,7 @@ rm -rf work
 mkdir work
 generated="CLIDEF CLIMSGDEF IODEF LIBDEF LIB_ROUTINES LNMDEF RMSDEF SSDEF STARLET STR_ROUTINES"
 modules=$(cd $vmslib && LC_ALL=C ls *.Mod)
-(cd work && poc -target vax-dec-vms $vax_way_option -output-dir libs -link 'SYS$SYSTEM:SYS.STB/SELECTIVE_SEARCH' -library POCRTL $(LC_ALL=C ls ../$rtl/*.Mod) ../$rtl/PocRtl.mar ../$rtl/CoroutineSwitch.mar) >work/out 2>&1 \
+(cd work && poc -target vax-dec-vms $vax_way_option -output-dir libs -link 'SYS$SYSTEM:SYS.STB/SELECTIVE_SEARCH' -library POCRTL $(LC_ALL=C ls ../$rtl/*.Mod) $(LC_ALL=C ls ../$common/*.Mod) ../$rtl/PocRtl.mar ../$rtl/CoroutineSwitch.mar) >work/out 2>&1 \
   || cat work/out >>result
 (cd work && poc -target vax-dec-vms $vax_way_option -output-dir libs -library-path libs -library VMSDEF \
   $(for m in $generated; do echo ../$vms/$m.Mod; done)) >work/out 2>&1 || cat work/out >>result

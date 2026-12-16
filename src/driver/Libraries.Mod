@@ -67,7 +67,7 @@ MODULE Libraries;
      finds, reads and writes manifests, and checks that the libraries a
      program would link agree with each other. *)
 
-  IMPORT Files, Platform, Directories, Err, Diagnostics, Version, BuildInfo;
+  IMPORT Files, Platform, Directories, FileNames, Err, Diagnostics, Version, BuildInfo;
 
   CONST
     nameLength* = 256;
@@ -290,7 +290,7 @@ MODULE Libraries;
     END;
     IF i < 0 THEN RETURN FALSE END;
     (* the parent: up to the last ".", closed; or, at the top, the
-       device and an empty directory, which MakeSubdirectory fills *)
+       device, which Directories.SubDirectory takes for its top directory *)
     IF dot > i THEN
       FOR k := 0 TO dot - 1 DO parent[k] := program[k] END;
       parent[dot] := program[close]; parent[dot + 1] := 0X
@@ -298,8 +298,8 @@ MODULE Libraries;
       FOR k := 0 TO i - 1 DO parent[k] := program[k] END;
       parent[i] := 0X
     END;
-    Directories.MakeSubdirectory(parent, "LIB", lib);
-    Directories.MakeSubdirectory(lib, "POC", result);
+    IF ~Directories.SubDirectory(parent, "LIB", lib) THEN RETURN FALSE END;
+    IF ~Directories.SubDirectory(lib, "POC", result) THEN RETURN FALSE END;
     IF create THEN RETURN Directories.MakeDirectory(result) END;
     RETURN Directories.IsDirectory(result)
   END VmsLibraryDir;
@@ -345,12 +345,9 @@ MODULE Libraries;
 
   (* dir, a tuple directory, is in poc's own lib/poc *)
   PROCEDURE IsInstalled*(dir: ARRAY OF CHAR): BOOLEAN;
-    VAR i: INTEGER;
   BEGIN
     IF defaultDir[0] = 0X THEN RETURN FALSE END;
-    i := 0;
-    WHILE (defaultDir[i] # 0X) & (dir[i] = defaultDir[i]) DO INC(i) END;
-    RETURN (defaultDir[i] = 0X) & (dir[i] = "/")
+    RETURN Directories.IsInDirectory(defaultDir, dir) & ~Directories.SameName(defaultDir, dir)
   END IsInstalled;
 
   (* ---- Target ---- *)
@@ -368,18 +365,22 @@ MODULE Libraries;
     debug := on
   END SetDebug;
 
-  (* base/<triple>/<model>, or <model>-g with withDebug *)
   (* base/<target>/<sizeModel>, base "" the current directory, joined by
-     Directories (on VMS, [base.<target>.<sizeModel>]) *)
+     Directories.SubDirectory (on VMS, [base.<target>.<sizeModel>]), on
+     Unix without SubDirectory's last "/", as messages print it; "",
+     having said so on Err, when they cannot be joined *)
   PROCEDURE TargetDirectory(base, target, sizeModel: ARRAY OF CHAR; VAR dir: ARRAY OF CHAR);
-    VAR targetDir: Path;
+    VAR targetDir, modelDir: Path;
   BEGIN
-    IF (base[0] = 0X) & (BuildInfo.defaultTarget = "") THEN
-      Directories.MakeSubdirectory(".", target, targetDir)
+    IF ~Directories.SubDirectory(base, target, targetDir) THEN
+      Diagnostics.CannotName(base, target); dir[0] := 0X
+    ELSIF ~Directories.SubDirectory(targetDir, sizeModel, modelDir) THEN
+      Diagnostics.CannotName(targetDir, sizeModel); dir[0] := 0X
+    ELSIF Directories.syntax = FileNames.unix THEN
+      IF ~Directories.DirectoryFile(modelDir, dir) THEN Diagnostics.CannotName(targetDir, sizeModel) END
     ELSE
-      Directories.MakeSubdirectory(base, target, targetDir)
-    END;
-    Directories.MakeSubdirectory(targetDir, sizeModel, dir)
+      COPY(modelDir, dir)
+    END
   END TargetDirectory;
 
   PROCEDURE ModelDirectory(base: ARRAY OF CHAR; withDebug: BOOLEAN; VAR dir: ARRAY OF CHAR);
@@ -407,7 +408,7 @@ MODULE Libraries;
   PROCEDURE ReadOwner(dir, name: ARRAY OF CHAR; VAR owner: ARRAY OF CHAR): BOOLEAN;
     VAR path: Path; f: Files.File; r: Files.Rider; read: OwnerRead;
   BEGIN
-    Directories.MakePath(dir, name, path); Append(path, ".owner");
+    IF ~Directories.Compose(dir, name, ".owner", path) THEN RETURN FALSE END;
     read := ownersRead;
     WHILE (read # NIL) & (read.path # path) DO read := read.next END;
     IF read = NIL THEN
@@ -640,8 +641,7 @@ MODULE Libraries;
         IF lib.refused THEN RETURN NIL ELSE RETURN lib END
       END
     END;
-    Directories.MakePath(dir, name, path); Append(path, ".library");
-    f := Files.Old(path);
+    IF Directories.Compose(dir, name, ".library", path) THEN f := Files.Old(path) ELSE f := NIL END;
     IF f = NIL THEN
       Err.String("poc: cannot read the manifest "); Err.String(path); Err.Ln;
       INC(errors);
@@ -778,12 +778,14 @@ MODULE Libraries;
     WHILE e # NIL DO
       IF debug THEN
         ModelDirectory(e.dir, TRUE, dir);
-        Directories.MakePath(dir, name, path); Append(path, ".library");
-        IF Exists(path) THEN RETURN Load(name, dir, TRUE) END
+        IF Directories.Compose(dir, name, ".library", path) & Exists(path) THEN
+          RETURN Load(name, dir, TRUE)
+        END
       END;
       ModelDirectory(e.dir, FALSE, dir);
-      Directories.MakePath(dir, name, path); Append(path, ".library");
-      IF Exists(path) THEN RETURN Load(name, dir, TRUE) END;
+      IF Directories.Compose(dir, name, ".library", path) & Exists(path) THEN
+        RETURN Load(name, dir, TRUE)
+      END;
       e := e.next
     END;
     RETURN NIL
@@ -813,7 +815,9 @@ MODULE Libraries;
   PROCEDURE WriteManifest*(lib: Library): BOOLEAN;
     VAR path: Path; f: Files.File; w: Files.Rider; m: Member; i: ImportKey; n: Need; a: LinkArgument;
   BEGIN
-    Directories.MakePath(lib.dir, lib.name, path); Append(path, ".library");
+    IF ~Directories.Compose(lib.dir, lib.name, ".library", path) THEN
+      Diagnostics.CannotName(lib.dir, lib.name); RETURN FALSE
+    END;
     f := Files.New(path);
     IF f = NIL THEN Err.String("poc: cannot write "); Err.String(path); Err.Ln; RETURN FALSE END;
     Files.Set(w, f, 0);
@@ -855,7 +859,9 @@ MODULE Libraries;
     ForgetOwners;
     m := lib.modules;
     WHILE m # NIL DO
-      Directories.MakePath(lib.dir, m.name, path); Append(path, ".owner");
+      IF ~Directories.Compose(lib.dir, m.name, ".owner", path) THEN
+        Diagnostics.CannotName(lib.dir, m.name); RETURN FALSE
+      END;
       f := Files.New(path);
       IF f = NIL THEN Err.String("poc: cannot write "); Err.String(path); Err.Ln; RETURN FALSE END;
       Files.Set(w, f, 0); WriteLine(w, lib.name, "", "", "");

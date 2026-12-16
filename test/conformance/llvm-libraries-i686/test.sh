@@ -43,7 +43,7 @@ rm -rf work && mkdir work && cd work || exit 1
 : >../result
 for model in O2 OC; do
   echo "== -$model" >>../result
-  poc -$model -output-dir lib -library poc-rtl ../../../../rtl/llvm/*.Mod 2>&1 | library >>../result
+  poc -$model -output-dir lib -library poc-rtl ../../../../rtl/llvm/*.Mod ../../../../rtl/common/*.Mod 2>&1 | library >>../result
   poc -$model -library-path lib -output-dir lib -library shapes \
     ../../llvm-libraries/src/Lists.Mod ../../llvm-libraries/src/Stacks.Mod 2>&1 | library >>../result
   ls lib/$triple/$model | grep -e '^lib' -e '\.library$' | mask | LC_ALL=C sort >>../result

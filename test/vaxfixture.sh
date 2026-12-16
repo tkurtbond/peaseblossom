@@ -31,6 +31,12 @@
 # make test's (GNUmakefile): the guest sees the expected .mar files, the
 # same whichever poc runs the suite, and poc's objects, the same from every
 # stage of poc (the fixed point), so one run's check is enough.
+#
+# vax_mar_unchecked, if the fixture sets it, names imports (separated by
+# spaces) that have no expected .mar or .image and are not compared: a
+# module tested by running instead, too long to review as MACRO-32
+# (FileNames, in vax-platform; library item 9 step 2). Their objects are
+# still checked by ANALYZE/OBJECT on the guest, and linked into the runs.
 
 # "<written>.mar matches <expected>", or the differences, to result
 vax_compare() {
@@ -84,6 +90,7 @@ vax_mar() {
   vax_imports=
   for vax_file in *.mar; do
     case $vax_file in "$1.mar"|expected-vax*.mar) continue ;; esac
+    case " ${vax_mar_unchecked:-} " in *" ${vax_file%.mar} "*) continue ;; esac
     vax_imports="$vax_imports ${vax_file%.mar}"
   done
   for vax_file in expected-vax-*.mar; do
@@ -111,7 +118,7 @@ vax_mar() {
     done
     # and the objects poc wrote, each checked by ANALYZE/OBJECT there
     # (PLAN.md Phase 18 step 4c)
-    for vax_file in "$1" $vax_imports; do
+    for vax_file in "$1" $vax_imports ${vax_mar_unchecked:-}; do
       [ -f "$vax_file.obj" ] && cp "$vax_file.obj" vax-assemble/
     done
     if ! "$vax_tools/vax-assemble" vax-assemble/*.mar $(ls vax-assemble/*.obj 2>/dev/null) >vax-assemble/out 2>&1; then
@@ -135,7 +142,13 @@ vax_runs() {
   ls run-*.dbg >/dev/null 2>&1 || return 0
   mkdir -p vax-run
   cp expected-vax*.mar run-*.dbg vax-run/
-  if ! (cd vax-run && "../$vax_tools/vax-run" expected-vax.mar $(ls expected-vax-*.mar 2>/dev/null) run-*.dbg >out 2>&1); then
+  # the unchecked imports as poc's objects, since they have no expected .mar
+  vax_run_objects=
+  for vax_file in ${vax_mar_unchecked:-}; do
+    cp "$vax_file.obj" vax-run/
+    vax_run_objects="$vax_run_objects $vax_file.obj"
+  done
+  if ! (cd vax-run && "../$vax_tools/vax-run" expected-vax.mar $(ls expected-vax-*.mar 2>/dev/null) $vax_run_objects run-*.dbg >out 2>&1); then
     echo "expected-vax.mar does not run:" >>result
     cat vax-run/out >>result
   else

@@ -1,3 +1,13 @@
+;; Changed by Claude, 2026-12-16, for library item 9 step 2, for the
+;; user's review; the earlier review follows, still true but where this
+;; says. What changed:
+;; - Directories.MakePath is a function now: PlatformUse keeps its
+;;   result in a new BOOLEAN, joined (PLATFORMUSE_JOINED_0OBBBGVS, one
+;;   byte), stored from R0's low byte (MOVB R0) after the CALLG; the
+;;   debugger run examines it: 1, the path was made.
+;; - Directories' interface changed (FileNames' host forms), so its key,
+;;   the POC_K1_ symbol named here, is another; nothing else differs.
+;;
 ;; Reviewed 2026-10-10 by the user (written by Claude, from design
 ;; section 15, the guest runs and the debugger run). Why this is
 ;; right:
@@ -48,6 +58,9 @@ PLATFORMUSE_HOME_DTVA7CUI:
 ; missing: BOOLEAN
 PLATFORMUSE_MISSING_63N4S093:
 	.BLKB	1
+; joined: BOOLEAN
+PLATFORMUSE_JOINED_0OBBBGVS:
+	.BLKB	1
 ; pid: INTEGER
 	.ALIGN	WORD
 PLATFORMUSE_PID_S01H78OU:
@@ -66,7 +79,7 @@ PLATFORMUSE_GONE_AR9RTE1Q:
 	.EXTERNAL	PLATFORM_INIT
 	.EXTERNAL	POC_K1_2A203935C54E257B
 	.EXTERNAL	DIRECTORIES_INIT
-	.EXTERNAL	POC_K1_989088C6901B9744
+	.EXTERNAL	POC_K1_11FF054730556FC4
 	.EXTERNAL	POC_LINES_HANDLER
 
 ; its string constants
@@ -105,6 +118,7 @@ L_BODY:
 	MOVAB	PLATFORMUSE_PATH_KK8CA3UA, -8(FP)
 	MOVL	#64, -4(FP)
 	CALLG	-28(FP), G^DIRECTORIES_MAKEPATH_6JI4JIJR
+	MOVB	R0, PLATFORMUSE_JOINED_0OBBBGVS
 ; line 12
 	MOVL	#2, -12(FP)
 	MOVAB	L_STR_1, -8(FP)

@@ -14,7 +14,7 @@ mkdir work work/gen
 for variant in llvm no-llvm; do
   mkdir work/$variant
   poc -OC -clear-library-path -import-path $root/src/front -import-path $root/src/back/llvm \
-    -import-path $root/rtl/llvm -import-path $root/src/driver -import-path work/gen \
+    -import-path $root/rtl/llvm -import-path $root/rtl/common -import-path $root/src/driver -import-path work/gen \
     -output-dir work/$variant -emit-llvm-ir $root/src/driver/$variant/LLVMBackEnd.Mod \
     >work/$variant.out 2>&1 || cat work/$variant.out >>result
   poc -OC -clear-library-path -import-path work/$variant -show-interface $root/src/driver/$variant/LLVMBackEnd.Mod \

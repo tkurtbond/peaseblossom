@@ -46,7 +46,7 @@ mkdir -p "$BUILD/v1" "$BUILD/gen"
 cd "$BUILD/v1"
 "$POC_BIN_DIR/poc" -OC -target vax-dec-vms $way \
   -import-path "$ROOT/src/front" -import-path "$ROOT/src/back/vax" -import-path "$ROOT/src/back/vax/vms" \
-  -import-path "$ROOT/rtl/vax" -import-path "$ROOT/src/driver" -import-path "$ROOT/src/driver/no-llvm" \
+  -import-path "$ROOT/rtl/vax" -import-path "$ROOT/rtl/common" -import-path "$ROOT/src/driver" -import-path "$ROOT/src/driver/no-llvm" \
   -import-path "$BUILD/gen" \
   -build "$ROOT/src/driver/Poc.Mod"
 # Poc.com's first line names the source as poc was given it; the tree's

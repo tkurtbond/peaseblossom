@@ -1,5 +1,6 @@
 semantic OK, wrote LineOutput.mar
 semantic OK, wrote Platform.mar
+semantic OK, wrote FileNames.mar
 semantic OK, wrote Directories.mar
 semantic OK, wrote PlatformUse.mar
 exit 0

@@ -1079,7 +1079,12 @@ Those done while Phase 15 was current, 1 and 2, are in
       the `filenames` branch: `rtl/common/FileNames.Mod`, in `poc-rtl`
       and `POCRTL`; fixture `llvm-file-names`, also in the VAX suite.
     - Then `Directories` gains `syntax`, the host forms and `FullName`,
-      and `src/` moves to them (survey 5.5, steps 2-3).
+      and `src/` moves to them (survey 5.5, steps 2-3). Step 2 built
+      2026-12-16 on the `directories` branch: every `FileNames`
+      procedure in its host form in all three `Directories`, `MakePath`
+      a function and `MakeSubdirectory` the function `SubDirectory`
+      (incompatible: the release notes must say so; opp's
+      `OppHost.Mod` calls `MakePath` as a statement), `src/` on them.
     - Then the listing (survey 5.7): `OpenListing` (on VMS the newest
       version of each file, as `name.type`) and
       `OpenListingAllVersions` (every version, `name.type;n`),

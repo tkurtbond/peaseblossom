@@ -4,11 +4,11 @@ MODULE PlatformUse;
      give, kept for the debugger run *)
   IMPORT Platform, Directories;
   VAR
-    separator: CHAR; path, disk: ARRAY 64 OF CHAR; home, missing: BOOLEAN;
+    separator: CHAR; path, disk: ARRAY 64 OF CHAR; home, missing, joined: BOOLEAN;
     pid, gone: INTEGER;
 BEGIN
   separator := Directories.pathSeparator;
-  Directories.MakePath("SYS$LOGIN", "X.MOD", path);
+  joined := Directories.MakePath("SYS$LOGIN", "X.MOD", path);
   home := Directories.IsDirectory("SYS$LOGIN");
   missing := Directories.IsDirectory("[.NO-SUCH-DIRECTORY]");
   Platform.GetEnv("SYS$DISK", disk);

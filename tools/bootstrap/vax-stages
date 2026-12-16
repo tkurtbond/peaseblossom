@@ -28,7 +28,7 @@
 # otherwise deleted at the end, as is any left by an earlier run at the
 # start.
 #
-# V1's output, Poc.com, poc's sources, rtl/vax's and BuildInfo.Mod go to
+# V1's output, Poc.com, poc's sources, rtl/vax's, rtl/common's and BuildInfo.Mod go to
 # the guest at once, and one procedure, VAXBOOT.COM, written here, runs
 # every stage there (tools/vax-do), with each compilation's time, CPU time
 # and page faults and the process's peak virtual memory and working set in
@@ -103,7 +103,7 @@ rm -rf "$work" "$BUILD/v2" "$BUILD/v3"
 mkdir -p "$work/in" "$work/back"
 cp "$BUILD"/v1/*.$kind "$BUILD/v1/Poc.com" "$BUILD/gen/BuildInfo.Mod" \
   "$ROOT"/src/front/*.Mod "$ROOT"/src/back/vax/*.Mod "$ROOT"/src/back/vax/vms/*.Mod \
-  "$ROOT"/src/driver/*.Mod "$ROOT"/src/driver/no-llvm/*.Mod "$ROOT"/rtl/vax/*.Mod "$work/in/"
+  "$ROOT"/src/driver/*.Mod "$ROOT"/src/driver/no-llvm/*.Mod "$ROOT"/rtl/vax/*.Mod "$ROOT"/rtl/common/*.Mod "$work/in/"
 cp "$ROOT/rtl/vax/PocRtl.mar" "$work/in/POCRTL.MAR"
 clashes=$(ls "$work/in" | tr a-z A-Z | sort | uniq -d)
 if [ -n "$clashes" ]; then

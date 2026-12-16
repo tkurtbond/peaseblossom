@@ -105,7 +105,7 @@ MODULE VaxToolchainDriver;
     VAR name: ARRAY 72 OF CHAR;
   BEGIN
     COPY(moduleName, name); Append(name, ".mar");
-    Directories.MakePath(outputDir, name, path)
+    IF ~Directories.MakePath(outputDir, name, path) THEN Diagnostics.CannotName(outputDir, name) END
   END ModuleFilePath;
 
   (* <outputDir>/<moduleName><extension> *)
@@ -113,7 +113,7 @@ MODULE VaxToolchainDriver;
     VAR name: ARRAY 72 OF CHAR;
   BEGIN
     COPY(moduleName, name); Append(name, extension);
-    Directories.MakePath(outputDir, name, path)
+    IF ~Directories.MakePath(outputDir, name, path) THEN Diagnostics.CannotName(outputDir, name) END
   END ModuleFile;
 
   (* The first of the module's files EmitModule writes, in the order .mar,
@@ -765,7 +765,7 @@ MODULE VaxToolchainDriver;
     convertNamed := (named # NIL) & convertNamedObjects;
     Upper(name, libName);
     COPY(name, file); Append(file, "_build.com");
-    Directories.MakePath(dir, file, path);
+    IF ~Directories.MakePath(dir, file, path) THEN Diagnostics.CannotName(dir, file); RETURN FALSE END;
     f := Files.New(path);
     IF f = NIL THEN RETURN FALSE END;
     Files.Set(w, f, 0);
@@ -856,7 +856,7 @@ MODULE VaxToolchainDriver;
     Files.Register(f); Files.Close(f);
 
     COPY(name, file); Append(file, "_setup.com");
-    Directories.MakePath(dir, file, path);
+    IF ~Directories.MakePath(dir, file, path) THEN Diagnostics.CannotName(dir, file); RETURN FALSE END;
     f := Files.New(path);
     IF f = NIL THEN RETURN FALSE END;
     Files.Set(w, f, 0);

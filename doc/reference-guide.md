@@ -1236,28 +1236,123 @@ compiled by clang from the system's own headers, as Platform.c is.
 
 A string handed to C must end in 0X within its array; one that does
 not names nothing: IsDirectory and MakeDirectory return FALSE.
+
+Library item 9 step 2 (2026-12-16): every procedure of FileNames
+(rtl/common), in its host form, the syntax argument left out and
+syntax given as the host's; MakePath and SubDirectory (until then
+MakeSubdirectory, a procedure) are such functions, FALSE with path ""
+when the name is not one or does not fit.
 ```
 
 ```oberon
 MODULE Directories;
   CONST
+    (* the host's syntax of file names (FileNames) *)
+    syntax* = 0;
+
     (* what separates the directories of a list of them *)
     pathSeparator* = ":";
   TYPE
+    (* a name's parts, as FileNames splits it (Split) *)
+    Span* = FileNames.Span;
+    Parts* = FileNames.Parts;
+
     (* a search for the files a pattern names (StartSearch, NextFile) *)
     Search* = RECORD  END;
 
-  (* The file name in the directory dir in path, cut short if path is too
-     small: dir and name with "/" between them, unless dir is "" or
-     already ends in "/". *)
-  PROCEDURE MakePath*(dir: ARRAY OF CHAR; name: ARRAY OF CHAR; VAR path: ARRAY OF CHAR);
-
-  (* The subdirectory name of the directory dir in path, cut short if path
-     is too small: on Unix, as MakePath joins them. *)
-  PROCEDURE MakeSubdirectory*(dir: ARRAY OF CHAR; name: ARRAY OF CHAR; VAR path: ARRAY OF CHAR);
-
   (* Where the file's own name starts in path: after its last "/", or 0. *)
   PROCEDURE NameStart*(path: ARRAY OF CHAR): INTEGER;
+
+  (* path taken apart into parts *)
+  PROCEDURE Split*(path: ARRAY OF CHAR; VAR parts: Parts): BOOLEAN;
+
+  (* the name that starts at text[start] taken apart, and where it ends *)
+  PROCEDURE SplitFrom*(text: ARRAY OF CHAR; start: LONGINT; VAR parts: Parts; VAR end: LONGINT): BOOLEAN;
+
+  (* path's node *)
+  PROCEDURE NodePart*(path: ARRAY OF CHAR; VAR node: ARRAY OF CHAR): BOOLEAN;
+
+  (* path's node and device *)
+  PROCEDURE DevicePart*(path: ARRAY OF CHAR; VAR device: ARRAY OF CHAR): BOOLEAN;
+
+  (* path's node, device and directory *)
+  PROCEDURE DirectoryPart*(path: ARRAY OF CHAR; VAR dir: ARRAY OF CHAR): BOOLEAN;
+
+  (* path's name, extension and version *)
+  PROCEDURE NamePart*(path: ARRAY OF CHAR; VAR name: ARRAY OF CHAR): BOOLEAN;
+
+  (* path's name alone *)
+  PROCEDURE BaseName*(path: ARRAY OF CHAR; VAR base: ARRAY OF CHAR): BOOLEAN;
+
+  (* path's extension, with its dot *)
+  PROCEDURE Extension*(path: ARRAY OF CHAR; VAR ext: ARRAY OF CHAR): BOOLEAN;
+
+  (* path's version *)
+  PROCEDURE Version*(path: ARRAY OF CHAR; VAR version: ARRAY OF CHAR): BOOLEAN;
+
+  (* path without its version *)
+  PROCEDURE WithoutVersion*(path: ARRAY OF CHAR; VAR result: ARRAY OF CHAR): BOOLEAN;
+
+  (* whether path's extension is ext *)
+  PROCEDURE HasExtension*(path: ARRAY OF CHAR; ext: ARRAY OF CHAR): BOOLEAN;
+
+  (* whether path has a device *)
+  PROCEDURE HasDevice*(path: ARRAY OF CHAR): BOOLEAN;
+
+  (* whether path's directory starts at a root *)
+  PROCEDURE IsRooted*(path: ARRAY OF CHAR): BOOLEAN;
+
+  (* whether path needs nothing filled in to name a file *)
+  PROCEDURE IsComplete*(path: ARRAY OF CHAR): BOOLEAN;
+
+  (* whether dir is a root directory *)
+  PROCEDURE IsRoot*(dir: ARRAY OF CHAR): BOOLEAN;
+
+  (* whether path is in directory dir or below it *)
+  PROCEDURE IsInDirectory*(dir: ARRAY OF CHAR; path: ARRAY OF CHAR): BOOLEAN;
+
+  (* whether a and b are the same name *)
+  PROCEDURE SameName*(a: ARRAY OF CHAR; b: ARRAY OF CHAR): BOOLEAN;
+
+  (* whether name is a name and extension the host accepts *)
+  PROCEDURE IsValidName*(name: ARRAY OF CHAR): BOOLEAN;
+
+  (* whether device is a device name the host accepts *)
+  PROCEDURE IsValidDevice*(device: ARRAY OF CHAR): BOOLEAN;
+
+  (* the host's null device *)
+  PROCEDURE NullDevice*(VAR name: ARRAY OF CHAR): BOOLEAN;
+
+  (* what separates the directories of a list of them: pathSeparator *)
+  PROCEDURE ListSeparator*(): CHAR;
+
+  (* name with what it leaves out filled in from defaults *)
+  PROCEDURE Merge*(name: ARRAY OF CHAR; defaults: ARRAY OF CHAR; VAR result: ARRAY OF CHAR): BOOLEAN;
+
+  (* the file name in the directory dir *)
+  PROCEDURE MakePath*(dir: ARRAY OF CHAR; name: ARRAY OF CHAR; VAR path: ARRAY OF CHAR): BOOLEAN;
+
+  (* path relative to the directory dir: MakePath(dir, result) is path *)
+  PROCEDURE RelativeName*(path: ARRAY OF CHAR; dir: ARRAY OF CHAR; VAR result: ARRAY OF CHAR): BOOLEAN;
+
+  (* the file base with extension ext in the directory dir *)
+  PROCEDURE Compose*(dir: ARRAY OF CHAR; base: ARRAY OF CHAR; ext: ARRAY OF CHAR; VAR path: ARRAY OF CHAR): BOOLEAN;
+
+  (* path with extension ext in place of its own *)
+  PROCEDURE ReplaceExtension*(path: ARRAY OF CHAR; ext: ARRAY OF CHAR; VAR result: ARRAY OF CHAR): BOOLEAN;
+
+  (* the name of directory name inside the directory dir: "a/b" and "c"
+     give "a/b/c/" *)
+  PROCEDURE SubDirectory*(dir: ARRAY OF CHAR; name: ARRAY OF CHAR; VAR result: ARRAY OF CHAR): BOOLEAN;
+
+  (* the name of the file that is directory dir in its parent *)
+  PROCEDURE DirectoryFile*(dir: ARRAY OF CHAR; VAR file: ARRAY OF CHAR): BOOLEAN;
+
+  (* the directory whose file in its parent is file *)
+  PROCEDURE AsDirectory*(file: ARRAY OF CHAR; VAR dir: ARRAY OF CHAR): BOOLEAN;
+
+  (* the directory dir is in, by its text alone *)
+  PROCEDURE ParentDirectory*(dir: ARRAY OF CHAR; VAR parent: ARRAY OF CHAR): BOOLEAN;
 
   (* A search for the files a pattern names, through NextFile *)
   PROCEDURE StartSearch*(VAR search: Search);

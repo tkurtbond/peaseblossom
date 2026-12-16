@@ -150,6 +150,15 @@ MODULE Diagnostics;
     END
   END ReportFile;
 
+  (* "poc: cannot make a file name of <name> in <dir>", on standard
+     error: Directories could not join them, the result too long or not a
+     name the host takes *)
+  PROCEDURE CannotName*(dir, name: ARRAY OF CHAR);
+  BEGIN
+    Err.String("poc: cannot make a file name of "); Err.String(name);
+    Err.String(" in "); Err.String(dir); Err.Ln
+  END CannotName;
+
   (* Under -verbose -verbose: command, as poc is about to run it, on
      standard error *)
   PROCEDURE ReportCommand*(command: ARRAY OF CHAR);
