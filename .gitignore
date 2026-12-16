@@ -229,6 +229,9 @@ test/conformance/llvm-gc-growth/llvm-gc-growth
 test/conformance/llvm-gc-environment/llvm-gc-environment
 test/conformance/llvm-gc-environment/output
 test/conformance/llvm-gc-growth/output
+test/conformance/llvm-file-names/llvm-file-names
+test/conformance/llvm-file-names/output-O2
+test/conformance/llvm-file-names/output-OC
 test/conformance/llvm-trap-location/llvm-trap-location
 test/conformance/llvm-trap-location/output
 test/conformance/llvm-range-checks/llvm-range-checks

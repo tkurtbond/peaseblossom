@@ -1396,7 +1396,9 @@ function returning whether the result fit, and leaves `""` when it didn't.
 poc's callers can then report "name too long" instead of opening a truncated
 name. Each name below is followed by its precedents.
 
-**Parts** (pure, `FileNames`):
+**Parts** (pure, `FileNames`). As built (2026-12-15), these are
+BOOLEAN functions too, like the building procedures: FALSE, with `""`,
+when `path` does not split or the part does not fit.
 
 - `NodePart(syntax, path, VAR node)`, `DevicePart(syntax, path, VAR device)`
   (node + device: Python's `splitdrive`, Common Lisp `pathname-host` and
@@ -1439,7 +1441,7 @@ name. Each name below is followed by its precedents.
   Lexical only: `SYS$LOGIN:` and the directory it stands for are different
   names here (3.6).
 - `IsValidName(syntax, name)`: a name and extension the syntax accepts.
-  Unix: no `/` or `0X`. Windows: `ntpath.isreserved`'s rules, which include
+  Unix: no `/` or `0X`, and not `.` or `..` (as built). Windows: `ntpath.isreserved`'s rules, which include
   the reserved device names. VMS ODS-2: 39 characters before and after a
   single dot, `A-Z a-z 0-9 $ _ -` (GNAT's `a-dirval-vms.adb`; hyphens are
   legal since VMS 4.4, Emacs 18). This is the check `VaxImagePaths` makes on
@@ -1447,9 +1449,10 @@ name. Each name below is followed by its precedents.
 - `IsValidDevice(syntax, device)`: Windows `A:`-`Z:`; VMS letters, digits,
   `$`, `_`, an optional leading `_`, ending in `:` (limits from memory,
   3.6).
-- `listSeparator(syntax)`: `:`, `;`, `,`. The existing constant
+- `ListSeparator(syntax): CHAR`: `:`, `;`, `,` (a function, since a
+  constant can't depend on `syntax`). The existing constant
   `Directories.pathSeparator` stays.
-- `NullDevice(syntax, VAR name)`: `/dev/null`, `NUL`, `NLA0:` (OCaml
+- `NullDevice(syntax, VAR name): BOOLEAN`: `/dev/null`, `NUL`, `NLA0:` (OCaml
   `Filename.null`, Python `os.devnull`).
 
 **Building:**
@@ -1475,15 +1478,26 @@ name. Each name below is followed by its precedents.
   - *Unix*: a rooted name replaces the directory, and a relative one is
     appended.
   
-  The version is filled only if `name` has no name, as the standard says.
+  On VMS the version is filled field by field too, as RMS does (3.6.1,
+  4f and 4g): `FOO` with `.OBJ;5` gives `FOO.OBJ;5`. A bare `;` is a
+  version, the most recent, so it is kept and nothing is filled: `FOO;`
+  with `.OBJ;5` gives `FOO.OBJ;`, and `F` with `X.Y;` gives `F.Y;`. (The
+  first draft filled the version only if `name` had no name, as the
+  Common Lisp standard says; changed with the user, 2026-12-15.)
 - `MakePath(syntax, dir, name, VAR path): BOOLEAN`: today's rules (Unix
   `/` unless `dir` ends in one; Windows `\` unless it ends in `\`, `/` or a
   drive's `:`, since `C:\x` is not `C:x`; VMS nothing after `:`, `]`, `>`,
   and `:` after a bare logical name). Ada `Compose`, OCaml `concat`, Emacs
   `file-name-concat`. If `name` has a node, device or rooted directory,
-  `MakePath` is `Merge(name, dir)`, so that
-  `MakePath("DUA1:[A]", "SYS$LOGIN:X.COM")` gives `SYS$LOGIN:X.COM` rather
-  than `DUA1:[A]SYS$LOGIN:X.COM`. *Decided by the user, 2026-10-10:*
+  `MakePath` is `Merge(name, dir)`, except that on VMS a `name` with a
+  node or device is the path as it is, since a logical name may bring its
+  own directory. So `MakePath("DUA1:[A]", "SYS$LOGIN:X.COM")` gives
+  `SYS$LOGIN:X.COM`, not `DUA1:[A]SYS$LOGIN:X.COM` and not Merge's
+  `SYS$LOGIN:[A]X.COM` (*with the user, 2026-12-15*), and `[B]X` gives
+  `DUA1:[B]X`. On Windows, with `C:\a`, `D:x` stays `D:x`, `\x` gives
+  `C:\x`, and `c:x` gives `c:\a\x`. As built, the merge works in a
+  1024-character buffer, so on Windows and VMS a `dir` of 1024 characters
+  or more with such a `name` is FALSE. *Decided by the user, 2026-10-10:*
   `Directories.MakePath` becomes `Directories.MakePath(dir, name, VAR
   path): BOOLEAN` too, passing the host syntax on. Every existing caller
   in `src/` switches to it and reports a name that doesn't fit, instead
@@ -1530,7 +1544,12 @@ name. Each name below is followed by its precedents.
   | `<DIR.SUB>` | `<DIR>SUB.DIR;1` |
   | `[.A.B]`, `[.A]` | `[.A]B.DIR;1`, `[]A.DIR;1` |
   | `[-.A]` | `[-]A.DIR;1` |
-  | `[-]`, `[]`, a bare `DEV:`, a concealed `ROOT:[000000]` | FALSE: the parent's name isn't in the text; `Directories.DirectoryFile` expands it with `FullName` first |
+  | `[-]`, `[]`, a bare `DEV:`, a rooted logical name's root `[A.]` | FALSE: the parent's name isn't in the text; `Directories.DirectoryFile` expands it with `FullName` first |
+
+  A concealed device's `ROOT:[000000]` can't be told from a device's root
+  by its text, so as built it gets the device root's answer,
+  `ROOT:[000000]000000.DIR;1`. `Directories.DirectoryFile` should expand a
+  name whose device may be a logical name with `FullName` first.
 
   `AsDirectory` is the reverse. It takes a name of type `.DIR` (in any case)
   with version `;1` or none, and refuses any other. `DEV:[DIR]SUB.DIR;1`
@@ -1548,7 +1567,8 @@ name. Each name below is followed by its precedents.
   from `a/b/`, and `DEV:[DIR.SUB]` from `DEV:[DIR.SUB.SUBSUB]`.
 - `ParentDirectory(syntax, dir, VAR parent): BOOLEAN`, lexical: Unix `a/b/`
   gives `a/`. VMS `DEV:[A.B]` gives `DEV:[A]`, `DEV:[A]` gives
-  `DEV:[000000]`, and `[.A]` gives `[]`. FALSE at a device's root (Emacs 31
+  `DEV:[000000]`, and `[.A]` gives `[]`. FALSE at a device's root and at
+  a rooted logical name's root `[A.]` (Emacs 31
   `file-name-parent-directory`, Ada `Containing_Directory`'s `Use_Error`,
   UIOP `pathname-parent-directory-pathname`). On VMS this is exact, since
   RMS resolves `-` from the text (Common Lisp's `:back`). On Unix it is

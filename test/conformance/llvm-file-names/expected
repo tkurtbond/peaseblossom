@@ -1,0 +1,529 @@
+-O2: exit 0
+-OC: exit 0
+unix    Split "" |||||||
+unix    Split "a/b/" |||a/b/||||
+unix    Split "/" |||/||||
+unix    Split "//x" |||//|x|||
+unix    Split ".bashrc" ||||.bashrc|||
+unix    Split "foo." ||||foo|.||
+unix    Split "x.tar.gz" ||||x.tar|.gz||
+unix    Split "/a/b/c.d" |||/a/b/|c|.d||
+unix    Split ".." ||||..|||
+unix    Split "...a" ||||...a|||
+unix    Split "a/.x.y" |||a/|.x|.y||
+unix    Split "C:x" ||||C:x|||
+unix    SplitFrom "a/b c,d" 2 end 7 ||||b c,d|||
+unix    NodePart "/a/b/x.tar.gz" -> ""
+unix    DevicePart "/a/b/x.tar.gz" -> ""
+unix    DirectoryPart "/a/b/x.tar.gz" -> "/a/b/"
+unix    NamePart "/a/b/x.tar.gz" -> "x.tar.gz"
+unix    BaseName "/a/b/x.tar.gz" -> "x.tar"
+unix    Extension "/a/b/x.tar.gz" -> ".gz"
+unix    Version "/a/b/x.tar.gz" -> ""
+unix    WithoutVersion "/a/b/x.tar.gz" -> "/a/b/x.tar.gz"
+unix    NodePart "a/.bashrc" -> ""
+unix    DevicePart "a/.bashrc" -> ""
+unix    DirectoryPart "a/.bashrc" -> "a/"
+unix    NamePart "a/.bashrc" -> ".bashrc"
+unix    BaseName "a/.bashrc" -> ".bashrc"
+unix    Extension "a/.bashrc" -> ""
+unix    Version "a/.bashrc" -> ""
+unix    WithoutVersion "a/.bashrc" -> "a/.bashrc"
+unix    HasDevice "/a/b" -> FALSE
+unix    IsRooted "/a/b" -> TRUE
+unix    IsComplete "/a/b" -> TRUE
+unix    IsRoot "/a/b" -> FALSE
+unix    HasDevice "a/b" -> FALSE
+unix    IsRooted "a/b" -> FALSE
+unix    IsComplete "a/b" -> FALSE
+unix    IsRoot "a/b" -> FALSE
+unix    HasDevice "/" -> FALSE
+unix    IsRooted "/" -> TRUE
+unix    IsComplete "/" -> TRUE
+unix    IsRoot "/" -> TRUE
+unix    HasDevice "//" -> FALSE
+unix    IsRooted "//" -> TRUE
+unix    IsComplete "//" -> TRUE
+unix    IsRoot "//" -> TRUE
+unix    HasDevice "" -> FALSE
+unix    IsRooted "" -> FALSE
+unix    IsComplete "" -> FALSE
+unix    IsRoot "" -> FALSE
+unix    HasExtension "x.Mod" ".Mod" -> TRUE
+unix    HasExtension "x.Mod" ".mod" -> FALSE
+unix    HasExtension "x." "." -> TRUE
+unix    HasExtension "x" "" -> TRUE
+unix    HasExtension "x.c" "c" -> FALSE
+unix    IsInDirectory "/a/b/" "/a/b/c" -> TRUE
+unix    IsInDirectory "/a/b" "/a/b/c/d" -> TRUE
+unix    IsInDirectory "/a/b" "/a/bc" -> FALSE
+unix    IsInDirectory "/a/b/" "/a/b/" -> TRUE
+unix    IsInDirectory "a/" "/a/x" -> FALSE
+unix    IsInDirectory "" "x" -> TRUE
+unix    IsInDirectory "/" "/x/y" -> TRUE
+unix    SameName "a/B" "a/b" -> FALSE
+unix    SameName "a/b" "a/b" -> TRUE
+unix    IsValidName "x.c" -> TRUE
+unix    IsValidName "." -> FALSE
+unix    IsValidName ".." -> FALSE
+unix    IsValidName "a/b" -> FALSE
+unix    IsValidName "..." -> TRUE
+unix    IsValidDevice "C:" -> FALSE
+unix    ListSeparator :
+unix    NullDevice "" -> "/dev/null"
+unix    Merge "foo" "/a/x.c" -> "/a/foo.c"
+unix    Merge "/b/f" "/a/x.c" -> "/b/f.c"
+unix    Merge "b/f" "/a/" -> "/a/b/f"
+unix    Merge "" "/a/x.c" -> "/a/x.c"
+unix    Merge "f." "/a/x.c" -> "/a/f."
+unix    MakePath "a/b" "c.d" -> "a/b/c.d"
+unix    MakePath "a/b/" "c" -> "a/b/c"
+unix    MakePath "" "c" -> "c"
+unix    MakePath "a" "/x" -> "/x"
+unix    MakePath "/" "x" -> "/x"
+unix    Compose "a" "x" ".c" -> "a/x.c"
+unix    Compose "a" "x" "" -> "a/x"
+unix    Compose "a" "x" "." -> "a/x."
+unix    Compose "a" "" ".c" -> FALSE ""
+unix    Compose "a" "x.y" ".c" -> "a/x.y.c"
+unix    Compose "a" "x" "c" -> FALSE ""
+unix    Compose "a" "x" ".c/d" -> FALSE ""
+unix    Compose "a" "b/x" ".c" -> FALSE ""
+unix    ReplaceExtension "a/x.c" ".o" -> "a/x.o"
+unix    ReplaceExtension "a/x.c" "" -> "a/x"
+unix    ReplaceExtension "a/x" ".o" -> "a/x.o"
+unix    ReplaceExtension "a/" ".o" -> FALSE ""
+unix    ReplaceExtension ".bashrc" ".o" -> ".bashrc.o"
+unix    ReplaceExtension "x.c" "." -> "x."
+unix    SubDirectory "a/b" "c" -> "a/b/c/"
+unix    SubDirectory "" "c" -> "c/"
+unix    SubDirectory "/" "c" -> "/c/"
+unix    SubDirectory "a" "b/c" -> FALSE ""
+unix    SubDirectory "a" ".." -> FALSE ""
+unix    SubDirectory "a" "" -> FALSE ""
+unix    DirectoryFile "a/b/" -> "a/b"
+unix    AsDirectory "a/b/" -> "a/b/"
+unix    ParentDirectory "a/b/" -> "a/"
+unix    DirectoryFile "a/b" -> "a/b"
+unix    AsDirectory "a/b" -> "a/b/"
+unix    ParentDirectory "a/b" -> "a/"
+unix    DirectoryFile "/" -> "/"
+unix    AsDirectory "/" -> "/"
+unix    ParentDirectory "/" -> FALSE ""
+unix    DirectoryFile "a/" -> "a"
+unix    AsDirectory "a/" -> "a/"
+unix    ParentDirectory "a/" -> "./"
+unix    DirectoryFile "/a/" -> "/a"
+unix    AsDirectory "/a/" -> "/a/"
+unix    ParentDirectory "/a/" -> "/"
+unix    DirectoryFile "" -> FALSE ""
+unix    AsDirectory "" -> FALSE ""
+unix    ParentDirectory "" -> FALSE ""
+unix    DirectoryFile "a/.." -> "a/.."
+unix    AsDirectory "a/.." -> "a/../"
+unix    ParentDirectory "a/.." -> FALSE ""
+unix    DirectoryFile "a//" -> "a"
+unix    AsDirectory "a//" -> "a//"
+unix    ParentDirectory "a//" -> "./"
+windows Split "C:x" ||C:||x|||
+windows Split "C:" ||C:|||||
+windows Split "\x" |||\|x|||
+windows Split "C:\a\b.c" ||C:|\a\|b|.c||
+windows Split "a/b\c.d" |||a/b\|c|.d||
+windows Split "\\server\share\d\f" |\\server|\share|\d\|f|||
+windows Split "//server/share/d/f" |//server|/share|/d/|f|||
+windows Split "\\?\UNC\server\share\f" |\\?\UNC\server|\share|\|f|||
+windows Split "\\?\C:\f" |\\?|\C:|\|f|||
+windows Split "\\.\COM1" |\\.|\COM1|||||
+windows Split "\\server" |\\server||||||
+windows Split "\\" |||\\||||
+windows Split "a|b" FALSE
+windows Split "f:x" ||f:||x|||
+windows SplitFrom "C:\a\b.c|more" 0 end 8 ||C:|\a\|b|.c||
+windows NodePart "C:\a\b.tar.gz" -> ""
+windows DevicePart "C:\a\b.tar.gz" -> "C:"
+windows DirectoryPart "C:\a\b.tar.gz" -> "C:\a\"
+windows NamePart "C:\a\b.tar.gz" -> "b.tar.gz"
+windows BaseName "C:\a\b.tar.gz" -> "b.tar"
+windows Extension "C:\a\b.tar.gz" -> ".gz"
+windows Version "C:\a\b.tar.gz" -> ""
+windows WithoutVersion "C:\a\b.tar.gz" -> "C:\a\b.tar.gz"
+windows NodePart "\\server\share\d\f.txt" -> "\\server"
+windows DevicePart "\\server\share\d\f.txt" -> "\\server\share"
+windows DirectoryPart "\\server\share\d\f.txt" -> "\\server\share\d\"
+windows NamePart "\\server\share\d\f.txt" -> "f.txt"
+windows BaseName "\\server\share\d\f.txt" -> "f"
+windows Extension "\\server\share\d\f.txt" -> ".txt"
+windows Version "\\server\share\d\f.txt" -> ""
+windows WithoutVersion "\\server\share\d\f.txt" -> "\\server\share\d\f.txt"
+windows HasDevice "C:x" -> TRUE
+windows IsRooted "C:x" -> FALSE
+windows IsComplete "C:x" -> FALSE
+windows IsRoot "C:x" -> FALSE
+windows HasDevice "C:" -> TRUE
+windows IsRooted "C:" -> FALSE
+windows IsComplete "C:" -> FALSE
+windows IsRoot "C:" -> FALSE
+windows HasDevice "\x" -> FALSE
+windows IsRooted "\x" -> TRUE
+windows IsComplete "\x" -> FALSE
+windows IsRoot "\x" -> FALSE
+windows HasDevice "C:\x" -> TRUE
+windows IsRooted "C:\x" -> TRUE
+windows IsComplete "C:\x" -> TRUE
+windows IsRoot "C:\x" -> FALSE
+windows HasDevice "C:\" -> TRUE
+windows IsRooted "C:\" -> TRUE
+windows IsComplete "C:\" -> TRUE
+windows IsRoot "C:\" -> TRUE
+windows HasDevice "\" -> FALSE
+windows IsRooted "\" -> TRUE
+windows IsComplete "\" -> FALSE
+windows IsRoot "\" -> TRUE
+windows HasDevice "\\server\share" -> TRUE
+windows IsRooted "\\server\share" -> TRUE
+windows IsComplete "\\server\share" -> TRUE
+windows IsRoot "\\server\share" -> TRUE
+windows HasDevice "\\server\share\" -> TRUE
+windows IsRooted "\\server\share\" -> TRUE
+windows IsComplete "\\server\share\" -> TRUE
+windows IsRoot "\\server\share\" -> TRUE
+windows HasDevice "\\server" -> FALSE
+windows IsRooted "\\server" -> FALSE
+windows IsComplete "\\server" -> FALSE
+windows IsRoot "\\server" -> FALSE
+windows HasDevice "\\?\C:\" -> TRUE
+windows IsRooted "\\?\C:\" -> TRUE
+windows IsComplete "\\?\C:\" -> TRUE
+windows IsRoot "\\?\C:\" -> TRUE
+windows HasExtension "X.MOD" ".mod" -> TRUE
+windows IsInDirectory "C:\a\" "c:/A/b" -> TRUE
+windows IsInDirectory "C:\a\" "D:\a\b" -> FALSE
+windows IsInDirectory "C:\a" "C:\ab" -> FALSE
+windows SameName "C:\A\b" "c:/a/B" -> TRUE
+windows IsValidName "CON" -> FALSE
+windows IsValidName "nul.txt" -> FALSE
+windows IsValidName "COM1" -> FALSE
+windows IsValidName "com0" -> TRUE
+windows IsValidName "x." -> FALSE
+windows IsValidName "x " -> FALSE
+windows IsValidName "a:b" -> FALSE
+windows IsValidName "x.txt" -> TRUE
+windows IsValidName "CON .txt" -> FALSE
+windows IsValidName "conin$" -> FALSE
+windows IsValidName "CONSOLE" -> TRUE
+windows IsValidDevice "C:" -> TRUE
+windows IsValidDevice "1:" -> FALSE
+windows IsValidDevice "CC:" -> FALSE
+windows ListSeparator ;
+windows NullDevice "" -> "NUL"
+windows Merge "C:b" "C:\a\" -> "C:\a\b"
+windows Merge "C:b" "D:\x\" -> "C:b"
+windows Merge "\a\f" "D:\x\" -> "D:\a\f"
+windows Merge "C:a\f" "D:\x\" -> "C:a\f"
+windows Merge "f" "c:\x\y.c" -> "c:\x\f.c"
+windows Merge "\\s\sh\f" "C:\x\" -> "\\s\sh\f"
+windows MakePath "C:" "x" -> "C:x"
+windows MakePath "C:\a" "x" -> "C:\a\x"
+windows MakePath "C:\a/" "x" -> "C:\a/x"
+windows MakePath "C:\a" "\x" -> "C:\x"
+windows MakePath "C:\a" "D:x" -> "D:x"
+windows MakePath "C:\a" "c:x" -> "c:\a\x"
+windows Compose "C:\a" "x" ".c" -> "C:\a\x.c"
+windows Compose "C:\a" "x" ".c\d" -> FALSE ""
+windows ReplaceExtension "C:\a\x.c" ".obj" -> "C:\a\x.obj"
+windows SubDirectory "C:" "c" -> "C:c\"
+windows SubDirectory "C:\a" "c" -> "C:\a\c\"
+windows SubDirectory "C:\a" "CON" -> FALSE ""
+windows SubDirectory "C:\a" "a:b" -> FALSE ""
+windows DirectoryFile "C:\a\b\" -> "C:\a\b"
+windows AsDirectory "C:\a\b\" -> "C:\a\b\"
+windows ParentDirectory "C:\a\b\" -> "C:\a\"
+windows DirectoryFile "C:\" -> "C:\"
+windows AsDirectory "C:\" -> "C:\"
+windows ParentDirectory "C:\" -> FALSE ""
+windows DirectoryFile "C:a\" -> "C:a"
+windows AsDirectory "C:a\" -> "C:a\"
+windows ParentDirectory "C:a\" -> "C:.\"
+windows DirectoryFile "C:" -> "C:"
+windows AsDirectory "C:" -> "C:"
+windows ParentDirectory "C:" -> FALSE ""
+windows DirectoryFile "\\server\share\" -> "\\server\share\"
+windows AsDirectory "\\server\share\" -> "\\server\share\"
+windows ParentDirectory "\\server\share\" -> FALSE ""
+windows DirectoryFile "\\server\share\d\" -> "\\server\share\d"
+windows AsDirectory "\\server\share\d\" -> "\\server\share\d\"
+windows ParentDirectory "\\server\share\d\" -> "\\server\share\"
+windows DirectoryFile "a/b" -> "a/b"
+windows AsDirectory "a/b" -> "a/b\"
+windows ParentDirectory "a/b" -> "a/"
+vms     Split "DEV:[A.B]F.C;3" ||DEV:|[A.B]|F|.C|;3|
+vms     Split "FOO.BAR.3" ||||FOO|.BAR|.3|
+vms     Split "FOO.;" ||||FOO|.|;|
+vms     Split "[.X]" |||[.X]||||
+vms     Split "[-]" |||[-]||||
+vms     Split "[]" |||[]||||
+vms     Split "<A.B>" |||<A.B>||||
+vms     Split "NODE::DEV:F" |NODE::|DEV:||F|||
+vms     Split "NODE"u p"::DEV:F" |NODE"u p"::|DEV:||F|||
+vms     Split "_DUA1:[000000]" ||_DUA1:|[000000]||||
+vms     Split "SYS$LOGIN:F" ||SYS$LOGIN:||F|||
+vms     Split "DEV:F" ||DEV:||F|||
+vms     Split "[A]F" |||[A]|F|||
+vms     Split "[A.]" |||[A.]||||
+vms     Split "X.DIR;1" ||||X|.DIR|;1|
+vms     Split "A::B::DEV:[X]Y.Z;-1" |A::B::|DEV:|[X]|Y|.Z|;-1|
+vms     Split "F.C.*" ||||F|.C|.*|
+vms     Split "F.C;*" ||||F|.C|;*|
+vms     Split "*.*;*" ||||*|.*|;*|
+vms     Split "[A" FALSE
+vms     Split "[A B]F" FALSE
+vms     Split "A.B.C" FALSE
+vms     Split "A,B.C" FALSE
+vms     Split "F.C;" ||||F|.C|;|
+vms     Split "F." ||||F|.||
+vms     Split ".C" |||||.C||
+vms     Split ";7" ||||||;7|
+vms     Split "DUA1:[X]DUA0:F.C" FALSE
+vms     Split "DUA1:[X][Y]F.C" FALSE
+vms     SplitFrom "A.B,C.D" 0 end 3 ||||A|.B||
+vms     SplitFrom "A.B,C.D" 4 end 7 ||||C|.D||
+vms     SplitFrom "X.Y Z" 0 end 3 ||||X|.Y||
+vms     SplitFrom "[A" 0 FALSE
+vms     SplitFrom "A.B" 9 FALSE
+vms     NodePart "NODE::DUA1:[A.B]F.C;3" -> "NODE::"
+vms     DevicePart "NODE::DUA1:[A.B]F.C;3" -> "NODE::DUA1:"
+vms     DirectoryPart "NODE::DUA1:[A.B]F.C;3" -> "NODE::DUA1:[A.B]"
+vms     NamePart "NODE::DUA1:[A.B]F.C;3" -> "F.C;3"
+vms     BaseName "NODE::DUA1:[A.B]F.C;3" -> "F"
+vms     Extension "NODE::DUA1:[A.B]F.C;3" -> ".C"
+vms     Version "NODE::DUA1:[A.B]F.C;3" -> ";3"
+vms     WithoutVersion "NODE::DUA1:[A.B]F.C;3" -> "NODE::DUA1:[A.B]F.C"
+vms     NodePart "FOO.BAR.3" -> ""
+vms     DevicePart "FOO.BAR.3" -> ""
+vms     DirectoryPart "FOO.BAR.3" -> ""
+vms     NamePart "FOO.BAR.3" -> "FOO.BAR.3"
+vms     BaseName "FOO.BAR.3" -> "FOO"
+vms     Extension "FOO.BAR.3" -> ".BAR"
+vms     Version "FOO.BAR.3" -> ".3"
+vms     WithoutVersion "FOO.BAR.3" -> "FOO.BAR"
+vms     NodePart "[A]" -> ""
+vms     DevicePart "[A]" -> ""
+vms     DirectoryPart "[A]" -> "[A]"
+vms     NamePart "[A]" -> ""
+vms     BaseName "[A]" -> ""
+vms     Extension "[A]" -> ""
+vms     Version "[A]" -> ""
+vms     WithoutVersion "[A]" -> "[A]"
+vms     NodePart "F.C;" -> ""
+vms     DevicePart "F.C;" -> ""
+vms     DirectoryPart "F.C;" -> ""
+vms     NamePart "F.C;" -> "F.C;"
+vms     BaseName "F.C;" -> "F"
+vms     Extension "F.C;" -> ".C"
+vms     Version "F.C;" -> ";"
+vms     WithoutVersion "F.C;" -> "F.C"
+vms     HasDevice "DEV:[A]F" -> TRUE
+vms     IsRooted "DEV:[A]F" -> TRUE
+vms     IsComplete "DEV:[A]F" -> TRUE
+vms     IsRoot "DEV:[A]F" -> FALSE
+vms     HasDevice "[A]F" -> FALSE
+vms     IsRooted "[A]F" -> TRUE
+vms     IsComplete "[A]F" -> FALSE
+vms     IsRoot "[A]F" -> FALSE
+vms     HasDevice "DEV:[.A]F" -> TRUE
+vms     IsRooted "DEV:[.A]F" -> FALSE
+vms     IsComplete "DEV:[.A]F" -> FALSE
+vms     IsRoot "DEV:[.A]F" -> FALSE
+vms     HasDevice "DEV:[-]" -> TRUE
+vms     IsRooted "DEV:[-]" -> FALSE
+vms     IsComplete "DEV:[-]" -> FALSE
+vms     IsRoot "DEV:[-]" -> FALSE
+vms     HasDevice "DEV:[]" -> TRUE
+vms     IsRooted "DEV:[]" -> FALSE
+vms     IsComplete "DEV:[]" -> FALSE
+vms     IsRoot "DEV:[]" -> FALSE
+vms     HasDevice "DEV:[000000]" -> TRUE
+vms     IsRooted "DEV:[000000]" -> TRUE
+vms     IsComplete "DEV:[000000]" -> TRUE
+vms     IsRoot "DEV:[000000]" -> TRUE
+vms     HasDevice "[000000]" -> FALSE
+vms     IsRooted "[000000]" -> TRUE
+vms     IsComplete "[000000]" -> FALSE
+vms     IsRoot "[000000]" -> TRUE
+vms     HasDevice "<000000>" -> FALSE
+vms     IsRooted "<000000>" -> TRUE
+vms     IsComplete "<000000>" -> FALSE
+vms     IsRoot "<000000>" -> TRUE
+vms     HasDevice "SYS$LOGIN:F" -> TRUE
+vms     IsRooted "SYS$LOGIN:F" -> FALSE
+vms     IsComplete "SYS$LOGIN:F" -> FALSE
+vms     IsRoot "SYS$LOGIN:F" -> FALSE
+vms     HasDevice "DEV:[000000.A]" -> TRUE
+vms     IsRooted "DEV:[000000.A]" -> TRUE
+vms     IsComplete "DEV:[000000.A]" -> TRUE
+vms     IsRoot "DEV:[000000.A]" -> FALSE
+vms     HasExtension "F.c;3" ".C" -> TRUE
+vms     HasExtension "F.;" "." -> TRUE
+vms     HasExtension "F" "" -> TRUE
+vms     HasExtension "F.C" ".C;1" -> FALSE
+vms     IsInDirectory "DEV:[A]" "dev:[a.b]F.C" -> TRUE
+vms     IsInDirectory "DEV:[A]" "DEV:[AB]F.C" -> FALSE
+vms     IsInDirectory "DEV:[A]" "DEV:[A]F.C" -> TRUE
+vms     IsInDirectory "DEV:[A]" "OTHER:[A.B]F" -> FALSE
+vms     IsInDirectory "DEV:[000000]" "DEV:[A.B]F" -> TRUE
+vms     IsInDirectory "DEV:[A]" "DEV:<A.B>F" -> TRUE
+vms     IsInDirectory "[]" "[.A]F" -> TRUE
+vms     IsInDirectory "[]" "[A]F" -> FALSE
+vms     IsInDirectory "[-]" "[-.A]F" -> TRUE
+vms     IsInDirectory "[-]" "[--]F" -> FALSE
+vms     IsInDirectory "DEV:[A]F.C" "DEV:[A]F.C" -> FALSE
+vms     IsInDirectory "DEV:[000000.A]" "DEV:[A.B]" -> TRUE
+vms     SameName "dev:<a>f.c" "DEV:[A]F.C" -> TRUE
+vms     SameName "DEV:[A]F.C" "DEV:[A]F.C;1" -> FALSE
+vms     IsValidName "F.C" -> TRUE
+vms     IsValidName "A-B_C$D.E" -> TRUE
+vms     IsValidName "A.B.C" -> FALSE
+vms     IsValidName "A,B" -> FALSE
+vms     IsValidName "123456789012345678901234567890123456789.C" -> TRUE
+vms     IsValidName "1234567890123456789012345678901234567890.C" -> FALSE
+vms     IsValidName "F.1234567890123456789012345678901234567890" -> FALSE
+vms     IsValidName ".C" -> TRUE
+vms     IsValidName "F." -> TRUE
+vms     IsValidName "." -> FALSE
+vms     IsValidDevice "DUA1:" -> TRUE
+vms     IsValidDevice "_DUA1:" -> TRUE
+vms     IsValidDevice "SYS$LOGIN:" -> TRUE
+vms     IsValidDevice "_:" -> FALSE
+vms     IsValidDevice "DUA1" -> FALSE
+vms     IsValidDevice "A-B:" -> FALSE
+vms     ListSeparator ,
+vms     NullDevice "" -> "NLA0:"
+vms     Merge "DUA0:F.C" "DUA1:[X]" -> "DUA0:[X]F.C"
+vms     Merge "[A]F" "DUA0:" -> "DUA0:[A]F"
+vms     Merge "FOO." ".OBJ" -> "FOO."
+vms     Merge "FOO" ".OBJ" -> "FOO.OBJ"
+vms     Merge "FOO.;" ".OBJ;5" -> "FOO.;"
+vms     Merge "FOO" ".OBJ;5" -> "FOO.OBJ;5"
+vms     Merge ";7" "X.Y;5" -> "X.Y;7"
+vms     Merge "NODE::F.C" "DUA1:[X]Y.Z" -> "NODE::F.C"
+vms     Merge ".C" "Z.Q" -> "Z.C"
+vms     Merge "FOO;" ".OBJ;5" -> "FOO.OBJ;"
+vms     Merge "F.C;" "X.Y;5" -> "F.C;"
+vms     Merge "F" "X.Y;" -> "F.Y;"
+vms     Merge "F" "[.B]" -> "[.B]F"
+vms     Merge "F" "[-]" -> "[-]F"
+vms     Merge "[.A]F" "DUA1:[X]" -> "DUA1:[.A]F"
+vms     Merge "DUA1:[X]DUA0:F.C" "Z.Q" -> FALSE ""
+vms     MakePath "DUA1:[A]" "X.COM" -> "DUA1:[A]X.COM"
+vms     MakePath "DUA1:[A]" "SYS$LOGIN:X.COM" -> "SYS$LOGIN:X.COM"
+vms     MakePath "SYS$LOGIN" "X.COM" -> "SYS$LOGIN:X.COM"
+vms     MakePath "DUA1:[A]" "[.B]X.COM" -> "DUA1:[A.B]X.COM"
+vms     MakePath "DUA1:[A]" "[-]X.COM" -> "DUA1:[000000]X.COM"
+vms     MakePath "DUA1:[A.B]" "[-]X.COM" -> "DUA1:[A]X.COM"
+vms     MakePath "DUA1:[A]" "[--]X.COM" -> FALSE ""
+vms     MakePath "DUA1:[A]" "[]X.COM" -> "DUA1:[A]X.COM"
+vms     MakePath "[.A]" "[-.B]X" -> "[.B]X"
+vms     MakePath "[-]" "[-]X" -> "[--]X"
+vms     MakePath "DUA1:" "[.B]X" -> "DUA1:[.B]X"
+vms     MakePath "" "X.C" -> "X.C"
+vms     MakePath "DUA1:[A]F.C" "X" -> FALSE ""
+vms     MakePath "ROOT:[A.]" "[.B]X" -> "ROOT:[A.B]X"
+vms     MakePath "ROOT:[A.]" "[-]X" -> FALSE ""
+vms     MakePath "DUA1:[A]" "[B]X" -> "DUA1:[B]X"
+vms     MakePath "DUA1:[A]" "DUA0:F.C" -> "DUA0:F.C"
+vms     MakePath "DUA1:[A]" "NODE::F" -> "NODE::F"
+vms     Compose "DUA1:[A]" "F" ".C" -> "DUA1:[A]F.C"
+vms     Compose "DUA1:[A]" "F" "" -> "DUA1:[A]F"
+vms     Compose "DUA1:[A]" "F" "." -> "DUA1:[A]F."
+vms     Compose "DUA1:[A]" "F.D" ".C" -> FALSE ""
+vms     Compose "DUA1:[A]" "" ".C" -> "DUA1:[A].C"
+vms     Compose "DUA1:[A]" "F" ".C;3" -> FALSE ""
+vms     ReplaceExtension "DUA1:[A]F.C;3" ".OBJ" -> "DUA1:[A]F.OBJ;3"
+vms     ReplaceExtension "FOO.BAR.3" ".OBJ" -> "FOO.OBJ.3"
+vms     ReplaceExtension "F.C" "" -> "F"
+vms     ReplaceExtension "F;3" ".C" -> "F.C;3"
+vms     ReplaceExtension "[A]" ".C" -> "[A].C"
+vms     ReplaceExtension "F.C;" ".OBJ" -> "F.OBJ;"
+vms     SubDirectory "DEV:[A.B]" "C" -> "DEV:[A.B.C]"
+vms     SubDirectory "ROOT:[POC]" "C" -> "ROOT:[POC.C]"
+vms     SubDirectory "" "C" -> "[.C]"
+vms     SubDirectory "[]" "C" -> "[.C]"
+vms     SubDirectory "DEV:[000000]" "C" -> "DEV:[C]"
+vms     SubDirectory "DEV:" "C" -> FALSE ""
+vms     SubDirectory "[A.]" "C" -> "[A.C]"
+vms     SubDirectory "[-]" "C" -> "[-.C]"
+vms     SubDirectory "<A>" "C" -> "<A.C>"
+vms     SubDirectory "[A]F.C" "C" -> FALSE ""
+vms     SubDirectory "[A]" "C.D" -> FALSE ""
+vms     SubDirectory "[A]" "-" -> FALSE ""
+vms     SubDirectory "[A.B.C.D.E.F.G]" "H" -> "[A.B.C.D.E.F.G.H]"
+vms     SubDirectory "[A.B.C.D.E.F.G.H]" "I" -> FALSE ""
+vms     SubDirectory "[000000.A.B.C.D.E.F.G]" "H" -> "[000000.A.B.C.D.E.F.G.H]"
+vms     SubDirectory "[A]" "1234567890123456789012345678901234567890" -> FALSE ""
+vms     DirectoryFile "DEV:[DIR.SUB.SUBSUB]" -> "DEV:[DIR.SUB]SUBSUB.DIR;1"
+vms     AsDirectory "DEV:[DIR.SUB.SUBSUB]" -> FALSE ""
+vms     ParentDirectory "DEV:[DIR.SUB.SUBSUB]" -> "DEV:[DIR.SUB]"
+vms     DirectoryFile "DEV:[DIR]" -> "DEV:[000000]DIR.DIR;1"
+vms     AsDirectory "DEV:[DIR]" -> FALSE ""
+vms     ParentDirectory "DEV:[DIR]" -> "DEV:[000000]"
+vms     DirectoryFile "DEV:[000000]" -> "DEV:[000000]000000.DIR;1"
+vms     AsDirectory "DEV:[000000]" -> FALSE ""
+vms     ParentDirectory "DEV:[000000]" -> FALSE ""
+vms     DirectoryFile "DEV:[000000.DIR.SUB]" -> "DEV:[000000.DIR]SUB.DIR;1"
+vms     AsDirectory "DEV:[000000.DIR.SUB]" -> FALSE ""
+vms     ParentDirectory "DEV:[000000.DIR.SUB]" -> "DEV:[000000.DIR]"
+vms     DirectoryFile "<DIR.SUB>" -> "<DIR>SUB.DIR;1"
+vms     AsDirectory "<DIR.SUB>" -> FALSE ""
+vms     ParentDirectory "<DIR.SUB>" -> "<DIR>"
+vms     DirectoryFile "[.A.B]" -> "[.A]B.DIR;1"
+vms     AsDirectory "[.A.B]" -> FALSE ""
+vms     ParentDirectory "[.A.B]" -> "[.A]"
+vms     DirectoryFile "[.A]" -> "[]A.DIR;1"
+vms     AsDirectory "[.A]" -> FALSE ""
+vms     ParentDirectory "[.A]" -> "[]"
+vms     DirectoryFile "[-.A]" -> "[-]A.DIR;1"
+vms     AsDirectory "[-.A]" -> FALSE ""
+vms     ParentDirectory "[-.A]" -> "[-]"
+vms     DirectoryFile "[-]" -> FALSE ""
+vms     AsDirectory "[-]" -> FALSE ""
+vms     ParentDirectory "[-]" -> "[--]"
+vms     DirectoryFile "[]" -> FALSE ""
+vms     AsDirectory "[]" -> FALSE ""
+vms     ParentDirectory "[]" -> "[-]"
+vms     DirectoryFile "DEV:" -> FALSE ""
+vms     AsDirectory "DEV:" -> FALSE ""
+vms     ParentDirectory "DEV:" -> FALSE ""
+vms     DirectoryFile "[A.]" -> FALSE ""
+vms     AsDirectory "[A.]" -> FALSE ""
+vms     ParentDirectory "[A.]" -> FALSE ""
+vms     DirectoryFile "" -> FALSE ""
+vms     AsDirectory "" -> FALSE ""
+vms     ParentDirectory "" -> FALSE ""
+vms     DirectoryFile "DEV:[DIR]SUB.DIR;1" -> FALSE ""
+vms     AsDirectory "DEV:[DIR]SUB.DIR;1" -> "DEV:[DIR.SUB]"
+vms     ParentDirectory "DEV:[DIR]SUB.DIR;1" -> FALSE ""
+vms     DirectoryFile "DEV:[000000]DIR.DIR" -> FALSE ""
+vms     AsDirectory "DEV:[000000]DIR.DIR" -> "DEV:[DIR]"
+vms     ParentDirectory "DEV:[000000]DIR.DIR" -> FALSE ""
+vms     DirectoryFile "DEV:[000000]000000.DIR;1" -> FALSE ""
+vms     AsDirectory "DEV:[000000]000000.DIR;1" -> "DEV:[000000]"
+vms     ParentDirectory "DEV:[000000]000000.DIR;1" -> FALSE ""
+vms     DirectoryFile "SUB.DIR" -> FALSE ""
+vms     AsDirectory "SUB.DIR" -> "[.SUB]"
+vms     ParentDirectory "SUB.DIR" -> FALSE ""
+vms     DirectoryFile "SUB.dir.1" -> FALSE ""
+vms     AsDirectory "SUB.dir.1" -> "[.SUB]"
+vms     ParentDirectory "SUB.dir.1" -> FALSE ""
+vms     DirectoryFile "SUB.DIR;2" -> FALSE ""
+vms     AsDirectory "SUB.DIR;2" -> FALSE ""
+vms     ParentDirectory "SUB.DIR;2" -> FALSE ""
+vms     DirectoryFile "DEV:SUB.DIR" -> FALSE ""
+vms     AsDirectory "DEV:SUB.DIR" -> FALSE ""
+vms     ParentDirectory "DEV:SUB.DIR" -> FALSE ""
+vms     DirectoryFile ".DIR" -> FALSE ""
+vms     AsDirectory ".DIR" -> FALSE ""
+vms     ParentDirectory ".DIR" -> FALSE ""
+vms     DirectoryFile "[--]" -> FALSE ""
+vms     AsDirectory "[--]" -> FALSE ""
+vms     ParentDirectory "[--]" -> "[---]"
