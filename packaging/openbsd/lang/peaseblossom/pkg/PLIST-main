@@ -17,6 +17,8 @@ lib/poc/${POC_TRIPLE}/O2-g/Err.owner
 lib/poc/${POC_TRIPLE}/O2-g/Err.sym
 lib/poc/${POC_TRIPLE}/O2-g/FileDescriptorOutput.owner
 lib/poc/${POC_TRIPLE}/O2-g/FileDescriptorOutput.sym
+lib/poc/${POC_TRIPLE}/O2-g/FileNames.owner
+lib/poc/${POC_TRIPLE}/O2-g/FileNames.sym
 lib/poc/${POC_TRIPLE}/O2-g/Files.owner
 lib/poc/${POC_TRIPLE}/O2-g/Files.sym
 lib/poc/${POC_TRIPLE}/O2-g/FormattedInput.owner
@@ -82,6 +84,8 @@ lib/poc/${POC_TRIPLE}/O2/Err.owner
 lib/poc/${POC_TRIPLE}/O2/Err.sym
 lib/poc/${POC_TRIPLE}/O2/FileDescriptorOutput.owner
 lib/poc/${POC_TRIPLE}/O2/FileDescriptorOutput.sym
+lib/poc/${POC_TRIPLE}/O2/FileNames.owner
+lib/poc/${POC_TRIPLE}/O2/FileNames.sym
 lib/poc/${POC_TRIPLE}/O2/Files.owner
 lib/poc/${POC_TRIPLE}/O2/Files.sym
 lib/poc/${POC_TRIPLE}/O2/FormattedInput.owner
@@ -149,6 +153,8 @@ lib/poc/${POC_TRIPLE}/OC-g/Err.owner
 lib/poc/${POC_TRIPLE}/OC-g/Err.sym
 lib/poc/${POC_TRIPLE}/OC-g/FileDescriptorOutput.owner
 lib/poc/${POC_TRIPLE}/OC-g/FileDescriptorOutput.sym
+lib/poc/${POC_TRIPLE}/OC-g/FileNames.owner
+lib/poc/${POC_TRIPLE}/OC-g/FileNames.sym
 lib/poc/${POC_TRIPLE}/OC-g/Files.owner
 lib/poc/${POC_TRIPLE}/OC-g/Files.sym
 lib/poc/${POC_TRIPLE}/OC-g/FormattedInput.owner
@@ -214,6 +220,8 @@ lib/poc/${POC_TRIPLE}/OC/Err.owner
 lib/poc/${POC_TRIPLE}/OC/Err.sym
 lib/poc/${POC_TRIPLE}/OC/FileDescriptorOutput.owner
 lib/poc/${POC_TRIPLE}/OC/FileDescriptorOutput.sym
+lib/poc/${POC_TRIPLE}/OC/FileNames.owner
+lib/poc/${POC_TRIPLE}/OC/FileNames.sym
 lib/poc/${POC_TRIPLE}/OC/Files.owner
 lib/poc/${POC_TRIPLE}/OC/Files.sym
 lib/poc/${POC_TRIPLE}/OC/FormattedInput.owner

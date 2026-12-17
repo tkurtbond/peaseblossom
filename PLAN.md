@@ -850,6 +850,7 @@ Those of 0.1.0 to 0.5.0 are in their phases' records:
 - 0.18.0, 2026-12-08
 - 0.19.0, 2026-12-08
 - 0.20.0, 2026-12-12
+- 0.21.0, 2026-12-16
 
 ## Ongoing bug fixing
 
@@ -1012,6 +1013,15 @@ Those fixed while Phase 18 was current, 8-10, are in
 
 51. `llvm-coroutines-traps` (case 6) and `llvm-tasks-traps` (case 13)
     fail at `-opt 2` on 32-bit x86 [fixed]: `doc/history/ongoing-work.md`.
+
+52. The OpenBSD and pkgsrc PLISTs did not list `FileNames`' `.sym`,
+    `.owner` and VAX `.mar` files (library item 9), so the 0.21.0 release's
+    NetBSD packages failed `stage-install`, and OpenBSD's `update-plist`
+    put the VAX ones in `PLIST-main` (found making 0.21.0's packages,
+    2026-12-16). The four PLISTs were fixed with 0.21.0's record. Still
+    wanted: a check, in `make check` or `check-install`, that each PLIST
+    lists what `make install` and `make install-vax` install, so a new
+    runtime module cannot miss them again.
 
 ## Ongoing library enhancements
 

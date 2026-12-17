@@ -665,8 +665,11 @@ faster, most of all on VAX/VMS, and two fixes as **0.18.0** on
 2026-12-08, and `Out.Hex` as voc 5.4.3's, `HexDigits`, one fix and
 Stage 0 built with voc 5.4.3 as **0.19.0** the same day, and
 `poc -check -index`, parser recovery and two fixes as **0.20.0** on
-2026-12-12 (tags `v0.12.0`, `v0.13.0`, `v0.13.1`, `v0.14.0`, `v0.15.0`,
-`v0.16.0`, `v0.17.0`, `v0.18.0`, `v0.19.0`, `v0.20.0`; the records are in
+2026-12-12, and the runtime module `FileNames`, `Directories` in the
+host's syntax with its listing, the heap's settings from the environment
+and one fix as **0.21.0** on 2026-12-16 (tags `v0.12.0`, `v0.13.0`,
+`v0.13.1`, `v0.14.0`, `v0.15.0`, `v0.16.0`, `v0.17.0`, `v0.18.0`,
+`v0.19.0`, `v0.20.0`, `v0.21.0`; the records are in
 `doc/history/releases.md`). Bugs found by using poc on other programs are
 fixed as they come (`PLAN.md`, "Ongoing bug
 fixing"), and the runtime-library additions and language extensions it

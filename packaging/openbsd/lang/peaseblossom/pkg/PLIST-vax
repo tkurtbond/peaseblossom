@@ -241,6 +241,9 @@ lib/poc/vax-dec-vms/O2/FORDEF.sym
 lib/poc/vax-dec-vms/O2/FSCNDEF.mar
 lib/poc/vax-dec-vms/O2/FSCNDEF.owner
 lib/poc/vax-dec-vms/O2/FSCNDEF.sym
+lib/poc/vax-dec-vms/O2/FileNames.mar
+lib/poc/vax-dec-vms/O2/FileNames.owner
+lib/poc/vax-dec-vms/O2/FileNames.sym
 lib/poc/vax-dec-vms/O2/Files.mar
 lib/poc/vax-dec-vms/O2/Files.owner
 lib/poc/vax-dec-vms/O2/Files.sym
@@ -1120,6 +1123,9 @@ lib/poc/vax-dec-vms/OC/FORDEF.sym
 lib/poc/vax-dec-vms/OC/FSCNDEF.mar
 lib/poc/vax-dec-vms/OC/FSCNDEF.owner
 lib/poc/vax-dec-vms/OC/FSCNDEF.sym
+lib/poc/vax-dec-vms/OC/FileNames.mar
+lib/poc/vax-dec-vms/OC/FileNames.owner
+lib/poc/vax-dec-vms/OC/FileNames.sym
 lib/poc/vax-dec-vms/OC/Files.mar
 lib/poc/vax-dec-vms/OC/Files.owner
 lib/poc/vax-dec-vms/OC/Files.sym

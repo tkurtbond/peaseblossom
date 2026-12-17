@@ -833,3 +833,53 @@ an older poc must be rebuilt. It was made as
 - **The guest's `DUA1:[POC]`** holds 0.20.0, from the published kits,
   checked as `POC2` (`HELLO.MOD` built and run). The tree held only
   0.19.0.
+
+## Peaseblossom 0.21.0
+
+What `main` had gained since 0.20.0 was released as **Peaseblossom
+0.21.0** on 2026-12-16 (`f9db7f9c`): the runtime module `FileNames`, pure
+name operations in the `unix`, `windows` and `vms` syntaxes; `Directories`
+in the host's own syntax, with `FullName`, `DefaultDirectory` and a
+directory listing (`OpenListing`, `NextEntry`, `CloseListing`), with which
+poc lists directories without the shell (`PLAN.md`, "Ongoing library
+enhancements", 9); the collector's settings from `POC_HEAP_LIMIT`,
+`_CHUNK`, `_GROWTH`, `_FUTILE` and `_MARK_STACK` (item 29) and
+`GarbageCollectedHeap.SetGrowthFactor` (item 28); the Reference Guide's
+syntax appendices; the VMS kits' `BUILD.COM` timings; and a real constant
+with an empty scale factor refused (bug 50). Incompatible:
+`Directories.MakePath` is a function, `MakeSubdirectory` is the function
+`SubDirectory`, and on VMS `SubDirectory` and `DirectoryFile` complete a
+name they cannot handle by its text with `FullName`. It was made as
+`doc/developer/DEVELOPER.md` section 7 says:
+
+- **The version** was set in `f9db7f9c` by `make set-version`. The gate
+  passed on atla, cymoril, artos and alerik (581 fixtures, the fixed
+  point, `check-strict`, `check-install` and `check-seed` on each, and
+  atla's `check-opt2`, 415 at each stage). rackhir passed `f9db7f9c`
+  (581), and `make check-vax-kit` passed on the guest.
+- **The tarball** came from `make distcheck` (SHA-256 `8cd502ef...`,
+  16503116 bytes). It is signed, with the signed tag `v0.21.0`, and
+  published as a GitHub release with the kits `POC-0-21-0.COM`,
+  `POC-VMS-0-21-0.COM`, `POC-EXAMPLES-0-21-0.COM` and
+  `POC-EXAMPLES-SOURCE-0-21-0.COM`.
+- **Each package** was made from the published tarball, copied to each
+  host's distfiles from atla, on alerik, rackhir, cymoril, jherek, artos
+  and yishana, replacing 0.20.0 and checked against the installed poc.
+  The OpenBSD and pkgsrc packing lists lacked `FileNames`' files (bug
+  52): pkgsrc's `stage-install` refused them, and OpenBSD's `update-plist`
+  put the VAX ones in `PLIST-main`. The four lists were fixed and the
+  OpenBSD and NetBSD packages rebuilt with them; the tag keeps the old
+  lists, and this record commits the fixed ones. sadric (arm64, as
+  `sadricstar`) and the `debian:trixie` container on atla (amd64) built
+  the Debian packages, which replace 0.20.0 on sadric. The installs on
+  the VMs and sadric went by `ssh root@<host>`. `mock` built the RPMs,
+  and on atla 0.21.0 replaces 0.20.0, with `peaseblossom-vax`. The
+  package scripts came from `~/Repos/Oberon/general/poc-release`.
+- **The RPMs** were signed by the user; `tools/release-files` gathered
+  them and the packages (25 files; `DEBIAN_HOSTS="atla sadricstar"`).
+  gpg timed out signing `SHA256SUMS`, which the user signed, and they
+  were attached to the release; the downloaded assets check against
+  `SHA256SUMS`, and it and its signature against the local files.
+- **The guest's `DUA1:[POC]`** holds 0.21.0, from the published kits,
+  checked as `POC2` (`HELLO.MOD` built and run). The tree held only
+  0.20.0.
