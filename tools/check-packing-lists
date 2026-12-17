@@ -1,0 +1,111 @@
+#!/bin/sh
+# PLAN.md bug 52: the packing lists that name every installed file by hand,
+# OpenBSD's (packaging/openbsd/lang/peaseblossom/pkg/PLIST-main and
+# PLIST-vax) and pkgsrc's (packaging/pkgsrc/lang/peaseblossom/PLIST and
+# peaseblossom-vax/PLIST), against what make install, or install-vax, put
+# under <prefix>. A new runtime module's files missing from them fail a
+# NetBSD package's build and put the VAX's in OpenBSD's -main package
+# (0.21.0). FreeBSD's port, Debian's and Fedora's find or glob the
+# installed files, so have nothing to check.
+#
+# Each installed path is written as the lists write it: the host's triple
+# as ${POC_TRIPLE}, share/man as man (OpenBSD's and NetBSD's MANDIR),
+# libpoc-rtl.so with any version as libpoc-rtl.so, and the kits' version
+# as ${KIT_V}; each list's entry loses its @bin, @lib, @static-lib or @man.
+# Files are compared both ways, and OpenBSD's directories too, those of
+# the package's own (lib/poc and below, share/doc/peaseblossom*,
+# share/peaseblossom). A list's HTML or PDF document, or the VAX/VMS Guide
+# as text, is not looked for when none of its kind was installed (no make
+# doc in a git checkout, VAX_GUIDE=no); make distcheck installs them all.
+# Run by make check-install (main) and check-install-vax (main and vax).
+#
+# usage: tools/check-packing-lists <prefix> <host triple> main|vax ...
+prefix=${1:?usage: tools/check-packing-lists <prefix> <host triple> main|vax ...}
+triple=${2:?usage: tools/check-packing-lists <prefix> <host triple> main|vax ...}
+shift 2
+[ $# -gt 0 ] || { echo "usage: tools/check-packing-lists <prefix> <host triple> main|vax ..."; exit 2; }
+tree=$(cd "$(dirname "$0")/.." && pwd)
+scratch=$(mktemp -d "${TMPDIR:-/tmp}/poc-check-packing-lists.XXXXXX") || exit 1
+trap 'rm -rf "$scratch"' EXIT
+
+# every installed file and directory under prefix, relative, written as the
+# lists write them; a directory ends with /
+(cd "$prefix" && find . -mindepth 1 \( -type f -o -type d \) -print | while read -r p; do
+  [ -d "$p" ] && echo "${p#./}/" || echo "${p#./}"
+done) | awk -v triple="$triple" '
+  {
+    p = $0
+    if (index(p, "lib/poc/" triple "/") == 1) p = "lib/poc/${POC_TRIPLE}/" substr(p, length("lib/poc/" triple "/") + 1)
+    else if (p == "lib/poc/" triple "/") p = "lib/poc/${POC_TRIPLE}/"
+    sub(/^share\/man\//, "man/", p)
+    sub(/libpoc-rtl\.so(\.[0-9.]*)?$/, "libpoc-rtl.so", p)
+    sub(/\/POC-VMS-[0-9]+-[0-9]+-[0-9]+\.COM$/, "/POC-VMS-${KIT_V}.COM", p)
+    sub(/\/POC-[0-9]+-[0-9]+-[0-9]+\.COM$/, "/POC-${KIT_V}.COM", p)
+    print p
+  }' | LC_ALL=C sort -u >"$scratch/installed"
+
+status=0
+for package in "$@"; do
+  case $package in
+    main)
+      lists="packaging/openbsd/lang/peaseblossom/pkg/PLIST-main packaging/pkgsrc/lang/peaseblossom/PLIST"
+      # what the main package owns: everything but the VAX package's
+      mine='!/^(lib\/poc\/vax-dec-vms\/|share\/peaseblossom\/|share\/doc\/peaseblossom-vax\/)/'
+      # its own directories, which OpenBSD's list names
+      owndirs='/^(lib\/poc\/|share\/doc\/peaseblossom\/)/ && !/^lib\/poc\/vax-dec-vms\//' ;;
+    vax)
+      lists="packaging/openbsd/lang/peaseblossom/pkg/PLIST-vax packaging/pkgsrc/lang/peaseblossom-vax/PLIST"
+      mine='/^(lib\/poc\/vax-dec-vms\/|share\/peaseblossom\/|share\/doc\/peaseblossom-vax\/)/'
+      owndirs='/^(lib\/poc\/vax-dec-vms\/|share\/peaseblossom\/|share\/doc\/peaseblossom-vax\/)/' ;;
+    *) echo "check-packing-lists: no package $package (main or vax)"; exit 2 ;;
+  esac
+  awk "!/\\/\$/ && $mine" "$scratch/installed" >"$scratch/files"
+  awk "/\\/\$/ && $owndirs" "$scratch/installed" >"$scratch/dirs"
+  for list in $lists; do
+    # the list's entries, as the installed paths are written; a document
+    # of a kind not installed dropped
+    awk '
+      /^@comment / { next }
+      { sub(/^@(bin|lib|static-lib|man) /, ""); sub(/libpoc-rtl\.so\.\$\{LIBpoc-rtl_VERSION\}$/, "libpoc-rtl.so"); print }
+    ' "$tree/$list" | while read -r entry; do
+      case $entry in
+        share/doc/*/html/*|share/doc/*/pdf/*|share/doc/*/vax-vms-guide.txt)
+          kind=${entry%/*}
+          case $entry in *.txt) kind=$entry ;; esac
+          [ -e "$prefix/$kind" ] || continue ;;
+      esac
+      echo "$entry"
+    done | LC_ALL=C sort -u >"$scratch/listed"
+    ok=yes
+    missing=$(grep -v '/$' "$scratch/listed" | LC_ALL=C comm -13 - "$scratch/files")
+    extra=$(grep -v '/$' "$scratch/listed" | LC_ALL=C comm -23 - "$scratch/files")
+    if [ -n "$missing" ]; then
+      echo "check-packing-lists: $list lacks installed files:"
+      printf '%s\n' "$missing" | sed 's/^/  /'
+      ok=no
+    fi
+    if [ -n "$extra" ]; then
+      echo "check-packing-lists: $list names files not installed:"
+      printf '%s\n' "$extra" | sed 's/^/  /'
+      ok=no
+    fi
+    case $list in
+      packaging/openbsd/*)
+        missing=$(grep '/$' "$scratch/listed" | LC_ALL=C comm -13 - "$scratch/dirs")
+        extra=$(grep '/$' "$scratch/listed" | LC_ALL=C comm -23 - "$scratch/dirs")
+        if [ -n "$missing" ]; then
+          echo "check-packing-lists: $list lacks installed directories:"
+          printf '%s\n' "$missing" | sed 's/^/  /'
+          ok=no
+        fi
+        if [ -n "$extra" ]; then
+          echo "check-packing-lists: $list names directories not installed:"
+          printf '%s\n' "$extra" | sed 's/^/  /'
+          ok=no
+        fi ;;
+    esac
+    if [ $ok = yes ]; then echo "check-packing-lists: $list names what is installed"
+    else status=1; fi
+  done
+done
+exit $status

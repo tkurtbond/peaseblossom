@@ -418,7 +418,9 @@ uninstall:
 	-rmdir $(DESTDIR)$(DOCDIR) $(DESTDIR)$(MANDIR)/man1 $(DESTDIR)$(MANDIR) 2>/dev/null
 
 # Installs into a scratch DESTDIR outside the source tree and runs
-# test/install/check.sh with only the installed poc: no voc on PATH, no
+# tools/check-packing-lists, which compares OpenBSD's and pkgsrc's packing
+# lists with what was installed (PLAN.md bug 52), and test/install/check.sh
+# with only the installed poc: no voc on PATH, no
 # source tree, no POC_IMPORT_PATH or POC_LIBRARY_PATH. Then uninstalls, and
 # checks that nothing is left. Every directory is given, so that none set on
 # the command line (as a package's build does) reaches the inner make.
@@ -430,6 +432,7 @@ check-install: $(STAGE2_BIN) $(INSTALL_RTL)
 	status=0; \
 	$(MAKE) --no-print-directory install DESTDIR=$$scratch/root $(CHECK_INSTALL_DIRS) >/dev/null || status=1; \
 	if [ $$status = 0 ]; then \
+	  tools/check-packing-lists $$scratch/root/usr/local $(HOST_TRIPLE) main || status=1; \
 	  test/install/check.sh $$scratch/root/usr/local/bin/poc $$scratch/work || status=1; \
 	  $(MAKE) --no-print-directory uninstall DESTDIR=$$scratch/root $(CHECK_INSTALL_DIRS) >/dev/null || status=1; \
 	  left=$$(cd $$scratch/root && find . -type f); \
@@ -641,7 +644,8 @@ distcheck: dist
 # are built by the Stage 2 poc in build/stage2/lib/poc, as poc-rtl is,
 # and so are the kits, in build/stage2/vax-kit. uninstall-vax removes
 # what install-vax wrote, the libraries' files by their manifests.
-# check-install-vax installs poc and them into a scratch DESTDIR and runs
+# check-install-vax installs poc and them into a scratch DESTDIR, checks
+# both packages' packing lists (tools/check-packing-lists), and runs
 # test/install/check-vax.sh, which builds programs for the VAX with the
 # installed poc alone, then uninstalls both and checks that nothing is
 # left. None of these uses the guest. VAX_GUIDE=no leaves the guide as
@@ -763,6 +767,7 @@ check-install-vax-run: $(STAGE2_BIN) $(INSTALL_RTL) $(INSTALL_VAX_LIBS) $(VAX_KI
 	    VAXDOCDIR=/usr/local/share/doc/peaseblossom-vax >/dev/null || status=1; \
 	done; \
 	if [ $$status = 0 ]; then \
+	  tools/check-packing-lists $$scratch/root/usr/local $(HOST_TRIPLE) main vax || status=1; \
 	  VAX_GUIDE=$(VAX_GUIDE) test/install/check-vax.sh $$scratch/root/usr/local/bin/poc $$scratch/work \
 	    $(abspath tools/bootstrap/vax-kit/check) $$scratch/root/usr/local/share/peaseblossom/vax \
 	    $$scratch/root/usr/local/share/doc/peaseblossom-vax || status=1; \

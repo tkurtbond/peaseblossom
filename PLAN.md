@@ -1018,10 +1018,12 @@ Those fixed while Phase 18 was current, 8-10, are in
     `.owner` and VAX `.mar` files (library item 9), so the 0.21.0 release's
     NetBSD packages failed `stage-install`, and OpenBSD's `update-plist`
     put the VAX ones in `PLIST-main` (found making 0.21.0's packages,
-    2026-12-16). The four PLISTs were fixed with 0.21.0's record. Still
-    wanted: a check, in `make check` or `check-install`, that each PLIST
-    lists what `make install` and `make install-vax` install, so a new
-    runtime module cannot miss them again.
+    2026-12-16) [fixed]: the four PLISTs were fixed with 0.21.0's
+    record, and `tools/check-packing-lists`, run by `make check-install`
+    (`peaseblossom`'s two lists) and `check-install-vax` (all four),
+    compares them both ways with what was installed, OpenBSD's
+    directories too, so a new runtime module missing from them fails
+    there (`doc/developer/DEVELOPER.md`, section 6).
 
 ## Ongoing library enhancements
 

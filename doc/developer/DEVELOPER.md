@@ -108,8 +108,8 @@ writes `build/gen/BuildInfo.Mod` with the commit on every build, so `poc
 | `make check-stage1` | `make check` without `make test`: what the hosts other than atla run |
 | `make check-opt2` | everything built at `-opt 2` |
 | `make check-lto` | the fixtures with `-lto` (not a gate) |
-| `make check-install` | installs into a scratch directory and runs `test/install/check.sh` with only that poc and clang |
-| `make check-install-vax` | installs poc and `make install-vax`'s libraries, kits and guide into a scratch directory and runs `test/install/check-vax.sh`, which builds programs for the VAX with that poc alone (no guest); from a git checkout without pandoc, it leaves the guide out (`VAX_GUIDE=no`) and says so |
+| `make check-install` | installs into a scratch directory, checks that OpenBSD's and pkgsrc's packing lists for `peaseblossom` name exactly what was installed (`tools/check-packing-lists`), and runs `test/install/check.sh` with only that poc and clang |
+| `make check-install-vax` | installs poc and `make install-vax`'s libraries, kits and guide into a scratch directory, checks both packages' packing lists, and runs `test/install/check-vax.sh`, which builds programs for the VAX with that poc alone (no guest); from a git checkout without pandoc, it leaves the guide out (`VAX_GUIDE=no`) and says so |
 | `make examples` | builds the User's Guide's examples with `build/bin/poc`, each `doc/examples` directory in its own under `build/examples`, by the guide's commands (`errors` is left out: it is meant not to compile); not a gate (`doc-users-guide` covers them) |
 | `make examples-vax` | builds the VAX/VMS Guide's programs, and the User's Guide's coroutine programs `Queens` and `WordSets` with `WordSets`' two files, from `rtl/vax`'s source into `build/examples-vax`, with `PocRtl.mar`, `CoroutineSwitch.mar` and a `BUILD.COM` that assembles those two and runs every program's procedure, showing each step's start, end and CPU time and then the CPU and elapsed time in all, and all of it as `build/POC-EXAMPLES-<version>.COM`, a kit that unpacks itself (`make dist` writes it too, a release's file): copied to VMS in ASCII mode, it is run in an empty directory, then `@BUILD`; not a gate (`doc-vax-guide` covers them) |
 | `make examples-vax-source` | writes the same programs' Oberon-2 source as `build/POC-EXAMPLES-SOURCE-<version>.COM` (`tools/build-examples-source`), a kit for a VMS system with poc installed as the foreign command `POC`: run in a directory of its own, it unpacks the `.MOD` and `.CLD` files and a `BUILD.COM`; `@BUILD` compiles and links each program whose `.EXE` is missing or older than its source, `@BUILD ALL` every one, `@BUILD NAME` that one, showing each one's start, end and CPU time and then the CPU and elapsed time in all. Run again, the kit unpacks only missing files, so changes are kept; not a gate |
@@ -441,6 +441,18 @@ the rest does not. FreeBSD's and pkgsrc's `lang/peaseblossom-vax` depend on
 until it is installed (FreeBSD's looks for its origin in `/usr/ports`,
 pkgsrc's tries to become root to install it): build `lang/peaseblossom`
 first, install its package, then build `lang/peaseblossom-vax`.
+
+OpenBSD's and pkgsrc's packing lists (`pkg/PLIST-main` and `PLIST-vax`,
+each `PLIST`) name every installed file by hand; FreeBSD's port, Debian's
+and Fedora's find or glob them. `make check-install` and `make
+check-install-vax` compare the lists with what they installed
+(`tools/check-packing-lists`), so a change to what is installed, such as
+a new runtime module, fails there, on any host, before a package is
+built. Change the lists with it: each path as installed under the
+prefix, sorted as the list is, with `${POC_TRIPLE}` for the host's
+triple, `man/` for `share/man/`, `${KIT_V}` for the kits' version, and, in
+OpenBSD's, any new directory (`.../`) and the `@` marks the other entries
+of its kind carry.
 
 ### Fedora (`packaging/fedora/peaseblossom.spec`)
 
