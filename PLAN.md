@@ -1043,7 +1043,7 @@ Those done while Phase 15 was current, 1 and 2, are in
 
 8.  `In.Peek` [done]: `doc/history/ongoing-work.md`.
 
-9.  Listing a directory's files in `Directories`, on Unix as on VMS.
+9.  Listing a directory's files in `Directories`, on Unix as on VMS [done].
     Found while making `poc -show-module` match a module's name ignoring
     case ("Ongoing implementation enhancements" 19, 2026-12-03): Files
     cannot read a directory, and `Directories.NextFile` finds files by
@@ -1109,6 +1109,8 @@ Those done while Phase 15 was current, 1 and 2, are in
       `OtherTargets` (on Unix; still `""` on VMS) list directories with
       it, so `-verbose -verbose` no longer shows their shell commands.
       Fixtures `llvm-directory-listing` and `vax-directory-listing`.
+      Merged into `main` as `e9bf0e8a` and passed on rackhir, 2026-12-16;
+      item 9 is done.
 
 10. `Out.Hex` as voc 5.4.3's, and `HexDigits` [done]:
     `doc/history/ongoing-work.md`.
