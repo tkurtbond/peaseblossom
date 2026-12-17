@@ -25,7 +25,7 @@
 %global __provides_exclude_from ^%{_prefix}/lib/poc/.*$
 
 Name:           peaseblossom
-Version:        0.20.0
+Version:        0.21.0
 Release:        1%{?dist}
 Summary:        Oberon-2 compiler (poc) using LLVM
 
@@ -112,6 +112,18 @@ test/install/check-vax.sh %{buildroot}%{_bindir}/poc %{_builddir}/check-install-
 %{_docdir}/%{name}-vax/
 
 %changelog
+* Wed Dec 16 2026 T. Kurt Bond <tkurtbond@gmail.com> - 0.21.0-1
+- Update to 0.21.0: the runtime module FileNames takes file names apart
+  and builds them, in Unix, Windows or VMS syntax; Directories has its
+  procedures in the host's syntax, FullName, DefaultDirectory and a
+  directory listing (OpenListing, NextEntry, CloseListing), which poc now
+  uses instead of the shell. The collector's settings can be given by
+  environment variables (POC_HEAP_LIMIT, _CHUNK, _GROWTH, _FUTILE,
+  _MARK_STACK), and GarbageCollectedHeap.SetGrowthFactor sets how far the
+  heap grows after a collection. A real constant's scale factor needs a
+  digit. Incompatible: Directories.MakePath is a function, and
+  MakeSubdirectory is the function SubDirectory.
+
 * Sat Dec 12 2026 T. Kurt Bond <tkurtbond@gmail.com> - 0.20.0-1
 - Update to 0.20.0: poc -check -index writes a name index, for a
   language server such as pocls: each name's declaration, what each use

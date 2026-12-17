@@ -1,3 +1,18 @@
+peaseblossom (0.21.0-1) unstable; urgency=medium
+
+  * Update to 0.21.0: the runtime module FileNames takes file names apart
+    and builds them, in Unix, Windows or VMS syntax; Directories has its
+    procedures in the host's syntax, FullName, DefaultDirectory and a
+    directory listing (OpenListing, NextEntry, CloseListing), which poc
+    now uses instead of the shell. The collector's settings can be given
+    by environment variables (POC_HEAP_LIMIT, _CHUNK, _GROWTH, _FUTILE,
+    _MARK_STACK), and GarbageCollectedHeap.SetGrowthFactor sets how far
+    the heap grows after a collection. A real constant's scale factor
+    needs a digit. Incompatible: Directories.MakePath is a function, and
+    MakeSubdirectory is the function SubDirectory.
+
+ -- T. Kurt Bond <tkurtbond@gmail.com>  Wed, 16 Dec 2026 19:51:14 -0500
+
 peaseblossom (0.20.0-1) unstable; urgency=medium
 
   * Update to 0.20.0: poc -check -index writes a name index, for a
