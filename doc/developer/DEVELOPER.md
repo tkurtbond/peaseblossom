@@ -591,7 +591,8 @@ the names, and the variables that give them to the tools, are yours.
    each saying only "Update to <x.y.z>.", for you to fill in; both are
    signed with git's `user.name` and `user.email`. A library records the
    version that built it, and poc refuses one from another version, so
-   libraries are rebuilt.
+   libraries are rebuilt. Add the release's section to `NEWS.md` by hand, at
+   the top: `## <x.y.z> (<yyyy-mm-dd>)`, and what changed, in short.
 2. **Check** on the four hosts (section 4), with `check-install` and
    `check-seed` as well:
 

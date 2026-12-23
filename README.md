@@ -15,6 +15,8 @@ needs only clang and GNU make, or from the git repository, and into
 `/usr/local` or anywhere else. `packaging/` has packages for Fedora,
 FreeBSD, OpenBSD and NetBSD (pkgsrc).
 
+`NEWS.md` is what changed in each release.
+
 ## Using poc
 
 `doc/users-guide.md`, the User's Guide, is how to build programs and
