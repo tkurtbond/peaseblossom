@@ -2282,11 +2282,18 @@ memory goes onto free lists, which are tried before the bump pointers.
 
 FREE LISTS (Phase 11 D15, 2026-09-26). One list for each block size up to
 smallBlockBytes (16, 32, .. 512 bytes: the size classes), every block
-on it exactly that size, and one list of every bigger block. A request
-takes the head of its own class's list; if that is empty, it splits
-the first block of the next larger class that has one, or else the
-first block of the big list that is large enough, and the rest of the
-block goes onto the list of its own size. Until then all free memory
+on it exactly that size. Bigger blocks are in bins, each one list
+(2026-12-23): bin 0 those up to twice smallBlockBytes, each later bin
+those up to twice the one before, the last bin every block bigger
+still. A small request takes the head of its own class's list; if
+that is empty, it splits the first block of the next larger class
+that has one, or else of the first bin that has one. A big request
+splits the first block of a bin past its own, where every block is
+large enough, and only if there is none searches its own bin,
+first-fit. The rest of a split block goes onto the list of its own
+size. Until the bins, every bigger block was on one list searched
+first-fit, and polout's PDF output, whose PostScript dictionaries are
+2560-byte tables, spent 30% of its time walking it. Until D15 all free memory
 was on one address-ordered list searched first-fit, whose walk past
 blocks too small for the request was 20-30% of the Stage 1 poc's time
 compiling itself, and grew with any change in the mix of sizes it
@@ -2307,8 +2314,9 @@ stack is what the program's `main` reports through SetStackBase, so
 a program whose `main` does not is scanned by roots only.
 
 Marking uses an explicit mark stack (a calloc'd array, so a long list
-cannot overflow the machine stack). If even that overflows, marking
-falls back to re-tracing every marked block until a pass overflows
+cannot overflow the machine stack). One that is full is doubled
+(GrowMarkStack, 2026-12-23), unless the program or the environment
+set its size. If it overflows all the same, marking falls back to re-tracing every marked block until a pass overflows
 nothing - slow, but exact.
 
 THE POLICY. A collection runs when neither the free list nor a bump
@@ -2481,8 +2489,9 @@ MODULE GarbageCollectedHeap;
      (SETTINGS FROM THE ENVIRONMENT below). *)
   PROCEDURE SetFutileCollectionLimit*(freePercent: LONGINT; inARow: LONGINT);
 
-  (* How many entries the mark stack holds - a tiny one exercises the
-     overflow fallback. Only effective before the first collection.
+  (* How many entries the mark stack holds, for good: it does not grow
+     then, as the default one does when it is full. A tiny one exercises
+     the overflow fallback. Only effective before the first collection.
      POC_HEAP_MARK_STACK, read when the program starts, wins over this call
      (SETTINGS FROM THE ENVIRONMENT below). *)
   PROCEDURE SetMarkStackCapacity*(entries: SYSTEM.ADDRESS);

@@ -1,0 +1,24 @@
+== -O2 ./llvm-gc-mark-stack
+every node survives
+exit=0
+== -O2 POC_HEAP_MARK_STACK=1000000 ./llvm-gc-mark-stack
+every node survives
+exit=0
+== -O2 POC_HEAP_MARK_STACK=16384 ./llvm-gc-mark-stack
+every node survives
+exit=0
+== -O2 POC_HEAP_MARK_STACK=100 ./llvm-gc-mark-stack
+every node survives
+exit=0
+== -OC ./llvm-gc-mark-stack
+every node survives
+exit=0
+== -OC POC_HEAP_MARK_STACK=1000000 ./llvm-gc-mark-stack
+every node survives
+exit=0
+== -OC POC_HEAP_MARK_STACK=16384 ./llvm-gc-mark-stack
+every node survives
+exit=0
+== -OC POC_HEAP_MARK_STACK=100 ./llvm-gc-mark-stack
+every node survives
+exit=0

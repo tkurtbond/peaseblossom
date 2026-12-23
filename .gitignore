@@ -228,6 +228,7 @@ test/conformance/llvm-heap-exhausted/output
 test/conformance/llvm-gc-futile/llvm-gc-futile
 test/conformance/llvm-gc-futile/output
 test/conformance/llvm-gc-growth/llvm-gc-growth
+test/conformance/llvm-gc-mark-stack/llvm-gc-mark-stack
 test/conformance/llvm-gc-environment/llvm-gc-environment
 test/conformance/llvm-gc-environment/output
 test/conformance/llvm-gc-growth/output

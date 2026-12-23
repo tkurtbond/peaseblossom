@@ -1087,6 +1087,10 @@ variables, read when the program starts:
 | `POC_HEAP_FUTILE` | `SetFutileCollectionLimit` | `freePercent,inARow`: 0 to 99, a comma, then 1 or more |
 | `POC_HEAP_MARK_STACK` | `SetMarkStackCapacity` | 1 entry or more |
 
+The mark stack, which the collector keeps its unfinished work on, doubles
+when it is full, unless its size is given: it then stays that size, and a
+collection that overflows it is slower, but frees the same records.
+
 A size is a number of bytes, or a number followed by `K`, `M` or `G` (in
 either case) for 1024 bytes, 1024 K or 1024 M: `POC_HEAP_LIMIT=64M
 ./program`. A setting given this way wins over the program's own: its

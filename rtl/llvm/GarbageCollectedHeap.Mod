@@ -35,11 +35,18 @@ MODULE GarbageCollectedHeap;
 
      FREE LISTS (Phase 11 D15, 2026-09-26). One list for each block size up to
      smallBlockBytes (16, 32, .. 512 bytes: the size classes), every block
-     on it exactly that size, and one list of every bigger block. A request
-     takes the head of its own class's list; if that is empty, it splits
-     the first block of the next larger class that has one, or else the
-     first block of the big list that is large enough, and the rest of the
-     block goes onto the list of its own size. Until then all free memory
+     on it exactly that size. Bigger blocks are in bins, each one list
+     (2026-12-23): bin 0 those up to twice smallBlockBytes, each later bin
+     those up to twice the one before, the last bin every block bigger
+     still. A small request takes the head of its own class's list; if
+     that is empty, it splits the first block of the next larger class
+     that has one, or else of the first bin that has one. A big request
+     splits the first block of a bin past its own, where every block is
+     large enough, and only if there is none searches its own bin,
+     first-fit. The rest of a split block goes onto the list of its own
+     size. Until the bins, every bigger block was on one list searched
+     first-fit, and polout's PDF output, whose PostScript dictionaries are
+     2560-byte tables, spent 30% of its time walking it. Until D15 all free memory
      was on one address-ordered list searched first-fit, whose walk past
      blocks too small for the request was 20-30% of the Stage 1 poc's time
      compiling itself, and grew with any change in the mix of sizes it
@@ -60,8 +67,9 @@ MODULE GarbageCollectedHeap;
      a program whose `main` does not is scanned by roots only.
 
      Marking uses an explicit mark stack (a calloc'd array, so a long list
-     cannot overflow the machine stack). If even that overflows, marking
-     falls back to re-tracing every marked block until a pass overflows
+     cannot overflow the machine stack). One that is full is doubled
+     (GrowMarkStack, 2026-12-23), unless the program or the environment
+     set its size. If it overflows all the same, marking falls back to re-tracing every marked block until a pass overflows
      nothing - slow, but exact.
 
      THE POLICY. A collection runs when neither the free list nor a bump
@@ -159,6 +167,7 @@ MODULE GarbageCollectedHeap;
        1 .. smallClasses, a block's size DIV granule *)
     smallBlockBytes = 512;
     smallClasses = smallBlockBytes DIV granule;
+    bigBins = 24; (* the bins of bigger blocks: FREE LISTS above *)
     (* a chunk's own header, in words from the chunk's start *)
     chunkNext = 0; (* the next chunk, 0 for the last *)
     chunkTotalBytes = 1;
@@ -181,9 +190,10 @@ MODULE GarbageCollectedHeap;
        of all chunks (equal, an empty range, while there are none) *)
     heapLowestKey, heapHighestKey: SYSTEM.ADDRESS;
     (* the free lists: freeLists[c] heads the list of blocks of c granules
-       (1 <= c <= smallClasses), bigFreeHead that of every bigger block *)
+       (1 <= c <= smallClasses), bigFree[b] that of the bigger blocks of
+       bin b (BinOf) *)
     freeLists: ARRAY smallClasses + 1 OF SYSTEM.ADDRESS;
-    bigFreeHead: SYSTEM.ADDRESS;
+    bigFree: ARRAY bigBins OF SYSTEM.ADDRESS;
     totalChunkBytes: SYSTEM.ADDRESS; (* what has been asked of calloc, for the ceiling *)
     blockAreaBytes: SYSTEM.ADDRESS; (* the sum of every chunk's block area *)
     heapLimit, chunkBytes: SYSTEM.ADDRESS;
@@ -195,6 +205,7 @@ MODULE GarbageCollectedHeap;
     finalizersRunning: LONGINT; (* the finalizer calls under way, for Coroutines *)
     markStack, markStackCapacity, markStackCount: SYSTEM.ADDRESS;
     markStackOverflowed: BOOLEAN;
+    markStackFixed: BOOLEAN; (* its size was set, so it does not grow *)
     collecting: BOOLEAN;
     collections: LONGINT;
     (* the futile collections in a row (CollectAndTake), and the rule's
@@ -461,17 +472,27 @@ MODULE GarbageCollectedHeap;
 
   (* ---- taking blocks ---- *)
 
+  (* The bin of a block of bytes bytes, more than smallBlockBytes. *)
+  PROCEDURE BinOf(bytes: SYSTEM.ADDRESS): SYSTEM.ADDRESS;
+    VAR bin, top: SYSTEM.ADDRESS;
+  BEGIN
+    bin := 0; top := 2 * smallBlockBytes;
+    WHILE (bytes > top) & (bin < bigBins - 1) DO INC(bin); top := 2 * top END;
+    RETURN bin
+  END BinOf;
+
   (* Puts the free block of bytes bytes at block (its start bit set) on the
      list of its size. *)
   PROCEDURE PushFree(block, bytes: SYSTEM.ADDRESS);
-    VAR class: SYSTEM.ADDRESS;
+    VAR class, bin: SYSTEM.ADDRESS;
   BEGIN
     PutWord(block, bytes * sizeUnit);
     IF bytes <= smallBlockBytes THEN
       class := bytes DIV granule;
       PutWord(block + word, freeLists[class]); freeLists[class] := block
     ELSE
-      PutWord(block + word, bigFreeHead); bigFreeHead := block
+      bin := BinOf(bytes);
+      PutWord(block + word, bigFree[bin]); bigFree[bin] := block
     END
   END PushFree;
 
@@ -490,7 +511,7 @@ MODULE GarbageCollectedHeap;
   (* A free block of need bytes (a multiple of granule), from the lists
      (FREE LISTS above); its start bit stays set. 0 if none. *)
   PROCEDURE TakeFromFreeList(need: SYSTEM.ADDRESS): SYSTEM.ADDRESS;
-    VAR block, previous, bytes, class: SYSTEM.ADDRESS;
+    VAR block, previous, bytes, class, own, bin: SYSTEM.ADDRESS;
   BEGIN
     IF need <= smallBlockBytes THEN
       class := need DIV granule;
@@ -502,13 +523,26 @@ MODULE GarbageCollectedHeap;
         freeLists[class] := GetWord(block + word);
         SplitOff(block, class * granule, need);
         RETURN block
-      END
+      END;
+      own := -1 (* every bin's blocks are large enough *)
+    ELSE
+      own := BinOf(need)
     END;
-    previous := 0; block := bigFreeHead;
+    bin := own + 1;
+    WHILE (bin < bigBins) & (bigFree[bin] = 0) DO INC(bin) END;
+    IF bin < bigBins THEN
+      block := bigFree[bin];
+      bytes := GetWord(block) DIV sizeUnit;
+      bigFree[bin] := GetWord(block + word);
+      SplitOff(block, bytes, need);
+      RETURN block
+    END;
+    IF own < 0 THEN RETURN 0 END;
+    previous := 0; block := bigFree[own];
     WHILE block # 0 DO
       bytes := GetWord(block) DIV sizeUnit;
       IF bytes >= need THEN
-        IF previous = 0 THEN bigFreeHead := GetWord(block + word)
+        IF previous = 0 THEN bigFree[own] := GetWord(block + word)
         ELSE PutWord(previous + word, GetWord(block + word))
         END;
         SplitOff(block, bytes, need);
@@ -546,9 +580,29 @@ MODULE GarbageCollectedHeap;
 
   (* ---- marking ---- *)
 
+  (* Doubles the full mark stack (copied, the old one freed); FALSE, and
+     no change, if its size was set or calloc refuses. *)
+  PROCEDURE GrowMarkStack(): BOOLEAN;
+    VAR bigger, k: SYSTEM.ADDRESS;
+  BEGIN
+    IF markStackFixed THEN RETURN FALSE END;
+    bigger := CAllocate(2 * markStackCapacity, word);
+    IF bigger = 0 THEN RETURN FALSE END;
+    FOR k := 0 TO markStackCount - 1 DO
+      PutWord(bigger + k * word, GetWord(markStack + k * word))
+    END;
+    CFree(markStack);
+    markStack := bigger; markStackCapacity := 2 * markStackCapacity;
+    RETURN TRUE
+  END GrowMarkStack;
+
+  (* Queues block for tracing. Once a block has been dropped for want of
+     room, the marked blocks are traced again whatever happens, so the
+     stack is not asked to grow until that pass. *)
   PROCEDURE PushBlock(block: SYSTEM.ADDRESS);
   BEGIN
-    IF markStackCount < markStackCapacity THEN
+    IF (markStackCount < markStackCapacity)
+        OR ~markStackOverflowed & GrowMarkStack() THEN
       PutWord(markStack + markStackCount * word, block);
       INC(markStackCount)
     ELSE
@@ -820,10 +874,10 @@ MODULE GarbageCollectedHeap;
   END SweepChunk;
 
   PROCEDURE Sweep;
-    VAR chunk: SYSTEM.ADDRESS; class: INTEGER;
+    VAR chunk: SYSTEM.ADDRESS; class, bin: INTEGER;
   BEGIN
     FOR class := 0 TO smallClasses DO freeLists[class] := 0 END;
-    bigFreeHead := 0;
+    FOR bin := 0 TO bigBins - 1 DO bigFree[bin] := 0 END;
     liveBytesAccumulator := 0;
     chunk := chunkHead;
     WHILE chunk # 0 DO
@@ -1137,14 +1191,15 @@ MODULE GarbageCollectedHeap;
     END
   END SetFutileCollectionLimit;
 
-  (* How many entries the mark stack holds - a tiny one exercises the
-     overflow fallback. Only effective before the first collection.
+  (* How many entries the mark stack holds, for good: it does not grow
+     then, as the default one does when it is full. A tiny one exercises
+     the overflow fallback. Only effective before the first collection.
      POC_HEAP_MARK_STACK, read when the program starts, wins over this call
      (SETTINGS FROM THE ENVIRONMENT below). *)
   PROCEDURE SetMarkStackCapacity*(entries: SYSTEM.ADDRESS);
   BEGIN
     IF (entries >= 1) & (markStack = 0) & ~(markStackSetting IN fromEnvironment) THEN
-      markStackCapacity := entries
+      markStackCapacity := entries; markStackFixed := TRUE
     END
   END SetMarkStackCapacity;
 
@@ -1315,7 +1370,7 @@ MODULE GarbageCollectedHeap;
     END;
     IF ReadSetting("POC_HEAP_MARK_STACK") THEN
       IF ScanWhole(maxAddress DIV 64, value) & (value >= 1) THEN
-        markStackCapacity := value;
+        markStackCapacity := value; markStackFixed := TRUE;
         INCL(fromEnvironment, markStackSetting)
       ELSE Warn("POC_HEAP_MARK_STACK", "not 1 entry or more")
       END

@@ -94,3 +94,36 @@ The fix for bug 28 pads an object with no data to one byte, and
 Marking runs 2.6% fewer instructions, and gcbench and poc-ir are
 unchanged or a little faster. `collector-empty-records.md` has the
 measurements, and those of the fixes not chosen.
+
+## Bins for blocks over 512 bytes (2026-12-23)
+
+D15 left every free block over 512 bytes on one list, searched
+first-fit. polout, setting Lout's User's Guide in PDF, runs its diagrams'
+PostScript, whose dictionaries are tables of 2,560 bytes and more, and
+`TakeFromFreeList` was the largest item in its profile. The bigger blocks
+are now in 24 bins, each up to twice the size of the one before (`FREE
+LISTS` in the module's first comment).
+
+polout 0.5.0 on atla, one run each, both programs run at the same time on
+performance cores of their own, output identical:
+
+| Workload | Before | After | Peak MB before | after |
+|---|---|---|---|---|
+| User's Guide, PDF | 18.9 s | 13.1 s | 421 | 419 |
+| User's Guide, PostScript | 10.3 s | 10.6 s | 350 | 350 |
+
+The PostScript run makes few big blocks, and its difference is within
+what single runs vary by.
+
+## A mark stack that grows (2026-12-23)
+
+A mark stack of 16,384 entries overflowed in 8 of the 17 collections of
+polout setting the User's Guide, whose marking goes 18,977 entries deep,
+and each overflow traced every marked block again. The stack now doubles
+when it is full. With the bins above in both, one run each, side by side
+on performance cores, output identical (a prototype of the change):
+
+| Workload | Fixed at 16,384 | Doubling |
+|---|---|---|
+| User's Guide, PDF | 11.6 s | 10.8 s |
+| User's Guide, PostScript | 9.6 s | 9.0 s |
