@@ -1919,14 +1919,41 @@ Those done while Phase 18 was current, 5-7, are in
     takes the first block of a bin past its own, and searches its own
     only if there is none. Measurements:
     `doc/developer/collector-performance.md`. `rtl/vax`'s collector
-    still has the one list.
+    still has the one list (item 33).
 32. The mark stack doubles when it is full, in `rtl/llvm`'s collector
     (2026-12-23, found with polout, chosen by the user). Lout's User's
     Guide needs 18,977 entries and the stack had 16,384, so half its
     collections traced every marked block a second time. A size given by
     `SetMarkStackCapacity` or `POC_HEAP_MARK_STACK` stays as given, and
     a stack that cannot grow overflows as before. Fixture
-    `llvm-gc-mark-stack`. `rtl/vax`'s stack does not grow.
+    `llvm-gc-mark-stack`. `rtl/vax`'s stack does not grow (item 33).
+33. The VAX collector's big free blocks and mark stack [open]
+    (2026-12-23). `rtl/vax`'s collector has what items 31 and 32 changed
+    in `rtl/llvm`'s: one list, searched first-fit, of every free block
+    over 512 bytes, and a mark stack of 16,384 entries that does not
+    grow. Whether either costs a program on VMS anything has not been
+    measured; from the code and `doc/developer/vms-memory.md`, probably
+    little:
+    - **Big blocks.** What made the list slow was polout's PostScript
+      dictionaries, tables of 2,560 bytes and more. poc makes mostly
+      small objects, and pointers of 4 bytes keep more records under
+      512 bytes. All of poc's allocating, not only this list, was 10.9%
+      of its samples (on atla, compiling for the VAX).
+    - **Mark stack.** polout first overflowed it with between 30 and
+      56 MB live; poc's peak on the guest is put at about 7.7 MB. How
+      deep marking goes depends on the data's shape, so that does not
+      show that poc never overflows. An overflow may cost more on VMS,
+      since tracing the marked blocks again touches pages that may have
+      been paged out.
+
+    Porting is by hand: the VAX collector has its own allocation path
+    (`nonEmptyClasses`, `AllocateNow`), and its `CFree` needs the block's
+    size. The expected MACRO-32 and images of `GarbageCollectedHeap` are
+    then regenerated and reviewed, and the suite run on the guest.
+    Next: count the mark stack's overflows while poc compiles itself on
+    the guest, and port item 32 only if there are any; item 31 waits
+    for a program on VMS that needs it. Until then the logical name
+    `POC_HEAP_MARK_STACK` gives a program a bigger mark stack.
 
 ## Open design questions
 
