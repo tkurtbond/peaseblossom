@@ -852,6 +852,7 @@ Those of 0.1.0 to 0.5.0 are in their phases' records:
 - 0.20.0, 2026-12-12
 - 0.21.0, 2026-12-16
 - 0.22.0, 2026-12-22
+- 0.23.0, 2026-12-23
 
 ## Ongoing bug fixing
 
@@ -1912,7 +1913,7 @@ Those done while Phase 18 was current, 5-7, are in
     [done]: `doc/history/ongoing-work.md`. The calling convention
     changed, so the next release needs a new version number.
 31. Free blocks over 512 bytes in bins by size, in `rtl/llvm`'s
-    collector (2026-12-23, found with polout, chosen by the user). They
+    collector [done] (2026-12-23, found with polout, chosen by the user). They
     were on one list searched first-fit, and polout setting Lout's
     User's Guide in PDF spent 30% of its time walking it. Now there are
     24 bins, each up to twice the size of the one before; a request
@@ -1921,7 +1922,7 @@ Those done while Phase 18 was current, 5-7, are in
     `doc/developer/collector-performance.md`. `rtl/vax`'s collector
     still has the one list (item 33).
 32. The mark stack doubles when it is full, in `rtl/llvm`'s collector
-    (2026-12-23, found with polout, chosen by the user). Lout's User's
+    [done] (2026-12-23, found with polout, chosen by the user). Lout's User's
     Guide needs 18,977 entries and the stack had 16,384, so half its
     collections traced every marked block a second time. A size given by
     `SetMarkStackCapacity` or `POC_HEAP_MARK_STACK` stays as given, and

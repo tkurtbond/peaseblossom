@@ -927,3 +927,42 @@ address. It was made as `doc/developer/DEVELOPER.md` section 7 says:
 - **The guest's `DUA1:[POC]`** holds 0.22.0, from the published kits,
   checked as `POC2` (`HELLO.MOD` built and run). The tree held only
   0.21.0.
+
+## Peaseblossom 0.23.0
+
+What `main` had gained since 0.22.0 was released as **Peaseblossom
+0.23.0** on 2026-12-23 (`cac3b615`): in the LLVM back end's collector, free
+blocks of more than 512 bytes in 24 bins by size and a mark stack that
+doubles when it is full (`PLAN.md`, items 31 and 32;
+`doc/developer/collector-performance.md` has the measurements), and
+`NEWS.md`, what changed in each release since 0.1.0. Nothing is
+incompatible beyond the usual: libraries must be rebuilt. It was made as
+`doc/developer/DEVELOPER.md` section 7 says:
+
+- **The version** was set in `caa7a78e` by `make set-version`, and
+  `NEWS.md` added in `cac3b615`, the commit tagged. The gate passed on
+  cymoril, artos and alerik (585 fixtures), before `NEWS.md` was added.
+  On atla eight VAX fixtures failed when the SIMH guest locked up; with
+  the guest restarted, atla's whole gate passed, `NEWS.md` included.
+  rackhir passed `cac3b615` (585 fixtures), and `make check-vax-kit`,
+  without `-full`, passed on the guest.
+- **The tarball** came from `make distcheck` (SHA-256 `7881970a...`,
+  16543050 bytes). It is signed, with the signed tag `v0.23.0`, and
+  published as a GitHub release with the kits `POC-0-23-0.COM`,
+  `POC-VMS-0-23-0.COM`, `POC-EXAMPLES-0-23-0.COM` and
+  `POC-EXAMPLES-SOURCE-0-23-0.COM`.
+- **Each package** was made from that tarball, before it was published,
+  on alerik, rackhir, cymoril, jherek, artos and yishana, replacing
+  0.22.0 and checked against the installed poc. No packing list needed a
+  change. sadric (arm64, as `sadricstar`) and the `debian:trixie`
+  container on atla (amd64) built the Debian packages, which replace
+  0.22.0 on sadric, checked there too. `rpmbuild` on atla built the RPMs,
+  the source RPM was rebuilt in a clean `mock` chroot, and on atla 0.23.0
+  replaces 0.22.0, with `peaseblossom-vax`.
+- **The RPMs** were signed by the user, and so was `SHA256SUMS`, since gpg
+  timed out in `tools/release-files` (`DEBIAN_HOSTS="atla sadricstar"`).
+  The 25 files are attached to the release; GitHub's digests of them match
+  the local files.
+- **The guest's `DUA1:[POC]`** holds 0.23.0, from the published kits,
+  checked as `POC2` (`HELLO.MOD` built and run). The tree held only
+  0.22.0.
