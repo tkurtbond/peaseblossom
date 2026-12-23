@@ -1,0 +1,47 @@
+First firstz
+first
+999 0
+5 extended
+5 extended
+first linked
+first
+7 constant
+1: First
+2: First
+unchanged
+3: a literal
+4: 
+5: c
+6: a named string
+7: first
+8: first
+7 constant
+7 constant
+3 literal
+5 extended
+5 extended
+5 extended
+5 extended
+499500 499500
+10: First
+11: through a variable
+6 extended
+5 extended
+first Xirst
+Iirst FOrst
+9: FOrst
+6 extended
+6 extended
+6 extended
+49
+0123 012. 01.. 0... 
+7 extended
+21
+-- x86_64-unknown-linux-gnu CopyLib.ll: large values
+memmove used
+-- x86_64-unknown-linux-gnu largecopies.ll: large values
+memmove used
+-- i386-unknown-openbsd7.9 CopyLib.ll: large values
+memmove used
+-- i386-unknown-openbsd7.9 largecopies.ll: large values
+memmove used

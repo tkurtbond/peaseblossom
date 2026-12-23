@@ -2197,6 +2197,43 @@ MODULE LLVMCodeGenerator;
     END
   END ZeroAt;
 
+  (* Whether type is a record or a fixed array too large to be handled as
+     one LLVM value: more than 16 bytes, for the target and size model being
+     compiled for (PLAN.md, implementation enhancement 30). A load or store
+     of such a value is split by LLVM into one for every element, which
+     takes clang from seconds to hours for a few thousand of them, so one is
+     copied by EmitCopy instead, and passed by its address. The limit is the
+     one read-only parameters have (ReadOnlyByReference). *)
+  PROCEDURE IsLargeStructure(VAR cg: Codegen; type: Types.Type): BOOLEAN;
+    CONST valueLimit = 16;
+  BEGIN
+    RETURN (type # NIL) & ~IsOpenArrayType(type)
+           & ((type IS Types.RecordType) OR (type IS Types.ArrayType))
+           & (MemoryLayout.Size(type, ConstantEvaluator.wordSize, cg.sizeModel) > valueLimit)
+  END IsLargeStructure;
+
+  (* bytes (a word-sized value) bytes copied from srcAddr to dstAddr, which
+     may overlap or be the same *)
+  PROCEDURE EmitCopy(VAR w: Files.Rider; VAR cg: Codegen; dstAddr, srcAddr, bytes: ARRAY OF CHAR);
+    VAR wordInt: ValueText;
+  BEGIN
+    cg.needMemmove := TRUE;
+    WordIntType(wordInt);
+    WriteStr(w, "  call void @llvm.memmove.p0.p0."); WriteStr(w, wordInt);
+    WriteStr(w, "(ptr "); WriteStr(w, dstAddr); WriteStr(w, ", ptr "); WriteStr(w, srcAddr);
+    WriteStr(w, ", "); WriteStr(w, wordInt); WriteStr(w, " "); WriteStr(w, bytes);
+    WriteStr(w, ", i1 false)"); WriteLn(w)
+  END EmitCopy;
+
+  (* the record or fixed array of type type at srcAddr copied to dstAddr *)
+  PROCEDURE EmitStructureCopy(VAR w: Files.Rider; VAR cg: Codegen; dstAddr, srcAddr: ARRAY OF CHAR;
+                              type: Types.Type);
+    VAR bytes: ValueText;
+  BEGIN
+    bytes[0] := 0X; AppendLongInt(bytes, MemoryLayout.Size(type, ConstantEvaluator.wordSize, cg.sizeModel));
+    EmitCopy(w, cg, dstAddr, srcAddr, bytes)
+  END EmitStructureCopy;
+
   (* ---- Pointers (PLAN.md Phase 9 step 5) ----
 
      A POINTER value is an LLVM "ptr" to the first byte of the record or
@@ -3917,9 +3954,9 @@ MODULE LLVMCodeGenerator;
      case that is not a plain load-and-store is a string (literal or
      named CONST) assigned to a fixed CHAR array - a run of byte stores,
      not a value of the array's own type - and it is decided from the
-     target's declared type, not the value's. Everything else, including
-     assigning one whole array or record to another of the same type
-     (an aggregate load and store), is unchanged. *)
+     target's declared type, not the value's. A whole array or record is
+     copied from its address by its size if it is large (IsLargeStructure),
+     and is an aggregate load and store if it is small. *)
   (* Oberon2.pdf Appendix A rule 3: a record value of an extended type may
      be assigned to a variable of its base type, and only the base's part
      is copied. An extended record is its base's struct nested as element 0
@@ -3997,16 +4034,31 @@ MODULE LLVMCodeGenerator;
     ELSE
       AppendLongInt(bytes, MemoryLayout.Size(srcType, ConstantEvaluator.wordSize, cg.sizeModel))
     END;
-    cg.needMemmove := TRUE;
-    WriteStr(w, "  call void @llvm.memmove.p0.p0."); WriteStr(w, wordInt);
-    WriteStr(w, "(ptr "); WriteStr(w, dstAddr); WriteStr(w, ", ptr "); WriteStr(w, srcAddr);
-    WriteStr(w, ", "); WriteStr(w, wordInt); WriteStr(w, " "); WriteStr(w, bytes);
-    WriteStr(w, ", i1 false)"); WriteLn(w)
+    EmitCopy(w, cg, dstAddr, srcAddr, bytes)
   END CopyArrayBlock;
+
+  (* The address of a record or fixed array value that is in memory: a
+     variable, a structured constant or a literal, which is made in its
+     stack slot. FALSE, with nothing written, for anything else. The source
+     of an assignment may be an extension of the target's type: its base is
+     its first part, so the address serves for both. *)
+  PROCEDURE StructureAddress(VAR w: Files.Rider; VAR cg: Codegen; value: SyntaxTree.ExprNode;
+                             VAR addrText: ValueText): BOOLEAN;
+    VAR de: SyntaxTree.DesignatorExprNode; t: Types.Type;
+  BEGIN
+    IF value IS SyntaxTree.StructuredLiteralNode THEN
+      GenerateLiteralTemp(w, cg, value(SyntaxTree.StructuredLiteralNode), addrText, t);
+      RETURN TRUE
+    ELSIF value IS SyntaxTree.DesignatorExprNode THEN
+      de := value(SyntaxTree.DesignatorExprNode);
+      RETURN ~de.hasParens & ArgumentAddress(w, cg, de, addrText, t)
+    END;
+    RETURN FALSE
+  END StructureAddress;
 
   PROCEDURE AssignToAddress(VAR w: Files.Rider; VAR cg: Codegen; addrText: ARRAY OF CHAR; addrType: Types.Type;
                             value: SyntaxTree.ExprNode; copiesArray: BOOLEAN);
-    VAR text: Lexer.Text; arr: Types.ArrayType; v: Value; isCharArray: BOOLEAN;
+    VAR text: Lexer.Text; arr: Types.ArrayType; v: Value; isCharArray: BOOLEAN; srcAddr: ValueText;
   BEGIN
     IF copiesArray THEN CopyArrayBlock(w, cg, addrText, addrType, value); RETURN END;
     isCharArray := FALSE;
@@ -4016,6 +4068,8 @@ MODULE LLVMCodeGenerator;
     END;
     IF isCharArray & StringSourceText(cg, value, text) THEN
       EmitStringStores(w, cg, addrText, arr, text^)
+    ELSIF IsLargeStructure(cg, addrType) & StructureAddress(w, cg, value, srcAddr) THEN
+      EmitStructureCopy(w, cg, addrText, srcAddr, addrType)
     ELSE
       GenerateExpr(w, cg, value, v);
       IF (addrType # NIL) & (addrType IS Types.RecordType) THEN NarrowRecordValue(w, cg, addrType, v) END;
@@ -4087,16 +4141,26 @@ MODULE LLVMCodeGenerator;
      every open array is, but never copied by the procedure (BindFormal-
      Params). doc/developer/language-extensions.md, "Read-only parameters". *)
   PROCEDURE ReadOnlyByReference(VAR cg: Codegen; p: Types.Param): BOOLEAN;
-    CONST byValueLimit = 16;
   BEGIN
-    RETURN p.isReadOnly & (p.type # NIL) & ~IsOpenArrayType(p.type)
-           & ((p.type IS Types.RecordType) OR (p.type IS Types.ArrayType))
-           & (MemoryLayout.Size(p.type, ConstantEvaluator.wordSize, cg.sizeModel) > byValueLimit)
+    RETURN p.isReadOnly & IsLargeStructure(cg, p.type)
   END ReadOnlyByReference;
 
-  PROCEDURE ParamLLVMType(VAR cg: Codegen; p: Types.Param; VAR llvmType: ARRAY OF CHAR);
+  (* Whether a value parameter of an Oberon procedure is passed by its
+     address: a large record or fixed array, of which the procedure makes
+     its own copy on entry (BindFormalParams), as it does of an open array.
+     An external procedure makes no copy, so its value parameters stay
+     values (PLAN.md, implementation enhancement 30). *)
+  PROCEDURE CopiedByCallee(VAR cg: Codegen; p: Types.Param): BOOLEAN;
   BEGIN
-    IF p.isVar OR IsOpenArrayType(p.type) OR ReadOnlyByReference(cg, p) THEN
+    RETURN ~p.isVar & ~p.isReadOnly & IsLargeStructure(cg, p.type)
+  END CopiedByCallee;
+
+  (* oberonProcedure: p is a parameter of an Oberon procedure, not of an
+     external one *)
+  PROCEDURE ParamLLVMType(VAR cg: Codegen; p: Types.Param; oberonProcedure: BOOLEAN; VAR llvmType: ARRAY OF CHAR);
+  BEGIN
+    IF p.isVar OR IsOpenArrayType(p.type) OR ReadOnlyByReference(cg, p)
+       OR oberonProcedure & CopiedByCallee(cg, p) THEN
       COPY("ptr", llvmType)
     ELSE
       LLVMTypes.TypeString(p.type, cg.sizeModel, llvmType)
@@ -4329,8 +4393,8 @@ MODULE LLVMCodeGenerator;
     IF wantTag THEN COPY("null", tagText) END
   END GenerateVarArgValue;
 
-  (* The actual argument of a read-only parameter passed by reference
-     (ReadOnlyByReference): the address of a variable, or of a structured
+  (* The actual argument of a read-only or value parameter passed by
+     reference (ReadOnlyByReference, CopiedByCallee): the address of a variable, or of a structured
      constant's global, as a VAR argument's; a literal's stack slot; and
      for a string (a fixed array of characters), a private constant global
      of the parameter's type holding it, padded with 0X. Nothing else has
@@ -4367,7 +4431,7 @@ MODULE LLVMCodeGenerator;
     ELSIF p.isVar THEN
       GenerateVarArgValue(w, cg, a, oberonCall & NeedsHiddenTag(p), result, tagText);
       IF tagText[0] # 0X THEN AppendText(hidden, ", ptr "); AppendText(hidden, tagText) END
-    ELSIF ReadOnlyByReference(cg, p) THEN
+    ELSIF ReadOnlyByReference(cg, p) OR oberonCall & CopiedByCallee(cg, p) THEN
       GenerateReadOnlyRefArg(w, cg, p, a, result)
     ELSE
       GenerateExpr(w, cg, a, v);
@@ -4497,7 +4561,7 @@ MODULE LLVMCodeGenerator;
       handled := FALSE;
       IF ~first THEN AppendText(text, ", ") END;
       first := FALSE;
-      IF ~p.isVar & ~ReadOnlyByReference(cg, p) & (p.type # NIL) & (p.type IS Types.ArrayType) & ~IsOpenArrayType(p.type)
+      IF ~p.isVar & ~ReadOnlyByReference(cg, p) & ~(oberonCall & CopiedByCallee(cg, p)) & (p.type # NIL) & (p.type IS Types.ArrayType) & ~IsOpenArrayType(p.type)
           & (a # NIL) & (a IS SyntaxTree.LiteralExprNode) THEN
         arr := p.type(Types.ArrayType);
         IF (arr.elementType = Types.Char) & (a(SyntaxTree.LiteralExprNode).literalKind = Lexer.string) THEN
@@ -7058,7 +7122,7 @@ MODULE LLVMCodeGenerator;
       WHILE p # NIL DO
         IF ~first THEN WriteStr(w, ", ") END;
         first := FALSE;
-        ParamLLVMType(cg, p, paramType);
+        ParamLLVMType(cg, p, FALSE, paramType);
         WriteStr(w, paramType);
         p := p.next
       END;
@@ -7787,7 +7851,7 @@ MODULE LLVMCodeGenerator;
     WHILE p # NIL DO
       IF ~first THEN WriteStr(w, ", ") END;
       first := FALSE;
-      ParamLLVMType(cg, p, paramType);
+      ParamLLVMType(cg, p, TRUE, paramType);
       ParamName(p.name^, argName);
       WriteStr(w, paramType); WriteStr(w, " "); WriteStr(w, argName);
       IF NeedsHiddenTag(p) THEN WriteStr(w, ", ptr "); WriteStr(w, argName); WriteStr(w, ".tag") END;
@@ -7883,7 +7947,8 @@ MODULE LLVMCodeGenerator;
      incoming argument (already an address, "ptr" - ParamLLVMType) is
      the binding directly, no alloca needed; a value parameter gets a
      fresh alloca'd local slot, with the incoming argument stored into
-     it immediately, so every later read/write of it (LoadVar/
+     it immediately (or copied from the address passed, if it is large:
+     CopiedByCallee), so every later read/write of it (LoadVar/
      StoreIntoVar, via ResolveVarAddress) goes through the exact same
      address-based path a module-level VAR or an array/record selector
      chain already does - nothing about LoadAtAddress/StoreAtAddress
@@ -7917,10 +7982,7 @@ MODULE LLVMCodeGenerator;
           NewTemp(cg, copied);
           WriteStr(w, "  "); WriteStr(w, copied); WriteStr(w, " = alloca i8, "); WriteStr(w, wordInt);
           WriteStr(w, " "); WriteStr(w, bytes); WriteStr(w, ", align 8"); WriteLn(w);
-          cg.needMemmove := TRUE;
-          WriteStr(w, "  call void @llvm.memmove.p0.p0."); WriteStr(w, wordInt); WriteStr(w, "(ptr ");
-          WriteStr(w, copied); WriteStr(w, ", ptr "); WriteStr(w, argName); WriteStr(w, ", ");
-          WriteStr(w, wordInt); WriteStr(w, " "); WriteStr(w, bytes); WriteStr(w, ", i1 false)"); WriteLn(w);
+          EmitCopy(w, cg, copied, argName, bytes);
           DeclareDebugOpenArray(w, cg, obj, copied, argName, position, FALSE);
           BindLocalWithDope(cg, obj, copied, dope)
         END
@@ -7933,11 +7995,15 @@ MODULE LLVMCodeGenerator;
           BindLocal(cg, obj, argName)
         END
       ELSE
-        ParamLLVMType(cg, p, llvmType);
+        LLVMTypes.TypeString(p.type, cg.sizeModel, llvmType);
         NewTemp(cg, addrText);
         WriteStr(w, "  "); WriteStr(w, addrText); WriteStr(w, " = alloca "); WriteStr(w, llvmType); WriteLn(w);
-        WriteStr(w, "  store "); WriteStr(w, llvmType); WriteStr(w, " "); WriteStr(w, argName);
-        WriteStr(w, ", ptr "); WriteStr(w, addrText); WriteLn(w);
+        IF CopiedByCallee(cg, p) THEN
+          EmitStructureCopy(w, cg, addrText, argName, p.type)
+        ELSE
+          WriteStr(w, "  store "); WriteStr(w, llvmType); WriteStr(w, " "); WriteStr(w, argName);
+          WriteStr(w, ", ptr "); WriteStr(w, addrText); WriteLn(w)
+        END;
         DeclareDebugVariable(w, obj, addrText, position, FALSE);
         BindLocal(cg, obj, addrText)
       END;
@@ -8558,7 +8624,7 @@ MODULE LLVMCodeGenerator;
     WHILE p # NIL DO
       IF ~first THEN WriteStr(w, ", ") END;
       first := FALSE;
-      ParamLLVMType(cg, p, paramType);
+      ParamLLVMType(cg, p, TRUE, paramType);
       WriteStr(w, paramType);
       IF NeedsHiddenTag(p) THEN WriteStr(w, ", ptr") END;
       FOR dim := 0 TO OpenDimCount(p.type) - 1 DO WriteStr(w, ", "); WriteStr(w, wordInt) END;

@@ -1025,6 +1025,26 @@ Those fixed while Phase 18 was current, 8-10, are in
     directories too, so a new runtime module missing from them fails
     there (`doc/developer/DEVELOPER.md`, section 6).
 
+53. Two legal values of a structured type are refused, at compile time,
+    with "cannot lower this yet" (found 2026-12-22 with implementation
+    enhancement 30) [open]:
+    - a. **A named string constant passed to a value or `x-` parameter
+      that is an `ARRAY n OF CHAR` of 16 bytes or less**: `P(named)`,
+      "named STRING CONST in a scalar position". LLVM only. The literal,
+      `P("abc")`, and the assignment `s := named` are taken. Before
+      enhancement 30 a larger array was refused too, for literals as well
+      once long; one is now passed by address and works.
+    - b. **A guarded `VAR` record parameter used as a record value**: with
+      `VAR r: R`, `x := r(E)` and `Q(r(E))`, "type guard on a VAR record
+      parameter used as a value" (VAX: "a guarded VAR record parameter as
+      a value"). Both back ends, any size, but that enhancement 30 made
+      the LLVM one take it as the actual of a parameter over 16 bytes.
+      `WITH r: E DO x := r; Q(r) END` works.
+    - A fix for LLVM: get the address of such a value
+      (`GenerateReadOnlyRefArg` already does for both) and load a small
+      one from it; `StructureAddress` to take a guard for the assignment.
+      The VAX back end needs b. of its own.
+
 ## Ongoing library enhancements
 
 Additions to the runtime library (`rtl/llvm`) that using poc on other
@@ -1912,6 +1932,29 @@ Those done while Phase 18 was current, 5-7, are in
       and their notes will name a poc. A new poc means building every
       library again on each host, so decide first whether it goes in
       before them.
+    - **Built 2026-12-22** (not yet in a release):
+      - An array or record of more than 16 bytes is copied by
+        `llvm.memmove`; a smaller one is still a load and a store. The
+        limit is the one `x-` parameters have (`IsLargeStructure`).
+      - A value parameter of that size was an LLVM value too, in the call
+        and in the procedure's signature. It is now passed by address, and
+        the procedure copies it on entry (`CopiedByCallee`), as the VAX
+        back end does and as open arrays were already. An external
+        procedure's value parameter is unchanged. Function results cannot
+        be structured, and constants were already globals.
+      - So an object with such a parameter does not link correctly with
+        one from an earlier poc, and nothing detects it but the version
+        a library records: **the next release must have a new version
+        number**, and until then a development poc must not use libraries
+        the released 0.21.0 built.
+      - The actual is read when the procedure is entered, after every
+        argument has been evaluated: in `P(a, F())`, a change `F` makes to
+        a large `a` is now seen. The report gives no order.
+      - **Measured** on Linux x86-64, clang 22.1.8 at `-O2`, `PdLoutFonts`
+        under `-OC`: 27 s before and 0.12 s after for x86-64, 87 s and
+        0.13 s for FreeBSD arm64.
+      - Fixture `llvm-large-copies`. Still to do: the whole builds of
+        podoc and poroff timed.
 
 ## Open design questions
 

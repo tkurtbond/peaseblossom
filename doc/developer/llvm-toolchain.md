@@ -13,6 +13,13 @@ shells out to these rather than linking against LLVM's own C++ API.
   triple: `x86_64-redhat-linux-gnu`; host default data layout:
   `e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128`
   (from `clang -S -emit-llvm` on an empty `int main(){return 0;}`).
+- **Large records and fixed arrays are never LLVM values** (2026-12-22;
+  `PLAN.md`, implementation enhancement 30): one of more than 16 bytes is
+  copied by `llvm.memmove`, and as a value parameter is passed by its
+  address, the procedure copying it on entry (an external procedure's is
+  still passed as a value). clang splits a load or store of such a value
+  into one for each element, and its time grew out of all proportion: 87 s
+  for a module that now takes 0.13 s.
 - **Build invocation: one `.ll` and one object per module** (Phase 12 step
   2a, 2026-09-27; until then a single `clang <program>.ll -o <exe>`, Phase 8
   step 1). `-emit-llvm-ir` writes `<Module>.ll` for every module of the
