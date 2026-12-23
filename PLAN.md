@@ -1027,7 +1027,7 @@ Those fixed while Phase 18 was current, 8-10, are in
 
 53. Two legal values of a structured type are refused, at compile time,
     with "cannot lower this yet" (found 2026-12-22 with implementation
-    enhancement 30) [open]:
+    enhancement 30) [fixed]:
     - a. **A named string constant passed to a value or `x-` parameter
       that is an `ARRAY n OF CHAR` of 16 bytes or less**: `P(named)`,
       "named STRING CONST in a scalar position". LLVM only. The literal,
@@ -1040,10 +1040,18 @@ Those fixed while Phase 18 was current, 8-10, are in
       a value"). Both back ends, any size, but that enhancement 30 made
       the LLVM one take it as the actual of a parameter over 16 bytes.
       `WITH r: E DO x := r; Q(r) END` works.
-    - A fix for LLVM: get the address of such a value
-      (`GenerateReadOnlyRefArg` already does for both) and load a small
-      one from it; `StructureAddress` to take a guard for the assignment.
-      The VAX back end needs b. of its own.
+    - **Fixed 2026-12-22.** LLVM: a small array's string is loaded from
+      its padded constant (`EvaluateCallArg`), and a guarded record's
+      address, once its tag has passed the guard, serves for a value, a
+      copy and a `VAR` argument alike (`GuardedRecordAddress`). The VAX:
+      `Designator` gives `Guard` the parameter's own tag, as
+      `AddressInto` did for a `VAR` argument. A guard on a `VAR` argument
+      that fails now traps, on LLVM, at the guard and not at the call, as
+      on the VAX.
+    - Fixtures `llvm-structured-values`, under both size models and at
+      `-opt 2`, with failing guards, and `vax-structured-values`, the same
+      programs compiled for the VAX; they passed on the guest, built both
+      ways, and are in `test/vax-suite.list`.
 
 ## Ongoing library enhancements
 

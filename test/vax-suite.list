@@ -211,3 +211,9 @@ vax-nested-and-or NestedOut.mod -O2
 vax-nested-and-or NestedOut.mod -OC
 llvm-string-in-index strindex.mod -O2
 llvm-string-in-index strindex.mod -OC
+llvm-structured-values structuredvalues.mod -O2
+llvm-structured-values structuredvalues.mod -OC
+llvm-structured-values smallassign.mod -O2
+llvm-structured-values smallvalue.mod -O2
+llvm-structured-values largeassign.mod -O2
+llvm-structured-values largevalue.mod -O2

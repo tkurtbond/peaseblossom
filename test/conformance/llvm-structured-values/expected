@@ -1,0 +1,43 @@
+abc|0
+abc|0
+1234567|0
+|0
+x|0
+lit|0
+|0
+import|0
+abc|1
+|2
+x|3
+import|4
+lit|5
+abc
+abc
+import
+abc|0
+1 2
+1
+1 2
+1 2
+1
+1 2
+1 2
+1 2
+10 11
+12
+10 abc
+10 11
+10 11
+10 11
+10 abc
+10 11
+30 11
+30 11
+smallassign.mod:8:10: type guard failed (in smallassign.P)
+smallassign: exit 5
+smallvalue.mod:8:10: type guard failed (in smallvalue.P)
+smallvalue: exit 5
+largeassign.mod:8:10: type guard failed (in largeassign.P)
+largeassign: exit 5
+largevalue.mod:8:10: type guard failed (in largevalue.P)
+largevalue: exit 5

@@ -4037,21 +4037,46 @@ MODULE LLVMCodeGenerator;
     EmitCopy(w, cg, dstAddr, srcAddr, bytes)
   END CopyArrayBlock;
 
+  (* The address of the VAR record parameter v in the guard v(T), de, once
+     v's own tag, tagText, has passed the guard, and T's record; a guard
+     that fails traps at de. FALSE if de is anything else, a guarded
+     pointer included. *)
+  PROCEDURE GuardedRecordAddress(VAR w: Files.Rider; VAR cg: Codegen; de: SyntaxTree.DesignatorExprNode;
+                                 VAR addrText, tagText: ValueText; VAR rec: Types.RecordType): BOOLEAN;
+    VAR addrType: Types.Type; dyn: DynamicType; line, column: INTEGER;
+  BEGIN
+    IF ~de.hasParens OR ~IsGuardExpr(cg, de) THEN RETURN FALSE END;
+    addrType := DesignatorStaticType(cg, de.designator);
+    IF (addrType = NIL) OR ~(addrType IS Types.RecordType) THEN RETURN FALSE END;
+    rec := TargetRecord(NamedType(cg, de.args));
+    IF ~EnsureTypeTag(cg, rec) OR ~ArgumentAddressTo(w, cg, de, addrText, addrType, dyn)
+       OR (dyn.kind # dynParam) THEN
+      RETURN FALSE
+    END;
+    line := cg.currentLine; column := cg.currentColumn;
+    IF de.line > 0 THEN cg.currentLine := de.line; cg.currentColumn := de.column END;
+    EmitTypeGuardOnTag(w, cg, dyn.text, rec);
+    cg.currentLine := line; cg.currentColumn := column;
+    COPY(dyn.text, tagText);
+    RETURN TRUE
+  END GuardedRecordAddress;
+
   (* The address of a record or fixed array value that is in memory: a
-     variable, a structured constant or a literal, which is made in its
-     stack slot. FALSE, with nothing written, for anything else. The source
+     variable, a guarded VAR record parameter, a structured constant or a
+     literal, which is made in its stack slot. FALSE, with nothing written, for anything else. The source
      of an assignment may be an extension of the target's type: its base is
      its first part, so the address serves for both. *)
   PROCEDURE StructureAddress(VAR w: Files.Rider; VAR cg: Codegen; value: SyntaxTree.ExprNode;
                              VAR addrText: ValueText): BOOLEAN;
-    VAR de: SyntaxTree.DesignatorExprNode; t: Types.Type;
+    VAR de: SyntaxTree.DesignatorExprNode; t: Types.Type; tagText: ValueText; rec: Types.RecordType;
   BEGIN
     IF value IS SyntaxTree.StructuredLiteralNode THEN
       GenerateLiteralTemp(w, cg, value(SyntaxTree.StructuredLiteralNode), addrText, t);
       RETURN TRUE
     ELSIF value IS SyntaxTree.DesignatorExprNode THEN
       de := value(SyntaxTree.DesignatorExprNode);
-      RETURN ~de.hasParens & ArgumentAddress(w, cg, de, addrText, t)
+      IF de.hasParens THEN RETURN GuardedRecordAddress(w, cg, de, addrText, tagText, rec) END;
+      RETURN ArgumentAddress(w, cg, de, addrText, t)
     END;
     RETURN FALSE
   END StructureAddress;
@@ -4359,25 +4384,18 @@ MODULE LLVMCodeGenerator;
      it didn't before. *)
   PROCEDURE GenerateVarArgValue(VAR w: Files.Rider; VAR cg: Codegen; a: SyntaxTree.ExprNode;
                                 wantTag: BOOLEAN; VAR result: Value; VAR tagText: ValueText);
-    VAR addrText: ValueText; addrType: Types.Type; dyn: DynamicType; de: SyntaxTree.DesignatorExprNode;
+    VAR addrText, guardTag: ValueText; addrType: Types.Type; dyn: DynamicType; de: SyntaxTree.DesignatorExprNode;
         rec: Types.RecordType;
   BEGIN
     COPY("ptr", result.llvmType); result.oberonType := Types.Undefined;
     tagText[0] := 0X;
     IF (a # NIL) & (a IS SyntaxTree.DesignatorExprNode) THEN
       de := a(SyntaxTree.DesignatorExprNode);
-      IF de.hasParens & IsGuardExpr(cg, de) THEN
-        (* P(v(T)) with v a VAR record parameter: v itself, once its own
-           tag has passed the guard *)
-        rec := TargetRecord(NamedType(cg, de.args));
-        IF EnsureTypeTag(cg, rec)
-           & ArgumentAddressTo(w, cg, de, addrText, addrType, dyn)
-           & (dyn.kind = dynParam) & (addrType # NIL) & (addrType IS Types.RecordType) THEN
-          EmitTypeGuardOnTag(w, cg, dyn.text, rec);
-          COPY(addrText, result.text);
-          IF wantTag THEN COPY(dyn.text, tagText) END;
-          RETURN
-        END
+      IF GuardedRecordAddress(w, cg, de, addrText, guardTag, rec) THEN
+        (* P(v(T)) with v a VAR record parameter: v itself *)
+        COPY(addrText, result.text);
+        IF wantTag THEN COPY(guardTag, tagText) END;
+        RETURN
       ELSIF ~de.hasParens & ArgumentAddressTo(w, cg, de, addrText, addrType, dyn) THEN
         COPY(addrText, result.text);
         IF wantTag THEN
@@ -4423,7 +4441,7 @@ MODULE LLVMCodeGenerator;
      alone. *)
   PROCEDURE EvaluateCallArg(VAR w: Files.Rider; VAR cg: Codegen; p: Types.Param; a: SyntaxTree.ExprNode;
                             oberonCall: BOOLEAN; VAR result: Value; VAR hidden: GrowingText);
-    VAR v, ev: Value; tagText: ValueText;
+    VAR v, ev: Value; tagText: ValueText; text: Lexer.Text;
   BEGIN
     ClearText(hidden);
     IF IsOpenArrayType(p.type) THEN
@@ -4433,6 +4451,11 @@ MODULE LLVMCodeGenerator;
       IF tagText[0] # 0X THEN AppendText(hidden, ", ptr "); AppendText(hidden, tagText) END
     ELSIF ReadOnlyByReference(cg, p) OR oberonCall & CopiedByCallee(cg, p) THEN
       GenerateReadOnlyRefArg(w, cg, p, a, result)
+    ELSIF (p.type # NIL) & (p.type IS Types.ArrayType) & StringSourceText(cg, a, text) THEN
+      (* a string for a small array: loaded from its padded constant (a
+         literal's is written in the call, GenerateCallArgList) *)
+      GenerateReadOnlyRefArg(w, cg, p, a, v);
+      LoadAtAddress(w, cg, v.text, p.type, result)
     ELSE
       GenerateExpr(w, cg, a, v);
       IF Types.IsInteger(p.type) OR IsRealType(p.type) OR (p.type = Types.Byte) OR Types.IsSet(p.type) THEN
@@ -6135,21 +6158,20 @@ MODULE LLVMCodeGenerator;
      what follows it sees static type T. *)
   PROCEDURE GenerateGuardExpr(VAR w: Files.Rider; VAR cg: Codegen; de: SyntaxTree.DesignatorExprNode;
                               VAR result: Value);
-    VAR targetType, staticType: Types.Type; rec: Types.RecordType; v: Value;
+    VAR targetType: Types.Type; rec: Types.RecordType; v: Value; addrText, tagText: ValueText;
   BEGIN
+    IF GuardedRecordAddress(w, cg, de, addrText, tagText, rec) THEN
+      (* a guarded VAR record parameter's value. A large one does not come
+         here: it is copied or passed by its address (StructureAddress,
+         GenerateReadOnlyRefArg) *)
+      LoadAtAddress(w, cg, addrText, rec, result);
+      RETURN
+    END;
     targetType := NamedType(cg, de.args);
     rec := TargetRecord(targetType);
     IF ~EnsureTypeTag(cg, rec) THEN
       Unsupported(w, cg, "type guard to a record type with no nameable run-time descriptor",
                   Types.Undefined, result);
-      RETURN
-    END;
-    staticType := DesignatorStaticType(cg, de.designator);
-    IF (staticType # NIL) & (staticType IS Types.RecordType) THEN
-      (* a guarded VAR record parameter has no value of its own to produce
-         here; it works as a selector's base, an IS operand, a WITH
-         variable and a VAR argument, which do not come through here *)
-      Unsupported(w, cg, "type guard on a VAR record parameter used as a value", Types.Undefined, result);
       RETURN
     END;
     GenerateDesignatorValue(w, cg, de.designator, v);

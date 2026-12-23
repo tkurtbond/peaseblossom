@@ -3022,7 +3022,7 @@ MODULE VaxCodeGenerator;
   END ProcedureValue;
 
   PROCEDURE Designator(e: SyntaxTree.DesignatorExprNode; dest: Operand): Operand;
-    VAR obj: SymbolTable.Object; d: SyntaxTree.Designator; x: Operand; text: ARRAY 160 OF CHAR;
+    VAR obj: SymbolTable.Object; d: SyntaxTree.Designator; x, tag: Operand; text: ARRAY 160 OF CHAR;
   BEGIN
     d := e.designator;
     IF IsGuardCall(e) THEN
@@ -3032,11 +3032,11 @@ MODULE VaxCodeGenerator;
         Unsupported(e.line, e.column, text); RETURN Dummy()
       END;
       x := Locate(d, obj, e.line, e.column);
-      IF ~(x.type IS Types.PointerType) THEN
-        Unsupported(e.line, e.column, "a guarded VAR record parameter as a value"); RETURN x
-      END;
+      (* a VAR record parameter's own tag is tested; a pointer's is its
+         block's *)
+      IF x.type IS Types.PointerType THEN tag := NIL ELSE tag := ParamTag(obj) END;
       Guard(x, e.args(SyntaxTree.DesignatorExprNode).designator.qualifier,
-        e.args(SyntaxTree.DesignatorExprNode).designator.name, NIL, e.line, e.column);
+        e.args(SyntaxTree.DesignatorExprNode).designator.name, tag, e.line, e.column);
       RETURN x
     ELSIF e.hasParens THEN
       x := Call(d, e.args, e.line, e.column);
