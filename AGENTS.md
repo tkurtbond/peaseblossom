@@ -667,9 +667,12 @@ Stage 0 built with voc 5.4.3 as **0.19.0** the same day, and
 `poc -check -index`, parser recovery and two fixes as **0.20.0** on
 2026-12-12, and the runtime module `FileNames`, `Directories` in the
 host's syntax with its listing, the heap's settings from the environment
-and one fix as **0.21.0** on 2026-12-16 (tags `v0.12.0`, `v0.13.0`,
-`v0.13.1`, `v0.14.0`, `v0.15.0`, `v0.16.0`, `v0.17.0`, `v0.18.0`,
-`v0.19.0`, `v0.20.0`, `v0.21.0`; the records are in
+and one fix as **0.21.0** on 2026-12-16, and large arrays and records
+copied by `memmove` (a new calling convention for large value parameters
+in the LLVM back end) and one fix as **0.22.0** on 2026-12-22 (tags
+`v0.12.0`, `v0.13.0`, `v0.13.1`, `v0.14.0`, `v0.15.0`, `v0.16.0`,
+`v0.17.0`, `v0.18.0`, `v0.19.0`, `v0.20.0`, `v0.21.0`, `v0.22.0`; the
+records are in
 `doc/history/releases.md`). Bugs found by using poc on other programs are
 fixed as they come (`PLAN.md`, "Ongoing bug
 fixing"), and the runtime-library additions and language extensions it

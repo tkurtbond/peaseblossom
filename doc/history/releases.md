@@ -883,3 +883,47 @@ name they cannot handle by its text with `FullName`. It was made as
 - **The guest's `DUA1:[POC]`** holds 0.21.0, from the published kits,
   checked as `POC2` (`HELLO.MOD` built and run). The tree held only
   0.20.0.
+
+## Peaseblossom 0.22.0
+
+What `main` had gained since 0.21.0 was released as **Peaseblossom
+0.22.0** on 2026-12-22 (`24dee449`): large arrays and records copied by
+`memmove`, not as one LLVM value, which had taken clang from half a minute
+to hours on some modules (`PLAN.md`, item 30; `ongoing-work.md` has the
+account); a named string constant passed to an `ARRAY n OF CHAR` value or
+read-only parameter, and a guarded `VAR` record parameter used as a value
+(bug 53). Incompatible: the LLVM back end passes a value parameter of more
+than 16 bytes by its address, and the procedure copies it on entry, so
+libraries and objects an earlier poc compiled must be rebuilt, and C code
+that calls an Oberon procedure with such a parameter must pass its
+address. It was made as `doc/developer/DEVELOPER.md` section 7 says:
+
+- **The version** was set in `24dee449` by `make set-version`. The gate
+  passed on cymoril, artos and alerik in one run. On atla `vax-reals`
+  failed when the guest closed its telnet connection, which stopped the
+  run there; it passed when run again, and the rest of atla's gate
+  (`check-opt2`, `check-install`, `check-install-vax`, `check-seed`), run
+  separately, passed. rackhir passed `24dee449` (584 fixtures), and `make
+  check-vax-kit` with `-full` passed on the guest, to its fixed point.
+- **The tarball** came from `make distcheck` (SHA-256 `29aa00b5...`,
+  16524001 bytes). It is signed, with the signed tag `v0.22.0`, and
+  published as a GitHub release with the kits `POC-0-22-0.COM`,
+  `POC-VMS-0-22-0.COM`, `POC-EXAMPLES-0-22-0.COM` and
+  `POC-EXAMPLES-SOURCE-0-22-0.COM`.
+- **Each package** was made from the published tarball, copied to each
+  host's distfiles from atla, on alerik, rackhir, cymoril, jherek, artos
+  and yishana, replacing 0.21.0 and checked against the installed poc.
+  No packing list needed a change. sadric (arm64, as `sadricstar`) and
+  the `debian:trixie` container on atla (amd64) built the Debian
+  packages, which replace 0.21.0 on sadric. The installs on the VMs and
+  sadric went by `ssh root@<host>`. `rpmbuild` on atla built the RPMs, the
+  source RPM was rebuilt in a clean `mock` chroot, and on atla 0.22.0
+  replaces 0.21.0, with `peaseblossom-vax`. The package scripts came from
+  `~/Repos/Oberon/general/poc-release`.
+- **The RPMs** were signed by the user; `tools/release-files` gathered
+  them and the packages (25 files; `DEBIAN_HOSTS="atla sadricstar"`) and
+  signed `SHA256SUMS`, and they were attached to the release; GitHub's
+  digests of the assets match the local files.
+- **The guest's `DUA1:[POC]`** holds 0.22.0, from the published kits,
+  checked as `POC2` (`HELLO.MOD` built and run). The tree held only
+  0.21.0.

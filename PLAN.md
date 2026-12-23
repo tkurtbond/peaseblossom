@@ -851,6 +851,7 @@ Those of 0.1.0 to 0.5.0 are in their phases' records:
 - 0.19.0, 2026-12-08
 - 0.20.0, 2026-12-12
 - 0.21.0, 2026-12-16
+- 0.22.0, 2026-12-22
 
 ## Ongoing bug fixing
 
