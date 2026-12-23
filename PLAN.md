@@ -1908,61 +1908,8 @@ Those done while Phase 18 was current, 5-7, are in
 29. The collector's settings from the environment [done]:
     `doc/history/ongoing-work.md`.
 30. Large arrays and records copied by `memmove`, not as one LLVM value
-    (found by podoc's tests on FreeBSD arm64, the user, 2026-12-22)
-    [open]: poc 0.21.0 copies an array of a known size, such as an
-    `ARRAY 4096 OF CHAR`, as `load [4096 x i8]` and `store [4096 x i8]`.
-    LLVM splits each into 4096 values of a byte, and its instruction
-    combining and selection then take time far out of proportion. podoc's
-    `PdLoutFonts` (528 lines, under `-OC`) has seven such copies.
-    - **Measured** on Linux x86-64 with clang 22.1.8, on that module's
-      `.ll` as poc wrote it on FreeBSD arm64: `clang -O2` takes 32 s for
-      x86-64 and was stopped unfinished at 55 s for arm64, at `-O1` too;
-      `-O0` takes 0.2 s for arm64. In the x86-64 run
-      `-ftime-report` puts most of it in "DAG Combining 1" (19 s) and
-      `InstCombinePass` (8 s). On FreeBSD arm64 itself, with clang
-      19.1.7, the module took about 30 minutes in podoc's `-O2` build and
-      was still compiling after 92 in its `-OC` one.
-    - **With the seven pairs replaced by hand** by `llvm.memmove`, the
-      same file takes 0.14 s for each target. Only the time to compile
-      was measured: the object was not run.
-    - **The proposal**: where the LLVM back end copies an array or record
-      by an aggregate load and store, call `llvm.memmove` with its size
-      instead, as it does already for open arrays and `SYSTEM.MOVE`.
-      `memmove` and not `memcpy`, since source and destination may
-      overlap or be the same. To settle: whether small ones keep the load
-      and store (and below what size), which LLVM may do better by, and
-      which other places make an aggregate value (value parameters,
-      function results, constants).
-    - **Tests**: a fixture that a large array's assignment and value
-      parameter give no aggregate load in the `.ll`, `make check`, and
-      the time to compile podoc and poroff before and after.
-    - **When**: poroff 0.1.0 and podoc 0.5.0 are about to be released,
-      and their notes will name a poc. A new poc means building every
-      library again on each host, so decide first whether it goes in
-      before them.
-    - **Built 2026-12-22** (not yet in a release):
-      - An array or record of more than 16 bytes is copied by
-        `llvm.memmove`; a smaller one is still a load and a store. The
-        limit is the one `x-` parameters have (`IsLargeStructure`).
-      - A value parameter of that size was an LLVM value too, in the call
-        and in the procedure's signature. It is now passed by address, and
-        the procedure copies it on entry (`CopiedByCallee`), as the VAX
-        back end does and as open arrays were already. An external
-        procedure's value parameter is unchanged. Function results cannot
-        be structured, and constants were already globals.
-      - So an object with such a parameter does not link correctly with
-        one from an earlier poc, and nothing detects it but the version
-        a library records: **the next release must have a new version
-        number**, and until then a development poc must not use libraries
-        the released 0.21.0 built.
-      - The actual is read when the procedure is entered, after every
-        argument has been evaluated: in `P(a, F())`, a change `F` makes to
-        a large `a` is now seen. The report gives no order.
-      - **Measured** on Linux x86-64, clang 22.1.8 at `-O2`, `PdLoutFonts`
-        under `-OC`: 27 s before and 0.12 s after for x86-64, 87 s and
-        0.13 s for FreeBSD arm64.
-      - Fixture `llvm-large-copies`. Still to do: the whole builds of
-        podoc and poroff timed.
+    [done]: `doc/history/ongoing-work.md`. The calling convention
+    changed, so the next release needs a new version number.
 
 ## Open design questions
 
