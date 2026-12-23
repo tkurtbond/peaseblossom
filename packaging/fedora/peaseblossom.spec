@@ -25,7 +25,7 @@
 %global __provides_exclude_from ^%{_prefix}/lib/poc/.*$
 
 Name:           peaseblossom
-Version:        0.21.0
+Version:        0.22.0
 Release:        1%{?dist}
 Summary:        Oberon-2 compiler (poc) using LLVM
 
@@ -112,6 +112,15 @@ test/install/check-vax.sh %{buildroot}%{_bindir}/poc %{_builddir}/check-install-
 %{_docdir}/%{name}-vax/
 
 %changelog
+* Tue Dec 22 2026 T. Kurt Bond <tkurtbond@gmail.com> - 0.22.0-1
+- Update to 0.22.0: arrays and records of more than 16 bytes are copied
+  by memmove, not as one LLVM value, so a module with large ones
+  compiles in seconds where clang took from minutes to hours. A large
+  value parameter is passed by its address, and the procedure copies it,
+  so every library must be rebuilt. A named string constant can be
+  passed for an ARRAY OF CHAR value or read-only parameter of any size,
+  and a guarded VAR record parameter, r(T), can be used as a value.
+
 * Wed Dec 16 2026 T. Kurt Bond <tkurtbond@gmail.com> - 0.21.0-1
 - Update to 0.21.0: the runtime module FileNames takes file names apart
   and builds them, in Unix, Windows or VMS syntax; Directories has its

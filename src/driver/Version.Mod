@@ -10,6 +10,6 @@ MODULE Version;
      link together. *)
 
   CONST
-    number* = "0.21.0";
+    number* = "0.22.0";
 
 END Version.

@@ -1,3 +1,16 @@
+peaseblossom (0.22.0-1) unstable; urgency=medium
+
+  * Update to 0.22.0: arrays and records of more than 16 bytes are
+    copied by memmove, not as one LLVM value, so a module with large
+    ones compiles in seconds where clang took from minutes to hours. A
+    large value parameter is passed by its address, and the procedure
+    copies it, so every library must be rebuilt. A named string constant
+    can be passed for an ARRAY OF CHAR value or read-only parameter of
+    any size, and a guarded VAR record parameter, r(T), can be used as a
+    value.
+
+ -- T. Kurt Bond <tkurtbond@gmail.com>  Tue, 22 Dec 2026 21:44:44 -0500
+
 peaseblossom (0.21.0-1) unstable; urgency=medium
 
   * Update to 0.21.0: the runtime module FileNames takes file names apart
