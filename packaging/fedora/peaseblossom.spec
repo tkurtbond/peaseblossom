@@ -25,7 +25,7 @@
 %global __provides_exclude_from ^%{_prefix}/lib/poc/.*$
 
 Name:           peaseblossom
-Version:        0.22.0
+Version:        0.23.0
 Release:        1%{?dist}
 Summary:        Oberon-2 compiler (poc) using LLVM
 
@@ -112,6 +112,14 @@ test/install/check-vax.sh %{buildroot}%{_bindir}/poc %{_builddir}/check-install-
 %{_docdir}/%{name}-vax/
 
 %changelog
+* Wed Dec 23 2026 T. Kurt Bond <tkurtbond@gmail.com> - 0.23.0-1
+- Update to 0.23.0: the garbage collector keeps free blocks of more than
+  512 bytes in bins by size, not on one list searched from its start,
+  and its mark stack doubles when it is full, unless the program or
+  POC_HEAP_MARK_STACK set its size, so programs with many large blocks
+  or deep data structures run faster. The VAX/VMS runtime's collector is
+  unchanged.
+
 * Tue Dec 22 2026 T. Kurt Bond <tkurtbond@gmail.com> - 0.22.0-1
 - Update to 0.22.0: arrays and records of more than 16 bytes are copied
   by memmove, not as one LLVM value, so a module with large ones
