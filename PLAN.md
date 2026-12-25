@@ -828,9 +828,16 @@ A24, moved here 2026-09-26), are Phase 14 now.
      initializer is constant, since the size is then known at compile
      time.
    - *Running out of stack*: a crash with no message of poc's, as for
-     candidate 6. In a coroutine a large array might pass over the guard
-     page; whether an open-array value parameter can do that already is
-     to be checked first.
+     candidate 6. In a coroutine a large array cannot pass silently over
+     the guard page, as long as all of it is written when it is made, as
+     an open-array value parameter's copy is: the write reaches the guard
+     page and the program ends. Probed 2026-12-25 with such parameters
+     and with large locals, which are zeroed (Linux x86-64, `-opt` 0 to
+     3), and with such parameters on the VAX: SIGSEGV or an access
+     violation at the guard page every time. The bytes below it may be
+     overwritten first, which matters only to what runs after the fault.
+     So these arrays must be written whole too, from the initializer or,
+     for candidate 6, by zeroing.
    - `-strict` rejects it.
    **Suggested order**: candidate 8, then candidate 3's decision, then
    this with candidate 6.
