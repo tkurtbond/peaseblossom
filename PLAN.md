@@ -2005,25 +2005,15 @@ Those done while Phase 18 was current, 5-7, are in
         finding its own directory by `F$ENVIRONMENT("PROCEDURE")` as
         `<NAME>_SETUP.COM` does, so one written on Unix can be run from
         any directory too.
-    - **To settle in the design:**
-      - Where the `.EXE` goes when `-o` or `-output-dir` names another
-        directory: LINK now puts it in the default directory. It should
-        go where `-o` says, beside the `.COM`.
-      - What a relative file specification in a `-link` line, or
-        `POCRTL.OBJ` taken from the current directory, means once the
-        procedure changes the default.
-      - Without `-output-dir` a program's procedure should name no
-        directory: `BUILDVIAOBJ.COM` compares the `POC.COM` written in
-        `[.OBJBUILD]` with the one in `[.OBJCHECK]`.
-      - Restoring the default after Ctrl/Y.
-      - What `-install-library` copies from a library the kit built,
-        since the kit's `BUILD.COM` deletes the `.OBJ` files
-        `<NAME>_BUILD.COM` would need.
+    - **The design** (`vax-macro32-backend.md`, section 24) settles the
+      rest: the `.EXE` goes beside the procedure; a program's procedure
+      names a directory only when `-output-dir` or `-o` does; and the
+      default is restored after Ctrl/Y too.
     - **Steps:**
       1. A probe on the guest, before any design is written. Done
          2026-12-24; the results are below.
       2. The design, as a section of `vax-macro32-backend.md`, for the
-         user's review.
+         user's review: section 24, approved 2026-12-24.
       3. The procedures' `SET DEFAULT`, checked by running them by hand.
       4. `-no-exec`, then running the procedure, for the four commands.
       5. What calls poc on VMS. `BUILDVIAOBJ.COM` must give `-no-exec`:

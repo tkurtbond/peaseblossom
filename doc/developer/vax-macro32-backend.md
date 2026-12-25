@@ -6302,3 +6302,154 @@ User's Guide's chapter 12 say so.
 `CLI$DISPATCH` is not declared (proposal 4), and the prompting routines are
 `LIB$GET_INPUT`'s only, not Oberon procedures (`vms-sdl-interfaces.md`,
 part 1, proposal 4).
+
+## 24. poc on VMS runs the procedure it writes (proposed and approved 2026-12-24)
+
+`PLAN.md`, "Ongoing implementation enhancements", item 34, has the user's
+decisions and what a probe of `LIB$DO_COMMAND` on the guest showed. This
+section is the design. It is about poc running on VMS. What poc on Unix
+writes for a program does not change; a library's procedure does (24.3).
+
+### 24.1 Running it
+
+1. *When.* `-build`, `-compile`, `-library` and `-install-library` each
+   note the procedure they wrote or copied. poc runs it at the very end
+   of `Poc`'s body, if nothing failed and `-no-exec` was not given, so
+   that every file is closed and every message written. With objects,
+   `-compile` writes no procedure on VMS, and there is nothing to run.
+2. *How.* `LIB$DO_COMMAND` of `@` and the procedure's complete name
+   (`Directories.FullName`), which ends in `.COM`, so that a logical name
+   with the procedure's name is not taken for it (section 18). The image
+   ends by `$EXIT`, and its exit handlers write `Out`'s last line.
+3. *The call* is in a new module, `NextCommand`, with a version for
+   each host as `ObjectRecords` has: `src/back/vax/vms` declares
+   `LIB$DO_COMMAND` as a `["VMS"]` procedure, and `src/back/vax/host`,
+   for the LLVM back end and voc, which refuse that, returns FALSE and is
+   never called.
+4. *When it cannot.* The call returns only if it fails. poc then writes
+   why, and exits with status 1, the files it wrote left as they are:
+
+       poc: cannot run DUA1:[ME]HELLO.COM (this process has no command interpreter); run it with @DUA1:[ME]HELLO.COM
+
+   The reason is that one for `LIB$_NOCLI`, "the command is over 255
+   characters", which poc checks itself, or the status in hexadecimal.
+5. *`-verbose -verbose`* shows the command, as it shows clang's on Unix.
+6. *poc's status* becomes the procedure's: a failed `LINK`'s, which the
+   caller's `ON` sees. On success poc still prints nothing.
+
+### 24.2 A program's directories
+
+Three directories matter: the one poc was run in, the modules' files'
+(`-output-dir`) and the procedure's (`-o`'s). Now the procedure must be
+run where the objects are, and LINK puts the image there.
+
+1. *When neither option names a directory*, all three are one, and the
+   procedure is written as now, naming none. `BUILDVIAOBJ.COM` compares
+   two such procedures, written in different directories.
+2. *When `-output-dir` is given, or `-o` has a device or directory*, the
+   procedure sets its default to the modules' files' directory, written
+   out in full, and restores the caller's (24.4). It can then be run from
+   any directory, by poc or by hand. If those files are moved, poc has to
+   write it again.
+3. *The image goes beside the procedure*, where `-o` says: the procedure
+   takes its own directory from `F$ENVIRONMENT("PROCEDURE")` and links
+   with `/EXECUTABLE=` that directory and the image's name. The
+   `.OPT` and the `.OBJ` files stay with the modules'.
+4. *`POCRTL.OBJ`*, without `POC$RTL` or the library, is taken from the
+   caller's directory, as now: the procedure notes that directory before
+   it sets its default.
+5. *A relative file in a `-link` line* (or an options file) is looked
+   for in the modules' files' directory, LINK's default when it runs
+   (24.7, case 1). The guide says to give a full name.
+
+### 24.3 A library's directories
+
+1. *`<NAME>_BUILD.COM` always sets its default* to its own directory,
+   found as `<NAME>_SETUP.COM` finds it, on Unix as on VMS, since every
+   file it reads or makes is there. The check of the libraries it needs
+   comes first, before the default changes.
+2. *`-library`* does not run the setup procedure (decided). The library's
+   own build does not need it.
+3. *`-install-library`* runs the copy's procedure. The kit's `BUILD.COM`
+   deletes `.OBJ` files, but the kit's libraries are MACRO-32, whose
+   `.MAR` files it leaves, so they still install. For a library of poc's
+   objects whose `.OBJ` files are gone, `-install-library` already stops
+   when it cannot copy one, before there is a procedure to run.
+4. *An installed library's image is linked again*, so it has a new ident,
+   and a program linked against the copy it was installed from stops with
+   `-SYSTEM-F-SHRIDMISMAT` if it runs with the new one (guide, chapter 4).
+   That is so today, when the user runs the procedure.
+
+### 24.4 Restoring the default
+
+A procedure that sets its default has one way out for success, a warning
+and an error, and one for Ctrl/Y:
+
+    $ POC_HERE = F$ENVIRONMENT("DEFAULT")
+    $ ON WARNING THEN GOTO POC_DONE
+    $ ON CONTROL_Y THEN GOTO POC_STOPPED
+    $ SET DEFAULT DUA1:[ME.OBJ]
+    $ ! ... MACRO, CREATE, LINK
+    $POC_DONE:
+    $ POC_STATUS = $STATUS
+    $ SET DEFAULT 'POC_HERE'
+    $ EXIT 'POC_STATUS'
+    $POC_STOPPED:
+    $ SET DEFAULT 'POC_HERE'
+    $ EXIT %X1000002C
+
+- The names are the procedure's own local symbols, gone when it ends.
+- After Ctrl/Y the status is `SS$_ABORT` with its message inhibited, as
+  for a missing library, and not `SS$_CONTROLY`, whose severity is
+  success: the caller would go on as if the image had been linked.
+- A procedure that sets no default keeps `ON WARNING THEN EXIT $STATUS`,
+  and Ctrl/Y does there what it does now.
+
+### 24.5 `-no-exec`
+
+For the four commands and a file with no command, which is `-build`; the
+item says who refuses it. Its messages are "-no-exec is for -target
+vax-dec-vms", beside `vaxOption`'s in `Poc.Run`, and "-no-exec is an
+option to -build, -compile, -library and -install-library, not to
+-check", as `-no-shared-library`'s.
+
+### 24.6 What runs poc on VMS
+
+| Caller | Change |
+|---|---|
+| `BUILDVIAOBJ.COM` | `-no-exec` in `FULL.ARGS`: it assembles `POCRTL.MAR` before `@POC.COM`, and its check links nothing |
+| `tools/bootstrap/check-vax-kit` | `-no-exec` in its own `FULL.ARGS`; its test programs lose their `@`, so the kit's poc is tested as a user runs it |
+| `tools/bootstrap/vax-stages` | `-no-exec`: it times compiling and linking apart |
+| `tools/vax-guest-poc` | `-no-exec`: it compares what poc writes, and redirects by `DEFINE/USER_MODE`, which the procedure's output would miss |
+| `vax-poc`'s `guest-run.com` | `-BUILD SUMS.MOD` without its `@`, and the cases of step 4 below |
+| `tools/build-examples-source` | its kit's `@` lines go |
+
+Each is read again when it is changed; this table is from a search for
+commands that run poc. A user's procedure that runs poc and then `@HELLO`
+still works, and links twice. It cannot simply add `-no-exec`, which an
+older poc refuses as unknown.
+
+**Tests.** On every host: `-no-exec`'s refusals, and `<NAME>_BUILD.COM`'s
+new text in the fixtures that compare it. On the guest, in `vax-poc`:
+a program built and run from one command; a failing `LINK`'s status; the
+default the same after success and after failure; `-output-dir` with `-o`
+in another directory, under a rooted logical name too, whose complete
+name RMS writes `[A.][B]`; `-library`, then a program that uses it; and
+`-no-exec`. Ctrl/Y needs a terminal, so it is tried by hand.
+
+### 24.7 Decided (the user, 2026-12-24)
+
+1. *A relative file in a `-link` line*, such as `-link MYLIB.OLB/LIBRARY`
+   with `-output-dir [.OBJ]`, is taken from the modules' files'
+   directory, as now, when the procedure has to be run there, and as a
+   library's lines are. Not chosen: the directory poc was run in, as on
+   Unix, for which the procedure would link with the caller's default and
+   list each of its own files by its full name.
+2. *A program's procedure written on Unix* stays as it is: it names no
+   directory, and is run where the files were copied. Not chosen: having
+   it set its default to its own directory, as a library's does.
+3. *`-install-library` builds the new copy* even when the one it copies
+   is built already. Not chosen: copying its `.OLB` and `.EXE`, which is
+   quicker for a library as large as `VMSDEF` and keeps the image's
+   ident, so that programs linked with either copy run with both, but
+   needs a way to copy a file by blocks with its attributes.
