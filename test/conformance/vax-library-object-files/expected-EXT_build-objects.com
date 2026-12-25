@@ -1,7 +1,7 @@
 $ ! Written by poc: builds the library EXT, EXT.OLB and EXT.EXE
-$ ! (doc/developer/vax-macro32-backend.md, section 18). Run it where
-$ ! the library's .OBJ and .MAR files are, once the setup procedure of each
-$ ! library it needs has been run.
+$ ! (doc/developer/vax-macro32-backend.md, section 18). It goes to its own
+$ ! directory, for the library's .OBJ and .MAR files. Run it once the
+$ ! setup procedure of each library it needs has been run.
 $ ! An object sent in binary from Linux or a BSD, fixed-length records,
 $ ! is converted first, by OBJCONVERT, which poc's SETUP.COM defines.
 $ ON WARNING THEN EXIT $STATUS
@@ -9,6 +9,13 @@ $ IF F$TRNLNM("POC$LIB_POCRTL") .NES. "" THEN GOTO NEED_1
 $ WRITE SYS$ERROR "library EXT needs library POCRTL: run its POCRTL_SETUP.COM first"
 $ EXIT %X1000002C
 $NEED_1:
+$ POC_HERE = F$ENVIRONMENT("DEFAULT")
+$ POC_DIR = F$ENVIRONMENT("PROCEDURE")
+$ POC_DIR = F$PARSE(POC_DIR,,,"DEVICE") + F$PARSE(POC_DIR,,,"DIRECTORY")
+$ POC_DIR = POC_DIR - "][" - ".000000"
+$ ON WARNING THEN GOTO POC_DONE
+$ ON CONTROL_Y THEN GOTO POC_STOPPED
+$ SET DEFAULT 'POC_DIR'
 $ IF F$FILE_ATTRIBUTES("EXTLIB.OBJ", "RFM") .NES. "FIX" THEN GOTO CONVERTED_1
 $ OBJCONVERT EXTLIB.OBJ EXTLIB.OBJ
 $ DELETE/NOLOG EXTLIB.OBJ;-1
@@ -46,4 +53,10 @@ UNIVERSAL=PROC_B
 UNIVERSAL=ENTRY_C
 UNIVERSAL=PROC_D
 $ LINK/SHAREABLE=EXT.EXE EXT.OPT/OPTIONS
-$ EXIT $STATUS
+$POC_DONE:
+$ POC_STATUS = $STATUS
+$ SET DEFAULT 'POC_HERE'
+$ EXIT 'POC_STATUS'
+$POC_STOPPED:
+$ SET DEFAULT 'POC_HERE'
+$ EXIT %X1000002C

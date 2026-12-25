@@ -1,12 +1,19 @@
 $ ! Written by poc: builds the library VAXLINK, VAXLINK.OLB and VAXLINK.EXE
-$ ! (doc/developer/vax-macro32-backend.md, section 18). Run it where
-$ ! the library's .MAR files are, once the setup procedure of each
-$ ! library it needs has been run.
+$ ! (doc/developer/vax-macro32-backend.md, section 18). It goes to its own
+$ ! directory, for the library's .MAR files. Run it once the
+$ ! setup procedure of each library it needs has been run.
 $ ON WARNING THEN EXIT $STATUS
 $ IF F$TRNLNM("POC$LIB_POCRTL") .NES. "" THEN GOTO NEED_1
 $ WRITE SYS$ERROR "library VAXLINK needs library POCRTL: run its POCRTL_SETUP.COM first"
 $ EXIT %X1000002C
 $NEED_1:
+$ POC_HERE = F$ENVIRONMENT("DEFAULT")
+$ POC_DIR = F$ENVIRONMENT("PROCEDURE")
+$ POC_DIR = F$PARSE(POC_DIR,,,"DEVICE") + F$PARSE(POC_DIR,,,"DIRECTORY")
+$ POC_DIR = POC_DIR - "][" - ".000000"
+$ ON WARNING THEN GOTO POC_DONE
+$ ON CONTROL_Y THEN GOTO POC_STOPPED
+$ SET DEFAULT 'POC_DIR'
 $ MACRO/OBJECT VAXLINKLIB.MAR
 $ LIBRARY/CREATE/OBJECT VAXLINK.OLB
 $ LIBRARY/INSERT VAXLINK.OLB VAXLINKLIB.OBJ
@@ -21,4 +28,10 @@ UNIVERSAL=VAXLINKLIB_QUADRUPLE_9Q6ELFM4
 UNIVERSAL=VAXLINKLIB_INIT
 UNIVERSAL=POC_K1_0F964F967E595FBF
 $ LINK/SHAREABLE=VAXLINK.EXE VAXLINK.OPT/OPTIONS
-$ EXIT $STATUS
+$POC_DONE:
+$ POC_STATUS = $STATUS
+$ SET DEFAULT 'POC_HERE'
+$ EXIT 'POC_STATUS'
+$POC_STOPPED:
+$ SET DEFAULT 'POC_HERE'
+$ EXIT %X1000002C

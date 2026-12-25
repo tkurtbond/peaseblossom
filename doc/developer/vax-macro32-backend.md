@@ -6399,6 +6399,10 @@ and an error, and one for Ctrl/Y:
     $ EXIT %X1000002C
 
 - The names are the procedure's own local symbols, gone when it ends.
+- `SET DEFAULT` refuses the name RMS gives a rooted directory,
+  `DUA1:[A.][B]` (`%RMS-F-DIR`, found on the guest 2026-12-24), so its
+  two parts are joined, `DUA1:[A.B]`: by poc in the name it writes
+  (`VaxToolchainDriver.JoinRoot`), and by the procedure in its own.
 - After Ctrl/Y the status is `SS$_ABORT` with its message inhibited, as
   for a missing library, and not `SS$_CONTROLY`, whose severity is
   success: the caller would go on as if the image had been linked.

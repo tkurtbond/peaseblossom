@@ -2014,7 +2014,14 @@ Those done while Phase 18 was current, 5-7, are in
          2026-12-24; the results are below.
       2. The design, as a section of `vax-macro32-backend.md`, for the
          user's review: section 24, approved 2026-12-24.
-      3. The procedures' `SET DEFAULT`, checked by running them by hand.
+      3. The procedures' `SET DEFAULT`. Done 2026-12-24, and run on the
+         guest from other directories: a program's with `-output-dir`,
+         with `-o` alone and under a rooted logical name, one whose
+         `LINK` fails, `-compile -vax-macro32`'s, and a library's; and
+         Ctrl/Y during a `WAIT` and during an image. The rooted name
+         found a bug: `SET DEFAULT` refuses `DUA1:[A.][B]`, as RMS gives
+         it, so its parts are joined. Fixtures for poc's own come with
+         step 4, in `vax-poc`.
       4. `-no-exec`, then running the procedure, for the four commands.
       5. What calls poc on VMS. `BUILDVIAOBJ.COM` must give `-no-exec`:
          it assembles `POCRTL.MAR` between poc and `@POC.COM`, so the
@@ -2060,7 +2067,8 @@ Those done while Phase 18 was current, 5-7, are in
         to the terminal. The guide should say to use `DEFINE` and
         `DEASSIGN`, or `@proc/OUTPUT=`. `tools/vax-guest-poc` runs poc
         this way, so it needs `-no-exec` (step 5).
-      - Not probed: Ctrl/Y during the chained procedure.
+      - Not probed: Ctrl/Y during the chained procedure (tried by hand in
+        step 3, on a procedure the user ran).
 
 35. `-vax-objects` and `-vax-macro32` refused for an LLVM target (the
     user, 2026-12-24; from item 34) [done]. `poc -vax-objects hello.mod`

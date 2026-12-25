@@ -354,6 +354,63 @@ MODULE VaxToolchainDriver;
     END
   END WriteConversionComment;
 
+  (* The first part in s, if there is one, deleted, as DCL's "-" does *)
+  PROCEDURE Delete(VAR s: ARRAY OF CHAR; part: ARRAY OF CHAR);
+    VAR i, j: INTEGER;
+  BEGIN
+    i := 0;
+    WHILE s[i] # 0X DO
+      j := 0; WHILE (part[j] # 0X) & (s[i + j] = part[j]) DO INC(j) END;
+      IF part[j] = 0X THEN
+        WHILE s[i + j] # 0X DO s[i] := s[i + j]; INC(i) END;
+        s[i] := 0X
+      ELSE INC(i)
+      END
+    END
+  END Delete;
+
+  (* A rooted directory's complete name, DUA1:[A.][B] or DUA1:[A.][000000],
+     as RMS gives it, made the plain DUA1:[A.B] or DUA1:[A], since SET
+     DEFAULT refuses the other (%RMS-F-DIR; found on the development
+     system, 2026-12-24); any other is left alone *)
+  PROCEDURE JoinRoot*(VAR directory: ARRAY OF CHAR);
+  BEGIN
+    Delete(directory, "]["); Delete(directory, ".000000")
+  END JoinRoot;
+
+  (* Lines of a procedure that go to directory, or when that is empty to
+     the procedure's own, from where every way out comes back
+     (WriteLeaveDirectory), Ctrl/Y's too: section 24.4. They set POC_HERE,
+     the directory it was run from, and POC_DIR, its own, a rooted one's
+     two parts joined as JoinRoot joins them. *)
+  PROCEDURE WriteEnterDirectory(VAR w: Files.Rider; directory: ARRAY OF CHAR);
+    VAR line: ARRAY 300 OF CHAR;
+  BEGIN
+    WriteLine(w, '$ POC_HERE = F$ENVIRONMENT("DEFAULT")');
+    WriteLine(w, '$ POC_DIR = F$ENVIRONMENT("PROCEDURE")');
+    WriteLine(w, '$ POC_DIR = F$PARSE(POC_DIR,,,"DEVICE") + F$PARSE(POC_DIR,,,"DIRECTORY")');
+    WriteLine(w, '$ POC_DIR = POC_DIR - "][" - ".000000"');
+    WriteLine(w, "$ ON WARNING THEN GOTO POC_DONE");
+    WriteLine(w, "$ ON CONTROL_Y THEN GOTO POC_STOPPED");
+    COPY("$ SET DEFAULT ", line);
+    IF directory[0] = 0X THEN Append(line, "'POC_DIR'") ELSE Append(line, directory) END;
+    WriteLine(w, line)
+  END WriteEnterDirectory;
+
+  (* The end of a procedure that WriteEnterDirectory's lines began: it
+     exits with the last command's status, or after Ctrl/Y with SS$_ABORT,
+     its message inhibited, since SS$_CONTROLY's severity is success *)
+  PROCEDURE WriteLeaveDirectory(VAR w: Files.Rider);
+  BEGIN
+    WriteLine(w, "$POC_DONE:");
+    WriteLine(w, "$ POC_STATUS = $STATUS");
+    WriteLine(w, "$ SET DEFAULT 'POC_HERE'");
+    WriteLine(w, "$ EXIT 'POC_STATUS'");
+    WriteLine(w, "$POC_STOPPED:");
+    WriteLine(w, "$ SET DEFAULT 'POC_HERE'");
+    WriteLine(w, "$ EXIT %X1000002C")
+  END WriteLeaveDirectory;
+
   (* The DCL procedure at path that assembles units, each <UNIT>.MAR in the
      directory it runs in - or with objects, each <UNIT>.OBJ poc wrote
      there, assembles nothing (PLAN.md Phase 18 step 6; doc/developer/
@@ -381,11 +438,31 @@ MODULE VaxToolchainDriver;
      command line (section 13.1), each <OBJECT>.OBJ is listed after the
      command tables, converted first when convertNamedObjects. With
      debugging (poc -g) it links /DEBUG, and assembles /DEBUG too (section
-     17, proposal 5). FALSE if the file could not be written. *)
-  PROCEDURE WriteBuildProcedure*(path, source, image: ARRAY OF CHAR; units, libraries, tables, named: Unit;
+     17, proposal 5). With directory, the units' directory in full, it
+     goes there itself, from wherever it is run, and links <IMAGE>.EXE
+     beside itself (section 24.2); POCRTL.OBJ's current directory is then
+     the one it was run from. FALSE if the file could not be written. *)
+  PROCEDURE WriteBuildProcedure*(path, source, image, directory: ARRAY OF CHAR; units, libraries, tables, named: Unit;
                                  options: OptionLine; shared, objects, debugging: BOOLEAN): BOOLEAN;
     VAR f: Files.File; w: Files.Rider; u, main: Unit; o: OptionLine; name, imageName: ARRAY 64 OF CHAR;
         line: ARRAY 200 OF CHAR; label: ARRAY 16 OF CHAR; count: INTEGER; rtlLibrary, convertNamed: BOOLEAN;
+
+    (* the opening comment's lines on where to run it, section the design's
+       and kind the units' files *)
+    PROCEDURE WriteWhere(section, kind: ARRAY OF CHAR);
+      VAR line: ARRAY 200 OF CHAR;
+    BEGIN
+      COPY("$ ! (doc/developer/", line); Append(line, section);
+      IF directory[0] = 0X THEN
+        Append(line, "). Run it where"); WriteLine(w, line);
+        COPY("$ ! the modules' ", line); Append(line, kind); Append(line, " files are.")
+      ELSE
+        Append(line, "). It goes itself"); WriteLine(w, line);
+        COPY("$ ! to the directory of the modules' ", line); Append(line, kind); Append(line, " files.")
+      END;
+      WriteLine(w, line)
+    END WriteWhere;
+
   BEGIN
     convertNamed := (named # NIL) & convertNamedObjects;
     rtlLibrary := FALSE; u := libraries;
@@ -404,8 +481,7 @@ MODULE VaxToolchainDriver;
       ELSE Append(line, ": converts its modules' objects")
       END;
       WriteLine(w, line);
-      WriteLine(w, "$ ! (doc/developer/vax-object-language.md, section 17). Run it where");
-      WriteLine(w, "$ ! the modules' .OBJ files are.");
+      WriteWhere("vax-object-language.md, section 17", ".OBJ");
       WriteConversionComment(w, convertObjects OR convertNamed)
     ELSE
       IF image[0] # 0X THEN Append(line, ": assembles its modules and links ");
@@ -413,8 +489,7 @@ MODULE VaxToolchainDriver;
       ELSE Append(line, ": assembles its modules")
       END;
       WriteLine(w, line);
-      WriteLine(w, "$ ! (doc/developer/vax-macro32-backend.md, section 13). Run it where");
-      WriteLine(w, "$ ! the modules' .MAR files are.");
+      WriteWhere("vax-macro32-backend.md, section 13", ".MAR");
       WriteConversionComment(w, convertNamed)
     END;
     IF (image[0] # 0X) & ~rtlLibrary THEN
@@ -434,6 +509,7 @@ MODULE VaxToolchainDriver;
       WriteNeedCheck(w, line, name, label);
       u := u.next
     END;
+    IF directory[0] # 0X THEN WriteEnterDirectory(w, directory) END;
     count := 0;
     IF objects & convertObjects THEN WriteConversions(w, units, count) END;
     IF convertNamed THEN WriteConversions(w, named, count) END;
@@ -484,16 +560,19 @@ MODULE VaxToolchainDriver;
       o := options;
       WHILE o # NIL DO WriteLine(w, o.text); o := o.next END;
       IF ~rtlLibrary THEN
-        WriteLine(w, '$ RTL = "POCRTL.OBJ"');
+        IF directory[0] = 0X THEN WriteLine(w, '$ RTL = "POCRTL.OBJ"')
+        ELSE WriteLine(w, '$ RTL = POC_HERE + "POCRTL.OBJ"')
+        END;
         WriteLine(w, '$ IF F$TRNLNM("POC$RTL") .NES. "" THEN RTL = "POC$RTL:POCRTL.OBJ"')
       END;
       IF debugging THEN COPY("$ LINK/DEBUG/EXECUTABLE=", line) ELSE COPY("$ LINK/EXECUTABLE=", line) END;
+      IF directory[0] # 0X THEN Append(line, "'POC_DIR'") END;
       Append(line, imageName); Append(line, ".EXE ");
       Append(line, imageName); Append(line, ".OPT/OPTIONS");
       IF ~rtlLibrary THEN Append(line, ", 'RTL'") END;
       WriteLine(w, line)
     END;
-    WriteLine(w, "$ EXIT $STATUS");
+    IF directory[0] = 0X THEN WriteLine(w, "$ EXIT $STATUS") ELSE WriteLeaveDirectory(w) END;
     Files.Register(f); Files.Close(f);
     RETURN TRUE
   END WriteBuildProcedure;
@@ -729,8 +808,8 @@ MODULE VaxToolchainDriver;
      object files named on the command line (section 13.1, proposal 6),
      needs the libraries it needs, in link order, options lines for its
      image's options file (poc -link), and symbols the global symbols of
-     them all. <name>_build.com, run on VMS in the directory that holds the
-     library's files, assembles them - with objects, the modules are each
+     them all. <name>_build.com, run on VMS from any directory, goes to its
+     own, which holds the library's files (section 24.3), assembles them - with objects, the modules are each
      <UNIT>.OBJ poc wrote, converted first when convertObjects, and only
      the parts are assembled (PLAN.md Phase 18 step 6; doc/developer/
      vax-object-language.md, section 17, proposals 3 and 6), and each of
@@ -769,17 +848,13 @@ MODULE VaxToolchainDriver;
     COPY("$ ! Written by poc: builds the library ", line); Append(line, libName); Append(line, ", ");
     Append(line, libName); Append(line, ".OLB and ");
     Append(line, libName); Append(line, ".EXE"); WriteLine(w, line);
-    WriteLine(w, "$ ! (doc/developer/vax-macro32-backend.md, section 18). Run it where");
-    IF ~objects & (named # NIL) THEN
-      WriteLine(w, "$ ! the library's .MAR and .OBJ files are, once the setup procedure of each")
-    ELSIF ~objects THEN
-      WriteLine(w, "$ ! the library's .MAR files are, once the setup procedure of each")
-    ELSIF parts # NIL THEN
-      WriteLine(w, "$ ! the library's .OBJ and .MAR files are, once the setup procedure of each")
-    ELSE
-      WriteLine(w, "$ ! the library's .OBJ files are, once the setup procedure of each")
+    WriteLine(w, "$ ! (doc/developer/vax-macro32-backend.md, section 18). It goes to its own");
+    IF ~objects & (named # NIL) THEN WriteLine(w, "$ ! directory, for the library's .MAR and .OBJ files. Run it once the")
+    ELSIF ~objects THEN WriteLine(w, "$ ! directory, for the library's .MAR files. Run it once the")
+    ELSIF parts # NIL THEN WriteLine(w, "$ ! directory, for the library's .OBJ and .MAR files. Run it once the")
+    ELSE WriteLine(w, "$ ! directory, for the library's .OBJ files. Run it once the")
     END;
-    WriteLine(w, "$ ! library it needs has been run.");
+    WriteLine(w, "$ ! setup procedure of each library it needs has been run.");
     WriteConversionComment(w, objects & convertObjects OR convertNamed);
     WriteLine(w, "$ ON WARNING THEN EXIT $STATUS");
     count := 0; u := needs;
@@ -790,6 +865,7 @@ MODULE VaxToolchainDriver;
       WriteNeedCheck(w, line, unitName, label);
       u := u.next
     END;
+    WriteEnterDirectory(w, "");
     count := 0;
     IF objects & convertObjects THEN WriteConversions(w, units, count) END;
     IF convertNamed THEN WriteConversions(w, named, count) END;
@@ -849,7 +925,7 @@ MODULE VaxToolchainDriver;
     WHILE u # NIL DO COPY("UNIVERSAL=", line); Append(line, u.name); WriteLine(w, line); u := u.next END;
     COPY("$ LINK/SHAREABLE=", line); Append(line, libName); Append(line, ".EXE ");
     Append(line, libName); Append(line, ".OPT/OPTIONS"); WriteLine(w, line);
-    WriteLine(w, "$ EXIT $STATUS");
+    WriteLeaveDirectory(w);
     Files.Register(f); Files.Close(f);
 
     COPY(name, file); Append(file, "_setup.com");

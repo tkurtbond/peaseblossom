@@ -2428,6 +2428,32 @@ MODULE Poc;
     RETURN ok
   END VaxImagePaths;
 
+  (* The directory a procedure for modules written to outputDir must go to
+     (doc/developer/vax-macro32-backend.md, section 24.2), in full in
+     directory: "" on Unix, and on VMS when neither outputDir nor exePath
+     (-o's) names one, where it runs in the current directory. FALSE,
+     reported, if it has no name. *)
+  PROCEDURE VaxProcedureDirectory(outputDir, exePath: ARRAY OF CHAR; VAR directory: ARRAY OF CHAR): BOOLEAN;
+    VAR part: Libraries.Path; ok: BOOLEAN;
+  BEGIN
+    directory[0] := 0X; ok := TRUE;
+    IF runningOnVms THEN
+      IF outputDir[0] # 0X THEN ok := Directories.FullName(outputDir, directory)
+      ELSIF exePath[0] # 0X THEN
+        IF Directories.DirectoryPart(exePath, part) THEN
+          IF part[0] # 0X THEN ok := Directories.DefaultDirectory(directory) END
+        END
+      END;
+      IF ~ok THEN
+        failed := TRUE; Err.String("poc: cannot find the complete name of the directory ");
+        IF outputDir[0] # 0X THEN Err.String(outputDir) ELSE Err.String("[]") END;
+        Err.Ln
+      END;
+      VaxToolchainDriver.JoinRoot(directory)
+    END;
+    RETURN ok
+  END VaxProcedureDirectory;
+
   (* The files a build writes for each module, as vaxObjects says (PLAN.md
      Phase 18 step 6; doc/developer/vax-object-language.md, section 17):
      its object, or its MACRO-32 *)
@@ -2620,7 +2646,7 @@ MODULE Poc;
       modules, m: ModuleLists.ModuleList; ok: BOOLEAN; options: VaxToolchainDriver.OptionLine;
       lib: Libraries.Library; libraries, librariesTail, u, units, tables, tablesTail: VaxToolchainDriver.Unit;
       named, namedTail: VaxToolchainDriver.Unit; topName: SyntaxTree.Ident; table, object, other: VaxPart;
-      comPath: ARRAY 300 OF CHAR; image: ARRAY 64 OF CHAR; path: Libraries.Path;
+      comPath: ARRAY 300 OF CHAR; image: ARRAY 64 OF CHAR; path, directory: Libraries.Path;
   BEGIN
     IF ~SetVaxTarget("-build", VaxToolchainDriver.triple) THEN RETURN END;
     IF (exePath[0] # 0X) & ~VaxImagePaths(exePath, comPath, image) OR ~AddVaxOptionFiles()
@@ -2728,8 +2754,9 @@ MODULE Poc;
       object := object.next
     END;
     SetVaxWay;
+    IF ~VaxProcedureDirectory(outputDir, exePath, directory) THEN RETURN END;
     IF WriteVaxModules(modules, outputDir, FALSE, FALSE)
-       & ~VaxToolchainDriver.WriteBuildProcedure(comPath, name, image, units, libraries, tables, named, options,
+       & ~VaxToolchainDriver.WriteBuildProcedure(comPath, name, image, directory, units, libraries, tables, named, options,
                                                  sharedLibraries, vaxObjects, VaxToolchainDriver.debug) THEN
       failed := TRUE; Err.String("poc: cannot write "); Err.String(comPath); Err.Ln
     END
@@ -2917,7 +2944,7 @@ MODULE Poc;
     VAR
       member: LibraryMember; modules, modulesTail: ModuleLists.ModuleList;
       visited: VisitedModule; ok: BOOLEAN; i: INTEGER;
-      comPath: ARRAY VaxToolchainDriver.pathBufferLength OF CHAR;
+      comPath: ARRAY VaxToolchainDriver.pathBufferLength OF CHAR; directory: Libraries.Path;
   BEGIN
     IF ~SetVaxTarget("-compile", VaxToolchainDriver.triple) THEN RETURN END;
     ReadMembers(firstFile, FALSE, ok);
@@ -2937,8 +2964,9 @@ MODULE Poc;
     SetVaxWay;
     (* with objects there is nothing to assemble, so a procedure only to
        convert them (section 17, proposals 3 and 4) *)
+    IF ~VaxProcedureDirectory(outputDir, "", directory) THEN RETURN END;
     IF WriteVaxModules(modules, outputDir, TRUE, FALSE) & (~vaxObjects OR VaxToolchainDriver.convertObjects)
-       & ~VaxToolchainDriver.WriteBuildProcedure(comPath, members.path, "", VaxUnits(modules, TRUE), NIL, NIL, NIL, NIL, FALSE,
+       & ~VaxToolchainDriver.WriteBuildProcedure(comPath, members.path, "", directory, VaxUnits(modules, TRUE), NIL, NIL, NIL, NIL, FALSE,
                                                  vaxObjects, VaxToolchainDriver.debug) THEN
       failed := TRUE; Err.String("poc: cannot write "); Err.String(comPath); Err.Ln
     END
