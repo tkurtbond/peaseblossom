@@ -90,13 +90,13 @@ Using poc
 ---------
 
     $ POC HELLO.MOD
-    $ @HELLO
     $ RUN HELLO
 
 POC compiles HELLO.MOD and the modules it imports to VAX objects and
-writes HELLO.COM, which links HELLO.EXE against the libraries. With
--vax-macro32 it writes their MACRO-32 instead, and HELLO.COM assembles
-them first.
+writes HELLO.COM, which it then has VMS run, to link HELLO.EXE against the
+libraries. With -vax-macro32 it writes their MACRO-32 instead, and
+HELLO.COM assembles them first. With -no-exec it does not run HELLO.COM;
+"@HELLO" does.
 
 "POC -HELP" lists poc's commands and options; options may be typed in any
 case. "POC -OC ..." compiles for the -OC size model (INTEGER 32 bits,
@@ -126,6 +126,7 @@ and from source alone, with its arguments in a file, one a line (an
 argument @<file> stands for them):
 
     -OC
+    -no-exec
     -clear-library-path
     -import-path
     [-.SRC.FRONT]
@@ -145,8 +146,9 @@ argument @<file> stands for them):
     [-.SRC.DRIVER]POC.MOD
 
 Saved as FULL.ARGS in a new directory beside [.SRC], "POC @FULL.ARGS"
-there writes poc's objects and POC.COM, which links POC.EXE from them,
-with POCRTL.OBJ assembled from [.SRC.RTL]POCRTL.MAR; with -vax-macro32
+there writes poc's objects and POC.COM, and "@POC" then links POC.EXE
+from them, with POCRTL.OBJ, which must first be assembled there from
+[-.SRC.RTL]POCRTL.MAR (hence -no-exec); with -vax-macro32
 as well it writes MACRO-32, the same as [.KIT]'s, and a POC.COM that
 assembles it first. On the emulated MicroVAX 3900 (SIMH) poc was
 developed on, that takes from a quarter of an hour to three quarters

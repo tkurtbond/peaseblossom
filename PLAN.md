@@ -1066,6 +1066,15 @@ Those fixed while Phase 18 was current, 8-10, are in
     locale, in the expect scripts, `tools/vax-run`'s and
     `tools/vax-assemble`'s too if they need it.
 
+55. For `vax-dec-vms`, `-o` in a directory that does not exist stops poc
+    with the runtime's "file not created: .../bin/Sums.com" (or, built
+    by voc, "no such directory") and status 99, not a message of poc's
+    and status 1 [open] (found 2026-12-25 while writing item 34's
+    guide; in 0.23.0 too): `Files.Register` in
+    `VaxToolchainDriver.WriteBuildProcedure` ends the program. For LLVM
+    the linker says so and poc fails with 1. `-output-dir` makes its
+    directory; whether `-o` should is to be decided with the fix.
+
 ## Ongoing library enhancements
 
 Additions to the runtime library (`rtl/llvm`) that using poc on other
@@ -2036,7 +2045,9 @@ Those done while Phase 18 was current, 5-7, are in
          `@POC.COM` and compares without linking, `check-vax-kit -full`,
          `vax-stages` and `vax-guest-poc`; the `@` dropped in `vax-poc`,
          `check-vax-kit`'s programs and the examples' source kit.
-      6. The guides.
+      6. The guides. Done 2026-12-25: the VAX/VMS Guide (chapter 2;
+         chapter 3, "Running the procedure"; chapters 4 and 17), the
+         kit's `README.TXT` and the User's Guide's chapter 14.
     - **What the probe showed** (2026-12-24; a small program ending by
       `LIB$DO_COMMAND` of `@` a procedure, one that succeeds and one
       whose `LINK` fails under `ON WARNING THEN EXIT $STATUS`):

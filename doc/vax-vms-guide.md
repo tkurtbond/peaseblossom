@@ -198,19 +198,18 @@ END Hello.
 <!-- vax-session: hello -->
 
     $ POC HELLO.MOD
-    $ @HELLO
     $ RUN HELLO
     Hello, world
 
 `POC` compiles `HELLO.MOD`, and every module it imports that does not
-come from a library, to a VAX object, one `.OBJ` file each, and writes
-`HELLO.COM`. Like poc on Unix it says nothing when it succeeds. `@HELLO`
-links `HELLO.EXE` from the program's objects against `POCRTL`. `RUN
-HELLO` runs it.
+come from a library, to a VAX object, one `.OBJ` file each, writes
+`HELLO.COM`, and has VMS run that procedure, which links `HELLO.EXE` from
+the program's objects against `POCRTL`. Like poc on Unix it says nothing
+when it succeeds. `RUN HELLO` runs the program.
 
 DCL turns what you type into capitals, unless it is quoted, so poc on VMS
 takes its options in any case: `POC -O HI HELLO.MOD` writes `HI.COM`,
-which links `HI.EXE`.
+and makes `HI.EXE`.
 
 ### On Unix, then VMS
 
@@ -271,8 +270,9 @@ its MACRO-32 (below), in the current directory or in the directory
 
 A warning stops the procedure: it starts with `ON WARNING THEN EXIT
 $STATUS`, so a MACRO warning or `%LINK-W-MULDEF` ends it with that step's
-status. Otherwise it exits with LINK's. The procedure is run where the
-`.obj` or `.mar` files are. `-o`'s last part, without `.exe`, must be a
+status. Otherwise it exits with LINK's. poc on VMS runs the procedure
+itself (below). One written on Unix is run where the `.obj` or `.mar`
+files are. `-o`'s last part, without `.exe`, must be a
 name VMS takes: 1 to 39 letters, digits, `_`, `$` and `-`. With `-g` it
 links `/DEBUG`, and from MACRO-32 assembles `/DEBUG` too (chapter 16).
 
@@ -280,6 +280,62 @@ links `/DEBUG`, and from MACRO-32 assembles `/DEBUG` too (chapter 16).
 files and a procedure that only assembles them, with no program's start.
 Objects written on Unix come with a procedure that only converts them
 (below); on VMS they need none.
+
+### Running the procedure
+
+poc on VMS has the procedure it wrote run as the last thing it does, so
+one command does the whole job, as on Unix:
+
+- `-build`, or a file with no command, runs the program's procedure,
+  which links `<IMAGE>.EXE`;
+- `-compile` with `-vax-macro32` runs the one that assembles the modules
+  to `.OBJ` files, and links nothing (from objects there is no procedure,
+  since poc has written the `.OBJ` files itself);
+- `-library` runs the library's `<NAME>_BUILD.COM`, and
+  `-install-library` the installed copy's, which make the library's
+  `.OLB` and `.EXE` (chapter 4).
+
+It runs only if poc found no error. The procedure takes poc's place in
+the same process, by `LIB$DO_COMMAND`, so poc's memory is free again
+while LINK runs, and poc's status is the procedure's: after `POC
+HELLO.MOD`, `$STATUS` is LINK's, a calling procedure's `ON ERROR` or `ON
+WARNING` sees it, and MMS or MMK stops at a failure. The procedure sees
+your DCL symbols, as one run by `@` does, so a symbol with the name of a
+command it uses, such as `LINK`, `LIBRARY` or `MACRO`, changes what it
+does.
+
+**`-no-exec`** writes the procedure and does not run it. Give it when
+something has to happen first, such as assembling a part of the program
+with MACRO, and then run the procedure yourself:
+
+    $ POC -NO-EXEC HELLO.MOD
+    $ @HELLO
+
+poc on Unix takes `-no-exec` too with `-target vax-dec-vms`, where it
+changes nothing, so one file of arguments does for both. A procedure of
+your own from before poc did this, which runs poc and then `@HELLO`,
+still works, but links the program twice.
+
+**Other directories.** With `-output-dir`, or a directory in `-o`, the
+procedure poc writes on VMS sets its default directory to the one with
+the modules' files, and sets yours back when it ends, whether it
+succeeds, fails or is stopped by Ctrl/Y. It can then be run from any
+directory. The image goes beside the procedure, where `-o` says. The
+procedure names the modules' directory in full, so if those files are
+moved, run poc again. poc makes `-output-dir`'s directory if it is not
+there, but not `-o`'s.
+
+    $ POC -OUTPUT-DIR [.OBJ] -O [.BIN]HELLO HELLO.MOD
+
+**Output to a file.** `DEFINE/USER_MODE SYS$OUTPUT` lasts only until
+poc's image ends, so the procedure's output, LINK's messages among it,
+goes to the terminal all the same. Use `DEFINE`, and `DEASSIGN`
+afterwards.
+
+**When it cannot be run,** poc says why and what to type, and fails, with
+the files it wrote left as they are:
+
+    poc: cannot run DUA1:[ME]HELLO.COM (<reason>); run it with @DUA1:[ME]HELLO.COM
 
 ### From objects or from MACRO-32
 
@@ -340,8 +396,9 @@ other line the Linker takes in an options file.
 
     $ POC -LINK MYLIB.OLB/LIBRARY -LINK "MYSHR/SHAREABLE" PROG.MOD
 
-The Linker finds each file from the directory the procedure runs in, so
-name one elsewhere by a logical name or a full specification. A
+The Linker finds each file from the directory with the modules' files,
+`-output-dir`'s if you give one, so name one elsewhere by a logical name
+or a full specification. A
 shareable image is found at run time as VMS finds any: by a logical
 name that is its name, else in `SYS$SHARE`. A line may be up to 512 characters, the most
 `CREATE` reads, and may not start with `$`, which would end the options
@@ -439,9 +496,9 @@ DCL procedures build.
 
 `-library <name> <file>...` compiles the modules from source into the
 library's directory, `[<output-dir>.VAX-DEC-VMS.<O2|OC>]` (by default
-under the current directory). There it writes each module's `.sym` and
-its object, `.obj` (or with `-vax-macro32`, its `.mar`), the library's
-manifest, and two procedures:
+under the current directory), and on VMS builds the library there. It
+writes each module's `.sym` and its object, `.obj` (or with
+`-vax-macro32`, its `.mar`), the library's manifest, and two procedures:
 
 - `<NAME>_SETUP.COM` defines the library's logical names:
   `POC$LIB_<NAME>`, its directory, and `<NAME>`, its shareable image. Run
@@ -449,14 +506,19 @@ manifest, and two procedures:
 - `<NAME>_BUILD.COM` makes `<NAME>.OLB` of the modules' objects with
   LIBRARY (assembling them first if they are MACRO-32), and links `<NAME>.EXE` shareable, every global symbol of the
   library made universal. First it checks that each library this one
-  needs has been set up.
+  needs has been set up. It works in its own directory, whichever it is
+  run from. poc on VMS runs it (chapter 3, "Running the procedure"),
+  unless given `-no-exec`.
 
 Every library needs `POCRTL`, since its code calls the runtime. A library
 whose modules import another library's needs that one too, and its
 procedure links against it.
 
+poc does not run the setup procedure, which would silently change which
+copy of a library the process uses. Run it yourself, before you build a
+program against the library or run one:
+
     $ @[.VAX-DEC-VMS.O2]SHAPES_SETUP
-    $ @[.VAX-DEC-VMS.O2]SHAPES_BUILD
 
 A `.mar` file named among the modules is a part of the library, assembled
 with them: `POCRTL` is made from `rtl/vax`'s modules, `PocRtl.mar` and
@@ -479,11 +541,13 @@ objects first.
 
 `-install-library <name>` copies what the library path has of the
 library into `[<output-dir>.VAX-DEC-VMS.<O2|OC>]`: the `.sym`, the
-`.obj` or `.mar`, the manifest, and the two procedures. Run its build procedure
-there, which makes the `.OLB` and `.EXE` in place and whose setup
-procedure then names that directory. An installation in the directory a
-copy is in already, or that would hold a module of another library, is
-refused.
+`.obj` or `.mar`, the manifest, and the two procedures. On VMS poc then
+runs the copy's build procedure, which makes the `.OLB` and `.EXE` in
+place, unless given `-no-exec`; run its setup procedure, which names that
+directory. The `.EXE` is linked anew, so a program that was linked with
+`-shared-libraries` against another copy is linked again (below). An
+installation in the directory a copy is in already, or that would hold a
+module of another library, is refused.
 
 ### When a library and a program do not match
 
@@ -1104,7 +1168,6 @@ END WhereLogin.
 <!-- vax-session: wherelogin -->
 
     $ POC WHERELOGIN.MOD
-    $ @WHERELOGIN
     $ RUN WHERELOGIN
     DUA1:[USERS.POC]
 
@@ -1872,7 +1935,6 @@ is:
 <!-- vax-session: greet -->
 
     $ POC GREET.MOD
-    $ @GREET
     $ DEFINE GREET_IMAGE DISK$USER:[ME.WORK]GREET.EXE
     $ SET COMMAND GREET.CLD
     $ GREET world
@@ -1995,7 +2057,6 @@ file must not have the same name as one of the program's modules, since
 each becomes an object file of that name.
 
     $ POC SHELL.MOD SHELLCOMMANDS.CLD
-    $ @SHELL
 
 `ParsePrompting` reads a line from `SYS$INPUT`, prompting `SHELL> ` at a
 terminal, and parses it. Here it reads the lines of a command procedure:
@@ -3419,8 +3480,8 @@ END Fault.
 ```
 
 Built as poc on VMS builds it, from poc's own objects (chapter 3,
-"From objects or from MACRO-32"), with `POC -BUILD FAULT.MOD` and
-`@FAULT`, or on Unix with `-vax-objects`:
+"From objects or from MACRO-32"), with `POC FAULT.MOD`, or on Unix
+with `-vax-objects`:
 
 <!-- vax-session: fault -->
 
@@ -3717,6 +3778,7 @@ a file, one a line, here `FULL.ARGS` in a new directory beside `[.SRC]`,
 as `BUILDVIAOBJ.COM` writes it:
 
     -OC
+    -no-exec
     -clear-library-path
     -import-path
     [-.SRC.FRONT]
@@ -3740,12 +3802,12 @@ VMS leaves out, and `[.SRC.BACK.VAX.VMS]` holds the part of the VAX back
 end that only poc on VMS has. Then:
 
     $ POC @FULL.ARGS
+    $ MACRO/OBJECT=POCRTL.OBJ [-.SRC.RTL]POCRTL.MAR
     $ @POC
 
 The first writes poc's objects, one `.OBJ` for each module, and
-`POC.COM`. The second links a new `POC.EXE` from them, with
-`POCRTL.OBJ` assembled from `[.SRC.RTL]POCRTL.MAR`, as `[.KIT]`'s
-procedure does.
+`POC.COM`, which `-no-exec` leaves to the third line, since the second
+has to assemble the runtime first. The third links a new `POC.EXE`.
 
 poc is a **fixed point**: compiled by itself, it writes the same
 MACRO-32 as the poc that compiled it. Given `-vax-macro32`, `POC

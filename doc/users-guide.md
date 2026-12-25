@@ -1932,8 +1932,9 @@ rejects them all.
 poc also compiles for VAX/VMS 5.5-2, writing VAX MACRO-32 that VMS's own
 assembler and linker make into an image. It does so on Unix as a
 cross-compiler, `poc -target vax-dec-vms`, or on VMS itself, where poc
-runs too, built from a kit in the release. The *Peaseblossom VAX/VMS
-Guide* (`doc/vax-vms-guide.md` in the source tree) covers that target:
-installing the kits, building programs and libraries, how VAX/VMS
-differs from the Unix targets, the runtime modules there, and calling
-VMS's own system services and libraries from Oberon.
+runs too, built from a kit in the release, and links each program
+itself. The *Peaseblossom VAX/VMS Guide* (`doc/vax-vms-guide.md` in the
+source tree) covers that target: installing the kits, building programs
+and libraries, how VAX/VMS differs from the Unix targets, the runtime
+modules there, and calling VMS's own system services and libraries from
+Oberon.
