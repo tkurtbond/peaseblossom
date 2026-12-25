@@ -1956,6 +1956,73 @@ Those done while Phase 18 was current, 5-7, are in
     for a program on VMS that needs it. Until then the logical name
     `POC_HEAP_MARK_STACK` gives a program a bigger mark stack.
 
+34. poc on VAX/VMS runs the DCL procedure it writes (the user,
+    2026-12-24) [open]. Now `POC HELLO.MOD` writes `HELLO.COM` and
+    stops, and the user types `@HELLO`; on Unix the same command makes
+    the executable. That poc "runs nothing there" was decided for poc on
+    a Unix host (`doc/developer/vax-macro32-backend.md`, section 13),
+    which stays as it is.
+    - **How: `LIB$DO_COMMAND`**, of `@` and the procedure's full file
+      specification, as the last thing poc does, once everything has
+      succeeded and the procedure is closed. poc needs nothing back from
+      it. `LIB$SPAWN` would keep poc's memory while MACRO and LINK run,
+      take a subprocess (`PRCLM`), and share the job's quotas. If the
+      call returns, poc reports its status, says which procedure to run
+      by hand, and fails.
+    - **Decided with the user**, for poc running on VMS:
+      - `-build` runs its procedure by default.
+      - `-library` runs `<NAME>_BUILD.COM` by default, but not
+        `<NAME>_SETUP.COM`, which would silently switch the process from
+        an installed copy of the library to the new one. The guide says
+        to run it.
+      - `-install-library` runs the installed copy's
+        `<NAME>_BUILD.COM`, so that an installed library is complete.
+      - `-compile` with `-vax-macro32` runs its procedure, which
+        assembles the modules. With objects it writes none on VMS.
+      - `-no-exec` writes the procedure and does not run it, for all
+        four. (Proposed, no objection so far: accepted for
+        `vax-dec-vms` on any host, changing nothing on Unix, and refused
+        for an LLVM target.)
+      - With `-output-dir` the procedure sets its default directory to
+        where the modules' files are, and restores the old one on every
+        exit, a warning's included. `<NAME>_BUILD.COM` always does so,
+        finding its own directory by `F$ENVIRONMENT("PROCEDURE")` as
+        `<NAME>_SETUP.COM` does, so one written on Unix can be run from
+        any directory too.
+    - **To settle in the design:**
+      - Where the `.EXE` goes when `-o` or `-output-dir` names another
+        directory: LINK now puts it in the default directory. It should
+        go where `-o` says, beside the `.COM`.
+      - What a relative file specification in a `-link` line, or
+        `POCRTL.OBJ` taken from the current directory, means once the
+        procedure changes the default.
+      - Without `-output-dir` a program's procedure should name no
+        directory: `BUILDVIAOBJ.COM` compares the `POC.COM` written in
+        `[.OBJBUILD]` with the one in `[.OBJCHECK]`.
+      - Restoring the default after Ctrl/Y.
+      - What `-install-library` copies from a library the kit built,
+        since the kit's `BUILD.COM` deletes the `.OBJ` files
+        `<NAME>_BUILD.COM` would need.
+    - **Steps:**
+      1. A probe on the guest, before any design is written. That
+         `LIB$DO_COMMAND` works inside a command procedure is known
+         (`doc/developer/vms-sdl-interfaces.md`, `ChainedUse`). Not
+         known: `$STATUS`, and what the caller's `ON ERROR` does, after a
+         chained procedure fails; whether the command runs under
+         `SPAWN POC ...` and when poc is run by `Platform.System`; what
+         comes back with no CLI; and the longest command it takes.
+      2. The design, as a section of `vax-macro32-backend.md`, for the
+         user's review.
+      3. The procedures' `SET DEFAULT`, checked by running them by hand.
+      4. `-no-exec`, then running the procedure, for the four commands.
+      5. What calls poc on VMS. `BUILDVIAOBJ.COM` must give `-no-exec`:
+         it assembles `POCRTL.MAR` between poc and `@POC.COM`, so the
+         link would fail before that, and its fixed-point check wants no
+         link. The fixtures and tools that run poc on the guest are
+         gone through the same way.
+      6. `-help`, poc(1), the guides and `NEWS.md`, which says that an
+         existing `POC` then `@HELLO` still works but links twice.
+
 ## Open design questions
 
 None at present.
