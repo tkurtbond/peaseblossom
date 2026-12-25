@@ -441,6 +441,9 @@ lib/poc/vax-dec-vms/O2/NSADEF.sym
 lib/poc/vax-dec-vms/O2/NSARECDEF.mar
 lib/poc/vax-dec-vms/O2/NSARECDEF.owner
 lib/poc/vax-dec-vms/O2/NSARECDEF.sym
+lib/poc/vax-dec-vms/O2/NextCommand.mar
+lib/poc/vax-dec-vms/O2/NextCommand.owner
+lib/poc/vax-dec-vms/O2/NextCommand.sym
 lib/poc/vax-dec-vms/O2/OBJRECDEF.mar
 lib/poc/vax-dec-vms/O2/OBJRECDEF.owner
 lib/poc/vax-dec-vms/O2/OBJRECDEF.sym
@@ -1322,6 +1325,9 @@ lib/poc/vax-dec-vms/OC/NSADEF.sym
 lib/poc/vax-dec-vms/OC/NSARECDEF.mar
 lib/poc/vax-dec-vms/OC/NSARECDEF.owner
 lib/poc/vax-dec-vms/OC/NSARECDEF.sym
+lib/poc/vax-dec-vms/OC/NextCommand.mar
+lib/poc/vax-dec-vms/OC/NextCommand.owner
+lib/poc/vax-dec-vms/OC/NextCommand.sym
 lib/poc/vax-dec-vms/OC/OBJRECDEF.mar
 lib/poc/vax-dec-vms/OC/OBJRECDEF.owner
 lib/poc/vax-dec-vms/OC/OBJRECDEF.sym

@@ -48,6 +48,7 @@ options, before or after the command (the last one counts, except those that add
   -no-shared-library         for -library: an archive and no shared object
   -vax-objects               for vax-dec-vms: build from poc's objects (on VMS)
   -vax-macro32               for vax-dec-vms: build from MACRO-32 (elsewhere)
+  -no-exec                   for vax-dec-vms: do not run the procedure (on VMS)
   -link <arg>                add <arg> to the link (-lz, -L<dir>)
   -link <line>               for vax-dec-vms: add <line> to the link's options file
   -c-flag <arg>              add <arg> to clang's flags for a module's C part

@@ -11,8 +11,8 @@
 # VAX/VMS Guide names and which run there unchanged, with WordSets' two
 # files, and a BUILD.COM into the directory it is run in. Copied to VMS in ASCII
 # mode, it is run, and then BUILD.COM, which compiles each program with
-# the installed poc (the foreign command POC) to .OBJ files and links it
-# with the procedure poc writes:
+# the installed poc (the foreign command POC) to .OBJ files, which poc has
+# the procedure it writes link:
 #
 #   $ @POC-EXAMPLES-SOURCE-0-23-0
 #   $ @BUILD
@@ -74,7 +74,7 @@ $ TOTAL_START = CLOCK_SECONDS
 $ GOTO START
 $ !
 $ ! PROGRAM name options file: builds NAME.EXE, compiling NAME.MOD and
-$ ! FILE with OPTIONS, then running the NAME.COM poc writes, which links it
+$ ! FILE with OPTIONS; poc runs the NAME.COM it writes, which links it
 $PROGRAM: SUBROUTINE
 $ SET NOON
 $ NAME = P1
@@ -98,7 +98,6 @@ $ IF .NOT. STALE THEN EXIT 1
 $ WRITE SYS$OUTPUT F$TIME(), " ", NAME, ": started"
 $ CPU_START = F$GETJPI("", "CPUTIM")
 $ POC 'P2' 'NAME'.MOD 'P3'
-$ IF $STATUS THEN @'NAME'
 $ BUILT = $STATUS
 $ CPU = (F$GETJPI("", "CPUTIM") - CPU_START) / 100
 $ IF BUILT

@@ -2020,16 +2020,23 @@ Those done while Phase 18 was current, 5-7, are in
          `LINK` fails, `-compile -vax-macro32`'s, and a library's; and
          Ctrl/Y during a `WAIT` and during an image. The rooted name
          found a bug: `SET DEFAULT` refuses `DUA1:[A.][B]`, as RMS gives
-         it, so its parts are joined. Fixtures for poc's own come with
-         step 4, in `vax-poc`.
+         it, so its parts are joined.
       4. `-no-exec`, then running the procedure, for the four commands.
-      5. What calls poc on VMS. `BUILDVIAOBJ.COM` must give `-no-exec`:
-         it assembles `POCRTL.MAR` between poc and `@POC.COM`, so the
-         link would fail before that, and its fixed-point check wants no
-         link. The fixtures and tools that run poc on the guest are
-         gone through the same way.
-      6. `-help`, poc(1), the guides and `NEWS.md`, which says that an
-         existing `POC` then `@HELLO` still works but links twice.
+         Done 2026-12-25, with `-help`, poc(1), the Reference Guide's
+         options and `NEWS.md`. The call is in a new runtime module,
+         `rtl/vax/NextCommand.Mod`, not in `src/back/vax/vms`, since
+         `make check-strict` refuses an external procedure in poc's own
+         source; `src/back/vax/host` has its twin, never called. Fixtures:
+         `poc-llvm-target-vax-options` (the refusals) and `vax-poc` (on
+         the guest). A procedure poc has run sees the caller's DCL
+         symbols, as one run by `@` does, so a symbol named `LIBRARY`
+         breaks a library's.
+      5. What calls poc on VMS. Done 2026-12-25: `-no-exec` in
+         `BUILDVIAOBJ.COM`, which assembles `POCRTL.MAR` between poc and
+         `@POC.COM` and compares without linking, `check-vax-kit -full`,
+         `vax-stages` and `vax-guest-poc`; the `@` dropped in `vax-poc`,
+         `check-vax-kit`'s programs and the examples' source kit.
+      6. The guides.
     - **What the probe showed** (2026-12-24; a small program ending by
       `LIB$DO_COMMAND` of `@` a procedure, one that succeeds and one
       whose `LINK` fails under `ON WARNING THEN EXIT $STATUS`):

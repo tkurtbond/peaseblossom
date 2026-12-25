@@ -68,7 +68,7 @@ MODULE Poc;
          SemanticActions, SymbolTable, Types, MemoryLayout, ModuleInterface,
          ConstantEvaluator, PredeclaredProcedures, ModuleLists, LLVMBackEnd,
          DecimalToDouble, NestedProcedures, VaxTypes, VaxCodeGenerator, VaxToolchainDriver,
-         Libraries, MemoryCensus, Version, BuildInfo, NameIndex;
+         Libraries, MemoryCensus, Version, BuildInfo, NameIndex, NextCommand;
   (* LLVMBackEnd is src/driver/llvm's, or for a poc that runs on VAX/VMS
      src/driver/no-llvm's, which has no LLVM back end (Phase 17 step 7;
      doc/developer/vax-macro32-backend.md, section 21, proposal 8): the
@@ -207,6 +207,13 @@ MODULE Poc;
        (-vax-objects, -vax-macro32), refused for an LLVM target (PLAN.md,
        "Ongoing implementation enhancements", item 35); "" if none *)
     vaxOption: ARRAY 32 OF CHAR;
+    (* -no-exec: poc on VMS does not run the procedure it writes (PLAN.md,
+       "Ongoing implementation enhancements", item 34; doc/developer/
+       vax-macro32-backend.md, section 24) *)
+    noExec: BOOLEAN;
+    (* the procedure -build, -compile, -library or -install-library wrote
+       or copied, all else having gone well; "" if none *)
+    procedureWritten: Libraries.Path;
     (* each -link <arg>, which -library records in its manifest (Ongoing
        implementation enhancements, item 1) *)
     linkArguments: Libraries.LinkArgument;
@@ -2755,10 +2762,13 @@ MODULE Poc;
     END;
     SetVaxWay;
     IF ~VaxProcedureDirectory(outputDir, exePath, directory) THEN RETURN END;
-    IF WriteVaxModules(modules, outputDir, FALSE, FALSE)
-       & ~VaxToolchainDriver.WriteBuildProcedure(comPath, name, image, directory, units, libraries, tables, named, options,
-                                                 sharedLibraries, vaxObjects, VaxToolchainDriver.debug) THEN
-      failed := TRUE; Err.String("poc: cannot write "); Err.String(comPath); Err.Ln
+    IF WriteVaxModules(modules, outputDir, FALSE, FALSE) THEN
+      IF VaxToolchainDriver.WriteBuildProcedure(comPath, name, image, directory, units, libraries, tables, named, options,
+                                                sharedLibraries, vaxObjects, VaxToolchainDriver.debug) THEN
+        COPY(comPath, procedureWritten)
+      ELSE
+        failed := TRUE; Err.String("poc: cannot write "); Err.String(comPath); Err.Ln
+      END
     END
   END BuildVax;
 
@@ -2965,10 +2975,13 @@ MODULE Poc;
     (* with objects there is nothing to assemble, so a procedure only to
        convert them (section 17, proposals 3 and 4) *)
     IF ~VaxProcedureDirectory(outputDir, "", directory) THEN RETURN END;
-    IF WriteVaxModules(modules, outputDir, TRUE, FALSE) & (~vaxObjects OR VaxToolchainDriver.convertObjects)
-       & ~VaxToolchainDriver.WriteBuildProcedure(comPath, members.path, "", directory, VaxUnits(modules, TRUE), NIL, NIL, NIL, NIL, FALSE,
-                                                 vaxObjects, VaxToolchainDriver.debug) THEN
-      failed := TRUE; Err.String("poc: cannot write "); Err.String(comPath); Err.Ln
+    IF WriteVaxModules(modules, outputDir, TRUE, FALSE) & (~vaxObjects OR VaxToolchainDriver.convertObjects) THEN
+      IF VaxToolchainDriver.WriteBuildProcedure(comPath, members.path, "", directory, VaxUnits(modules, TRUE), NIL, NIL, NIL, NIL, FALSE,
+                                                vaxObjects, VaxToolchainDriver.debug) THEN
+        COPY(comPath, procedureWritten)
+      ELSE
+        failed := TRUE; Err.String("poc: cannot write "); Err.String(comPath); Err.Ln
+      END
     END
   END CompileVax;
 
@@ -3019,6 +3032,18 @@ MODULE Poc;
     END;
     (* silent on success (Phase 13 step 2), as clang -c is *)
   END CompileOnly;
+
+  (* The library name's procedure in dir, <name>_build.com, as the one
+     written (procedureWritten); not its setup procedure, which the user
+     runs (section 24.3) *)
+  PROCEDURE NoteLibraryProcedure(dir, name: ARRAY OF CHAR);
+    VAR base, file: Libraries.Path;
+  BEGIN
+    COPY(name, base); Strcat(base, "_build");
+    IF Directories.Compose(dir, base, ".com", file) THEN COPY(file, procedureWritten)
+    ELSE failed := TRUE; Diagnostics.CannotName(dir, base)
+    END
+  END NoteLibraryProcedure;
 
   (* poc -target vax-dec-vms -library <name> <file>... (Phase 17 step 1;
      doc/developer/vax-macro32-backend.md, section 18): the library name
@@ -3240,7 +3265,7 @@ MODULE Poc;
     WHILE u # NIL DO Libraries.AddPart(lib, u.name); u := u.next END;
     u := named;
     WHILE u # NIL DO COPY(u.name, file); Strcat(file, ".obj"); Libraries.AddObjectFile(lib, file); u := u.next END;
-    IF ~Libraries.WriteManifest(lib) THEN failed := TRUE END
+    IF Libraries.WriteManifest(lib) THEN NoteLibraryProcedure(dir, name) ELSE failed := TRUE END
   END BuildLibraryVax;
 
   (* poc -library <name> <file>... (Phase 12 step 2c): the modules of the
@@ -3996,7 +4021,8 @@ MODULE Poc;
     IF ~CopyInto(lib.dir, dir, file) THEN RETURN END;
     COPY(name, file); Strcat(file, ".library");
     IF ~CopyInto(lib.dir, dir, file) THEN RETURN END;
-    Out.String("installed library "); Out.String(name); Out.String(" in "); Out.String(dir); Out.Ln
+    Out.String("installed library "); Out.String(name); Out.String(" in "); Out.String(dir); Out.Ln;
+    NoteLibraryProcedure(dir, name)
   END InstallLibraryVax;
 
   PROCEDURE InstallLibrary(name, outputDir, explicitTriple: ARRAY OF CHAR);
@@ -4173,6 +4199,7 @@ MODULE Poc;
     LLVMHelpLine("  -no-shared-library         for -library: an archive and no shared object");
     HelpLine("  -vax-objects               for vax-dec-vms: build from poc's objects (on VMS)");
     HelpLine("  -vax-macro32               for vax-dec-vms: build from MACRO-32 (elsewhere)");
+    HelpLine("  -no-exec                   for vax-dec-vms: do not run the procedure (on VMS)");
     LLVMHelpLine("  -link <arg>                add <arg> to the link (-lz, -L<dir>)");
     HelpLine("  -link <line>               for vax-dec-vms: add <line> to the link's options file");
     LLVMHelpLine("  -c-flag <arg>              add <arg> to clang's flags for a module's C part");
@@ -4303,6 +4330,18 @@ MODULE Poc;
     GetArgument(n, arg);
     RETURN arg = "-library"
   END IsLibraryCommand;
+
+  (* Whether argument n, as written on VMS when onVms, is a command that
+     takes -no-exec: one that may write a procedure, or a file, which is
+     -build's *)
+  PROCEDURE IsProcedureCommand(n: INTEGER; onVms: BOOLEAN): BOOLEAN;
+    VAR arg: ARRAY 256 OF CHAR;
+  BEGIN
+    GetArgument(n, arg);
+    IF arg[0] # "-" THEN RETURN TRUE END;
+    IF onVms THEN OptionOnVms(arg) END;
+    RETURN (arg = "-build") OR (arg = "-compile") OR (arg = "-library") OR (arg = "-install-library")
+  END IsProcedureCommand;
 
   (* The kind of file option, one IsVaxEmit accepts, asks for, asked for *)
   PROCEDURE SetVaxEmit(option: ARRAY OF CHAR);
@@ -4504,6 +4543,10 @@ MODULE Poc;
           ELSIF (arg = "-vax-objects") OR (arg = "-vax-macro32") THEN
             (* PLAN.md Phase 18 step 6: how a VAX program is built *)
             vaxObjects := arg = "-vax-objects";
+            IF vaxOption[0] = 0X THEN COPY(arg, vaxOption) END;
+            INC(i)
+          ELSIF arg = "-no-exec" THEN
+            noExec := TRUE;
             IF vaxOption[0] = 0X THEN COPY(arg, vaxOption) END;
             INC(i)
           ELSIF arg = "-compile" THEN
@@ -4742,6 +4785,10 @@ MODULE Poc;
           failed := TRUE; Err.String("poc: "); Err.String(llvmOption);
           Err.String(" is for the LLVM back end, which has no -target "); Err.String(VaxToolchainDriver.triple);
           Err.Ln; finished := TRUE
+        ELSIF noExec & ~IsProcedureCommand(command, onVms) THEN
+          GetArgument(command, arg);
+          BadUsage("-no-exec is an option to -build, -compile, -library and -install-library, not to ", arg);
+          finished := TRUE
         ELSIF (vaxOption[0] # 0X)
             & ~(VaxToolchainDriver.IsVaxTriple(targetTriple) OR emitMacro OR emitObject OR emitImage) THEN
           (* the other way about: it would do nothing for an LLVM target *)
@@ -4767,12 +4814,44 @@ MODULE Poc;
     END
   END Run;
 
+  (* poc on VMS: ends poc and has VMS run the procedure it wrote,
+     procedureWritten, by its complete name, type included, so that a
+     logical name with the procedure's name is not taken for it
+     (doc/developer/vax-macro32-backend.md, section 24.1). Returns only
+     when it cannot, having said why. *)
+  PROCEDURE RunProcedureWritten;
+    VAR full: Libraries.Path; command: ARRAY Libraries.pathLength + 1 OF CHAR; length: INTEGER; status: LONGINT;
+  BEGIN
+    IF ~Directories.FullName(procedureWritten, full) THEN COPY(procedureWritten, full) END;
+    command := "@"; Strcat(command, full);
+    length := 0; WHILE command[length] # 0X DO INC(length) END;
+    status := 0;
+    IF length <= NextCommand.maxLength THEN
+      Diagnostics.ReportCommand(command);
+      status := NextCommand.Run(command)
+    END;
+    failed := TRUE;
+    Err.String("poc: cannot run "); Err.String(full); Err.String(" (");
+    IF length > NextCommand.maxLength THEN
+      Err.String("the command is over "); Err.Int(NextCommand.maxLength, 0); Err.String(" characters")
+    ELSIF status = NextCommand.noInterpreter THEN
+      Err.String("this process has no command interpreter")
+    ELSE
+      Err.String("status %X"); Err.HexDigits(status, 8)
+    END;
+    Err.String("); run it with @"); Err.String(full); Err.Ln
+  END RunProcedureWritten;
+
 BEGIN
   vaxObjects := FALSE; runningOnVms := FALSE; llvmOption := ""; vaxOption := "";
+  noExec := FALSE; procedureWritten := "";
   emitMacro := FALSE; emitObject := FALSE; emitImage := FALSE;
   failed := FALSE; forVax := FALSE; helpToErr := FALSE; vaxRuntimeExplained := FALSE; members := NIL; membersOnly := FALSE; sharedLibraries := FALSE; noSharedLibrary := FALSE; libraryPathCleared := FALSE;
   indexing := FALSE;
   Run;
+  IF runningOnVms & ~noExec & (procedureWritten[0] # 0X) & ~failed & (Diagnostics.errorCount = 0) THEN
+    RunProcedureWritten
+  END;
   IF failed OR (Diagnostics.errorCount > 0) OR (LLVMBackEnd.UnsupportedCount() > 0) THEN
     Platform.Exit(1)
   END

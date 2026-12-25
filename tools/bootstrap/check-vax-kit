@@ -195,6 +195,7 @@ $ ! longer than DCL's
 $ CREATE FULL.ARGS
 -OC
 -vax-macro32
+-no-exec
 -clear-library-path
 -import-path
 [-.SRC.FRONT]
@@ -269,11 +270,7 @@ $ RETURN
 $PROGRAM:
 $ POC 'MODEL' 'OPTIONS' 'PROGRAM'.MOD
 $ S = F$INTEGER($STATUS)
-$ STEP = MODEL + " " + PROGRAM + ": compiled"
-$ GOSUB REPORT
-$ @'PROGRAM'
-$ S = F$INTEGER($STATUS)
-$ STEP = MODEL + " " + PROGRAM + ": linked"
+$ STEP = MODEL + " " + PROGRAM + ": built"
 $ GOSUB REPORT
 $ RUN 'PROGRAM'
 $ S = F$INTEGER($STATUS)
@@ -325,8 +322,7 @@ if [ -n "$commit" ]; then versionLine="poc $version ($commit)"; else versionLine
   echo "$versionLine"
   echo "target vax-dec-vms, size model -O2"
   echo "check: poc -version: ok"
-  echo "check: -O2 KITHELLO: compiled: ok"
-  echo "check: -O2 KITHELLO: linked: ok"
+  echo "check: -O2 KITHELLO: built: ok"
   echo "program: hello from the kit, INTEGER has 16 bits"
   echo "check: -O2 KITHELLO: run: ok"
   echo "check: cross-built KITHELLO: fixed-length records: ok"
@@ -342,12 +338,10 @@ if [ -n "$commit" ]; then versionLine="poc $version ($commit)"; else versionLine
   for model in O2 OC; do
     if [ $model = OC ]; then echo "check: setup OC: ok"; fi
     bits=16; [ $model = OC ] && bits=32
-    echo "check: -$model KITHELLO: compiled: ok"
-    echo "check: -$model KITHELLO: linked: ok"
+    echo "check: -$model KITHELLO: built: ok"
     echo "program: hello from the kit, INTEGER has $bits bits"
     echo "check: -$model KITHELLO: run: ok"
-    echo "check: -$model KITVMSLIB: compiled: ok"
-    echo "check: -$model KITVMSLIB: linked: ok"
+    echo "check: -$model KITVMSLIB: built: ok"
     cat <<'LINES'
 program: BalancedTrees:  0 1 2 3 4
 program: CommandLanguage: under DCL
@@ -371,8 +365,7 @@ LINES
     echo "$versionLine"
     echo "target vax-dec-vms, size model -O2"
     echo "check: -full: poc -version: ok"
-    echo "check: -O2 KITHELLO: compiled: ok"
-    echo "check: -O2 KITHELLO: linked: ok"
+    echo "check: -O2 KITHELLO: built: ok"
     echo "program: hello from the kit, INTEGER has 16 bits"
     echo "check: -O2 KITHELLO: run: ok"
   fi

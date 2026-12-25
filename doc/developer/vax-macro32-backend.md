@@ -6322,10 +6322,13 @@ writes for a program does not change; a library's procedure does (24.3).
    with the procedure's name is not taken for it (section 18). The image
    ends by `$EXIT`, and its exit handlers write `Out`'s last line.
 3. *The call* is in a new module, `NextCommand`, with a version for
-   each host as `ObjectRecords` has: `src/back/vax/vms` declares
-   `LIB$DO_COMMAND` as a `["VMS"]` procedure, and `src/back/vax/host`,
-   for the LLVM back end and voc, which refuse that, returns FALSE and is
-   never called.
+   each host: `rtl/vax`'s declares `LIB$DO_COMMAND` as a `["VMS"]`
+   procedure, and `src/back/vax/host`'s, for the LLVM back end and voc,
+   which refuse that, returns a failure and is never called. The first is
+   a runtime module, not one of `src/back/vax/vms` as first proposed,
+   because an external procedure is an extension and poc's own source is
+   strict `Oberon2.pdf` (`make check-strict`); `RecordFiles` is one for
+   the same reason.
 4. *When it cannot.* The call returns only if it fails. poc then writes
    why, and exits with status 1, the files it wrote left as they are:
 

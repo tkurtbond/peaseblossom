@@ -302,12 +302,14 @@ DCL
     if [ "$subdir" = . ]; then echo "\$ SET DEFAULT [.GUESTPOC.$id]"
     else echo "\$ SET DEFAULT $(vms_dir "$subdir" | sed "s/^\[/[.GUESTPOC.$id/")"; fi
     c=0
+    # a program's procedure is compared, not run
+    no_exec=; case $id in A*) no_exec=' "-no-exec"' ;; esac
     while IFS= read -r cmd; do
       c=$((c + 1))
       cat <<DCL
 \$ DEFINE/USER_MODE SYS\$OUTPUT 'GP'${id}_$c.OUT
 \$ DEFINE/USER_MODE SYS\$ERROR 'GP'${id}_$c.ERR
-\$ POC$(dcl_args "$cmd")
+\$ POC$no_exec$(dcl_args "$cmd")
 \$ S = \$STATUS
 \$ OPEN/APPEND R 'RES'
 \$ WRITE R "%%vgp status $id.$c ", S

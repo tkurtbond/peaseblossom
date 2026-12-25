@@ -628,6 +628,19 @@ write each module's
 and a procedure that assembles them.
 The default for poc elsewhere.
 An error for any other target.
+.It Fl no-exec
+For vax-dec-vms, poc on VMS does not run the DCL procedure that
+.Fl build ,
+.Fl compile ,
+.Fl library
+or
+.Fl install-library
+writes.
+Without it poc runs that procedure as it ends, so its status is the
+procedure's; of a library's two it is
+.Ar name Ns Pa _build.com .
+On Linux and the BSDs poc runs none, with or without it.
+An error for any other command or target.
 .It Fl link Ar arg
 Pass
 .Ar arg

@@ -90,6 +90,8 @@ voc -OC -s "$ROOT/src/back/vax/VaxEncoder.Mod"
 voc -OC -s "$ROOT/src/back/vax/VaxCodeGenerator.Mod"
 # where an object's records go: the host's form (Phase 18 step 4)
 voc -OC -s "$ROOT/src/back/vax/host/ObjectRecords.Mod"
+# and the command VMS runs after poc, never one here (section 24)
+voc -OC -s "$ROOT/src/back/vax/host/NextCommand.Mod"
 voc -OC -s "$ROOT/src/back/vax/VaxObjectWriter.Mod"
 voc -OC -s "$ROOT/src/back/vax/VaxToolchainDriver.Mod"
 voc -OC -s "$ROOT/src/driver/Version.Mod"

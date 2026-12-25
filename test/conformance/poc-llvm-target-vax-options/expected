@@ -31,8 +31,32 @@ exit 0
 == poc -vax-macro32 -check Empty.mod -target vax-dec-vms
 semantic OK
 exit 0
+== poc -no-exec Empty.mod
+poc: -no-exec is for -target vax-dec-vms
+exit 1
+== poc -no-exec -library Lib Empty.mod
+poc: -no-exec is for -target vax-dec-vms
+exit 1
+== poc -no-exec -check Empty.mod
+poc: -no-exec is an option to -build, -compile, -library and -install-library, not to -check
+run poc -help for the commands and options
+exit 1
+== poc -target vax-dec-vms -no-exec -check Empty.mod
+poc: -no-exec is an option to -build, -compile, -library and -install-library, not to -check
+run poc -help for the commands and options
+exit 1
+== poc -no-exec -emit-macro32 Empty.mod
+poc: -no-exec is an option to -build, -compile, -library and -install-library, not to -emit-macro32
+run poc -help for the commands and options
+exit 1
 written: 
 == poc -vax-objects -emit-macro32 Empty.mod
 semantic OK, wrote Empty.mar
 exit 0
 written: Empty.mar Empty.sym 
+== poc -target vax-dec-vms -no-exec -compile Empty.mod
+exit 0
+written: Empty.com Empty.mar Empty.sym 
+== poc -target vax-dec-vms -vax-objects -no-exec -compile Empty.mod
+exit 0
+written: Empty.com Empty.obj Empty.sym 

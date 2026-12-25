@@ -1030,7 +1030,7 @@ executive it uses (`SYS$K_STABLE`), and VMS refuses to run it
 (`SS$_SYSVERDIF`) on a system where that part's major version differs,
 until it is linked again there.
 
-### Three modules VMS alone has
+### Four modules VMS alone has
 
 - **`VmsArguments`** has the structures a program builds to call VMS: a
   string descriptor, item lists, an I/O status block and a lock status
@@ -1038,6 +1038,12 @@ until it is linked again there.
 - **`AsynchronousTraps`** makes an Oberon procedure an AST routine, and
   lets the main program disable and restore AST delivery around data
   that it shares with one (chapter 14).
+- **`NextCommand`** ends the program and has VMS run a DCL command in its
+  place, in the same process, by `LIB$DO_COMMAND`: `Run(command)`, of at
+  most `maxLength` (255) characters. It returns only if it fails, with
+  the status, `noInterpreter` (`LIB$_NOCLI`) in a process without DCL.
+  The program's exit handlers run first. A procedure that ran the program
+  sees the command's status as the program's.
 - **`RecordFiles`** writes a file of variable-length records, one RMS
   record at a time, with no record attributes: `Create(name, maximum)`
   (NIL if the file cannot be made), `Put(f, bytes, length)` and

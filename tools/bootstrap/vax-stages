@@ -118,7 +118,8 @@ links() {
   [ "$1" -lt "$last" ] || [ "$install" -eq 1 ] || [ "$1" -eq 1 ]
 }
 
-# the stage's compilation: objects, poc's default on VMS, or MACRO-32
+# the stage's compilation: objects, poc's default on VMS, or MACRO-32,
+# with -no-exec, since linking is timed apart (LINK_STAGE)
 case $way in
   objects) poc_way= ;;
   macro32) poc_way=' -VAX-MACRO32' ;;
@@ -224,7 +225,7 @@ $ C0 = F$GETJPI("", "CPUTIM")
 $ F0 = F$GETJPI("", "PAGEFLTS")
 $ DEFINE/USER_MODE SYS$ERROR POC.ERR
 DCL
-  echo "\$ POC -OC -TARGET VAX-DEC-VMS$poc_way -BUILD POC.MOD"
+  echo "\$ POC -OC -TARGET VAX-DEC-VMS$poc_way -NO-EXEC -BUILD POC.MOD"
   cat <<'DCL'
 $ S = $STATUS
 $ CPU = (F$GETJPI("", "CPUTIM") - C0) / 100

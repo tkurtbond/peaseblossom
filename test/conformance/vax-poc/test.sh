@@ -23,7 +23,13 @@
 # this poc writes with -vax-objects, less the lines that convert objects
 # sent from here and with the source named as DCL passes it, in capitals,
 # so that it links SUMS.OBJ as poc wrote it, and SUMS.EXE
-# must print its three sums.
+# must print its three sums. poc has VMS run each procedure it writes
+# (PLAN.md, "Ongoing implementation enhancements", item 34; doc/developer/
+# vax-macro32-backend.md, section 24), unless given -NO-EXEC: a program's,
+# in this directory, in two others and under a rooted logical name; one
+# whose LINK fails, whose status is poc's; and a library's, built and
+# installed, which AdderUse.mod then uses. The default directory must be
+# the same after each.
 . ../../vaxfixture.sh
 root=../../..
 rm -rf gen obj sums
@@ -64,16 +70,37 @@ poc -help 2>&1 | grep -Ev '^  -(emit-llvm-ir|dump-llvm-types|opt|lto|rebuild|sta
   echo "run status: %X1000000A"
   echo "poc: unknown option -nosuch"
   echo "run poc -help for the commands and options"
+  sums() { echo "sum of 1 to 10 is 55"; echo "sum of 1 to 100 is 5050"; echo "sum of 50 to 60 is 605"; }
   echo "== POC -BUILD SUMS.MOD"
-  echo "run status: %X00000001"
+  echo "run status: %X10000001"
   sed '/^\$ ! An object sent in binary from Linux or a BSD/d; /^\$ ! is converted first, by OBJCONVERT/d
     /^\$ IF F\$FILE_ATTRIBUTES(".*\.OBJ", "RFM")/,/^\$CONVERTED_[0-9]*:$/d
     s/for Sums\.mod:/for SUMS.MOD:/' sums/Sums.com
-  echo "link status: %X10000001"
-  echo "sum of 1 to 10 is 55"
-  echo "sum of 1 to 100 is 5050"
-  echo "sum of 50 to 60 is 605"
+  sums
+  echo "== POC -NO-EXEC -BUILD SUMS.MOD"
+  echo "run status: %X00000001"
+  echo "no image"
+  echo "== POC -LINK NOSUCH.OBJ -BUILD SUMS.MOD"
+  echo "run status: %X1064109C"
+  echo "== POC -OUTPUT-DIR [.OBJ] -O [.IMAGES]SUMS -BUILD SUMS.MOD"
+  echo "run status: %X10000001"
+  sums
+  echo "== the same, failing"
+  echo "run status: %X1064109C"
+  echo "== POC -OUTPUT-DIR POCROOT:[OBJ] -O POCROOT:[IMAGES]ROOTED -BUILD SUMS.MOD"
+  echo "run status: %X10000001"
+  sums
+  echo "== POC -OUTPUT-DIR [.LIB] -LIBRARY POCRTL ADDER.MOD POCRTL.MAR"
+  echo "run status: %X10000001"
+  echo "object library: 1, shareable image: 1"
+  echo "== POC -LIBRARY-PATH [.LIB] -OUTPUT-DIR [.INSTALLED] -INSTALL-LIBRARY POCRTL"
+  echo "installed library POCRTL in [.INSTALLED.vax-dec-vms.O2]"
+  echo "run status: %X10000001"
+  echo "object library: 1, shareable image: 1"
+  echo "== POC -LIBRARY-PATH [.INSTALLED] -BUILD ADDERUSE.MOD"
+  echo "run status: %X10000001"
+  echo "Adder says 5"
 } >guest-run.expected
-vax_do guest-run.com guest-run.expected obj/Poc.com obj/*.obj $root/rtl/vax/PocRtl.mar Sums.mod
+vax_do guest-run.com guest-run.expected obj/Poc.com obj/*.obj $root/rtl/vax/PocRtl.mar Sums.mod Adder.mod AdderUse.mod
 rm -rf gen obj sums help.expected guest-run.expected
 . ../../testresult.sh

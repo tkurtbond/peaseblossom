@@ -13,6 +13,18 @@ is more to it than that.
 
 ## Unreleased
 
+- **Changed: poc on VAX/VMS runs the DCL procedure it writes**, so that
+  `POC HELLO.MOD` makes `HELLO.EXE`, as `poc hello.mod` makes an
+  executable on Unix. `-build`, `-compile`, `-library` and
+  `-install-library` run their procedure as poc ends, and poc's status is
+  the procedure's. A library's `<NAME>_SETUP.COM` is still yours to run.
+  `-no-exec` leaves the procedure to you: give it when something must
+  happen first, such as assembling `POCRTL.MAR`. A procedure of yours
+  that runs poc and then `@HELLO` still works, and links twice.
+- **A procedure poc on VAX/VMS writes with `-output-dir`, or with a
+  directory in `-o`, runs from any directory**, and so does a library's
+  `<NAME>_BUILD.COM`: it sets its default to its files' directory and
+  restores yours.
 - **Changed: `-vax-objects` and `-vax-macro32` are errors for an LLVM
   target**, where poc ignored them: `poc -vax-objects hello.mod` on Unix
   now fails with "-vax-objects is for -target vax-dec-vms".

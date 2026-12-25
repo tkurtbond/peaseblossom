@@ -201,10 +201,12 @@ $ EXIT STATUS
 $ !
 $ ! FULL.ARGS in the current directory, beside [.SRC]: the arguments, one
 $ ! a line, the command being longer than DCL's; objects are poc's
-$ ! default on VMS
+$ ! default on VMS, and -no-exec leaves POC.COM to be run, or only
+$ ! compared, above
 $WRITE_ARGS:
 $ CREATE FULL.ARGS
 -OC
+-no-exec
 -clear-library-path
 -import-path
 [-.SRC.FRONT]
