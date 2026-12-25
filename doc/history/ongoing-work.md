@@ -3381,3 +3381,120 @@ were current are in those phases' records, `doc/history/phases/`.
         701 s, with no time from before to compare. podoc's tests under
         both models and poroff's pass on Linux, built with the new poc.
       - Fixture `llvm-large-copies`.
+
+34. poc on VAX/VMS runs the DCL procedure it writes (the user,
+    2026-12-24) [done]. Before, `POC HELLO.MOD` wrote `HELLO.COM` and
+    stopped, and the user typed `@HELLO`; on Unix the same command makes
+    the executable. That poc "runs nothing there" was decided for poc on
+    a Unix host (`doc/developer/vax-macro32-backend.md`, section 13),
+    which stays as it is.
+    - **How: `LIB$DO_COMMAND`**, of `@` and the procedure's full file
+      specification, as the last thing poc does, once everything has
+      succeeded and the procedure is closed. poc needs nothing back from
+      it. `LIB$SPAWN` would keep poc's memory while MACRO and LINK run,
+      take a subprocess (`PRCLM`), and share the job's quotas. If the
+      call returns, poc reports its status, says which procedure to run
+      by hand, and fails.
+    - **Decided with the user**, for poc running on VMS:
+      - `-build` runs its procedure by default.
+      - `-library` runs `<NAME>_BUILD.COM` by default, but not
+        `<NAME>_SETUP.COM`, which would silently switch the process from
+        an installed copy of the library to the new one. The guide says
+        to run it.
+      - `-install-library` runs the installed copy's
+        `<NAME>_BUILD.COM`, so that an installed library is complete.
+      - `-compile` with `-vax-macro32` runs its procedure, which
+        assembles the modules. With objects it writes none on VMS.
+      - `-no-exec` writes the procedure and does not run it, for all
+        four. For `vax-dec-vms` it is accepted on any host, silently on
+        Unix, where poc never runs the procedure, so that one makefile
+        or arguments file does for both. An LLVM target refuses it
+        ("-no-exec is for -target vax-dec-vms"), since it could be taken
+        to stop poc running clang or linking. A command that never
+        writes a procedure refuses it, naming the four, as
+        `-no-shared-library` is refused; `-compile` takes it with
+        objects too, when it writes none.
+      - With `-output-dir` the procedure sets its default directory to
+        where the modules' files are, and restores the old one on every
+        exit, a warning's included. `<NAME>_BUILD.COM` always does so,
+        finding its own directory by `F$ENVIRONMENT("PROCEDURE")` as
+        `<NAME>_SETUP.COM` does, so one written on Unix can be run from
+        any directory too.
+    - **The design** (`vax-macro32-backend.md`, section 24) settles the
+      rest: the `.EXE` goes beside the procedure; a program's procedure
+      names a directory only when `-output-dir` or `-o` does; and the
+      default is restored after Ctrl/Y too.
+    - **Steps:**
+      1. A probe on the guest, before any design is written. Done
+         2026-12-24; the results are below.
+      2. The design, as a section of `vax-macro32-backend.md`, for the
+         user's review: section 24, approved 2026-12-24.
+      3. The procedures' `SET DEFAULT`. Done 2026-12-24, and run on the
+         guest from other directories: a program's with `-output-dir`,
+         with `-o` alone and under a rooted logical name, one whose
+         `LINK` fails, `-compile -vax-macro32`'s, and a library's; and
+         Ctrl/Y during a `WAIT` and during an image. The rooted name
+         found a bug: `SET DEFAULT` refuses `DUA1:[A.][B]`, as RMS gives
+         it, so its parts are joined.
+      4. `-no-exec`, then running the procedure, for the four commands.
+         Done 2026-12-25, with `-help`, poc(1), the Reference Guide's
+         options and `NEWS.md`. The call is in a new runtime module,
+         `rtl/vax/NextCommand.Mod`, not in `src/back/vax/vms`, since
+         `make check-strict` refuses an external procedure in poc's own
+         source; `src/back/vax/host` has its twin, never called. Fixtures:
+         `poc-llvm-target-vax-options` (the refusals) and `vax-poc` (on
+         the guest). A procedure poc has run sees the caller's DCL
+         symbols, as one run by `@` does, so a symbol named `LIBRARY`
+         breaks a library's.
+      5. What calls poc on VMS. Done 2026-12-25: `-no-exec` in
+         `BUILDVIAOBJ.COM`, which assembles `POCRTL.MAR` between poc and
+         `@POC.COM` and compares without linking, `check-vax-kit -full`,
+         `vax-stages` and `vax-guest-poc`; the `@` dropped in `vax-poc`,
+         `check-vax-kit`'s programs and the examples' source kit.
+      6. The guides. Done 2026-12-25: the VAX/VMS Guide (chapter 2;
+         chapter 3, "Running the procedure"; chapters 4 and 17), the
+         kit's `README.TXT` and the User's Guide's chapter 14.
+    - **What the probe showed** (2026-12-24; a small program ending by
+      `LIB$DO_COMMAND` of `@` a procedure, one that succeeds and one
+      whose `LINK` fails under `ON WARNING THEN EXIT $STATUS`):
+      - *The chained procedure behaves as the caller's next line.* It
+        runs before the caller's own next line, and its status is what
+        the caller sees: `$STATUS` was `%X00000001` for the good one and
+        LINK's `%X1064109C` for the bad. The caller's `ON WARNING`, `ON
+        ERROR` and `ON SEVERE_ERROR` each fired for the bad one, none
+        for the good. A procedure that does not exist gives
+        `%DCL-E-OPENIN` and `%X10018292`.
+      - *It works from a procedure's last line*, with nothing after it.
+      - *`SPAWN DOCMD ...`* runs it and returns its status, good or bad.
+        *`Platform.System`* does too: 0, and 4252 (`109C` hexadecimal,
+        the status's low word) for the bad one.
+      - *In batch* (`SYS$BATCH`) the good and bad chains gave the same
+        `$STATUS`, and `ON ERROR` fired. A job whose last line chains to
+        the bad procedure ends with LINK's status, which `SYNCHRONIZE`
+        returned. (`SPAWN` and `Platform.System` were not tried there.)
+      - *Under MMK* (V3.8-1, in `MMK_DIR:` on the guest) an action that
+        chains is followed by the next action, and a bad one stops MMK
+        with `%MMK-F-ERRUPD` naming LINK's status; the actions after it
+        did not run.
+      - *Under MMS* (V2.6), interactively and in batch, the same: the
+        next action follows a good chain, and a bad one stops MMS with
+        `%MMS-F-ABORT` naming LINK's status. MMS itself wants a `BYTLM`
+        of 13,000 (`%MMS-F-DRVINSQUO` at the 8,000 POC and POC2 had; the
+        user raised both to 20,000).
+      - *With no CLI* (`RUN/PROCESS_NAME=`) the call returns
+        `LIB$_NOCLI`, `%X0015837C`, as the manual says.
+      - *Length*: the manual's limit is 255 characters. 256 worked, but
+        poc keeps to 255 and otherwise says to run the procedure by hand.
+      - *A user-mode `SYS$OUTPUT` does not reach the procedure.*
+        `DEFINE/USER_MODE SYS$OUTPUT X.TXT` lasts until poc's image
+        ends, so poc's own output went to the file and the procedure's
+        to the terminal. The guide should say to use `DEFINE` and
+        `DEASSIGN`, or `@proc/OUTPUT=`. `tools/vax-guest-poc` runs poc
+        this way, so it needs `-no-exec` (step 5).
+      - Not probed: Ctrl/Y during the chained procedure (tried by hand in
+        step 3, on a procedure the user ran).
+    - **Checked** 2026-12-25: the gate on atla, cymoril, artos and alerik
+      for steps 3 to 5, and `fcd0b043`, with all six, on rackhir. On the
+      guest: `vax-poc`, `check-vax-kit -full`, `vax-stages` with objects
+      and the examples' source kit. Not run there: `vax-stages -way
+      macro32`, and all but two fixtures of `vax-guest-poc`.

@@ -6305,8 +6305,8 @@ part 1, proposal 4).
 
 ## 24. poc on VMS runs the procedure it writes (proposed and approved 2026-12-24)
 
-`PLAN.md`, "Ongoing implementation enhancements", item 34, has the user's
-decisions and what a probe of `LIB$DO_COMMAND` on the guest showed. This
+`doc/history/ongoing-work.md`, "Ongoing implementation enhancements", item
+34, has the user's decisions and what a probe of `LIB$DO_COMMAND` on the guest showed. This
 section is the design. It is about poc running on VMS. What poc on Unix
 writes for a program does not change; a library's procedure does (24.3).
 
