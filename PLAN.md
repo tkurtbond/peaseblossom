@@ -1055,6 +1055,17 @@ Those fixed while Phase 18 was current, 8-10, are in
       programs compiled for the VAX; they passed on the guest, built both
       ways, and are in `test/vax-suite.list`.
 
+54. `tools/vax-do` stops with "invalid or incomplete multibyte or wide
+    character" when what the procedure writes to the terminal, past
+    `/OUTPUT`, has a byte that is not UTF-8 [open] (found 2026-12-24 by
+    item 34's probe): expect decodes the telnet session in the host's
+    locale, and MMK's copyright line has a Latin-1 copyright sign. The
+    procedure's log is then not brought back. Until it is fixed,
+    `LC_ALL=en_US.iso88591` before `tools/vax-do` works. The fix is
+    probably to have the telnet session read as iso8859-1 whatever the
+    locale, in the expect scripts, `tools/vax-run`'s and
+    `tools/vax-assemble`'s too if they need it.
+
 ## Ongoing library enhancements
 
 Additions to the runtime library (`rtl/llvm`) that using poc on other
@@ -2009,13 +2020,8 @@ Those done while Phase 18 was current, 5-7, are in
         since the kit's `BUILD.COM` deletes the `.OBJ` files
         `<NAME>_BUILD.COM` would need.
     - **Steps:**
-      1. A probe on the guest, before any design is written. That
-         `LIB$DO_COMMAND` works inside a command procedure is known
-         (`doc/developer/vms-sdl-interfaces.md`, `ChainedUse`). Not
-         known: `$STATUS`, and what the caller's `ON ERROR` does, after a
-         chained procedure fails; whether the command runs under
-         `SPAWN POC ...` and when poc is run by `Platform.System`; what
-         comes back with no CLI; and the longest command it takes.
+      1. A probe on the guest, before any design is written. Done
+         2026-12-24; the results are below.
       2. The design, as a section of `vax-macro32-backend.md`, for the
          user's review.
       3. The procedures' `SET DEFAULT`, checked by running them by hand.
@@ -2027,6 +2033,44 @@ Those done while Phase 18 was current, 5-7, are in
          gone through the same way.
       6. `-help`, poc(1), the guides and `NEWS.md`, which says that an
          existing `POC` then `@HELLO` still works but links twice.
+    - **What the probe showed** (2026-12-24; a small program ending by
+      `LIB$DO_COMMAND` of `@` a procedure, one that succeeds and one
+      whose `LINK` fails under `ON WARNING THEN EXIT $STATUS`):
+      - *The chained procedure behaves as the caller's next line.* It
+        runs before the caller's own next line, and its status is what
+        the caller sees: `$STATUS` was `%X00000001` for the good one and
+        LINK's `%X1064109C` for the bad. The caller's `ON WARNING`, `ON
+        ERROR` and `ON SEVERE_ERROR` each fired for the bad one, none
+        for the good. A procedure that does not exist gives
+        `%DCL-E-OPENIN` and `%X10018292`.
+      - *It works from a procedure's last line*, with nothing after it.
+      - *`SPAWN DOCMD ...`* runs it and returns its status, good or bad.
+        *`Platform.System`* does too: 0, and 4252 (`109C` hexadecimal,
+        the status's low word) for the bad one.
+      - *In batch* (`SYS$BATCH`) the good and bad chains gave the same
+        `$STATUS`, and `ON ERROR` fired. A job whose last line chains to
+        the bad procedure ends with LINK's status, which `SYNCHRONIZE`
+        returned. (`SPAWN` and `Platform.System` were not tried there.)
+      - *Under MMK* (V3.8-1, in `MMK_DIR:` on the guest) an action that
+        chains is followed by the next action, and a bad one stops MMK
+        with `%MMK-F-ERRUPD` naming LINK's status; the actions after it
+        did not run.
+      - *Under MMS* (V2.6), interactively and in batch, the same: the
+        next action follows a good chain, and a bad one stops MMS with
+        `%MMS-F-ABORT` naming LINK's status. MMS itself wants a `BYTLM`
+        of 13,000 (`%MMS-F-DRVINSQUO` at the 8,000 POC and POC2 had; the
+        user raised both to 20,000).
+      - *With no CLI* (`RUN/PROCESS_NAME=`) the call returns
+        `LIB$_NOCLI`, `%X0015837C`, as the manual says.
+      - *Length*: the manual's limit is 255 characters. 256 worked, but
+        poc keeps to 255 and otherwise says to run the procedure by hand.
+      - *A user-mode `SYS$OUTPUT` does not reach the procedure.*
+        `DEFINE/USER_MODE SYS$OUTPUT X.TXT` lasts until poc's image
+        ends, so poc's own output went to the file and the procedure's
+        to the terminal. The guide should say to use `DEFINE` and
+        `DEASSIGN`, or `@proc/OUTPUT=`. `tools/vax-guest-poc` runs poc
+        this way, so it needs `-no-exec` (step 5).
+      - Not probed: Ctrl/Y during the chained procedure.
 
 35. `-vax-objects` and `-vax-macro32` refused for an LLVM target (the
     user, 2026-12-24; from item 34) [done]. `poc -vax-objects hello.mod`
