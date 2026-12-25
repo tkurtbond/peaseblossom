@@ -1143,6 +1143,20 @@ were current are in those phases' records, `doc/history/phases/`.
     optimization level, and the second, kept or not, prints nothing.
     Both fixtures pass on cymoril at `-opt 2` and `-opt 0`, and on atla.
 
+54. `tools/vax-do` stops with "invalid or incomplete multibyte or wide
+    character" when what the procedure writes to the terminal, past
+    `/OUTPUT`, has a byte that is not UTF-8 [fixed] (found 2026-12-24 by
+    item 34's probe): expect, here on Tcl 9.0.2, decodes the telnet
+    session in the host's locale, and MMK's copyright line has a Latin-1
+    copyright sign. The procedure's log was then not brought back.
+
+    Fixed 2026-12-25: `vax_login` (`tools/vax-login.tcl`), which
+    `vax-do`, `vax-run` and `vax-assemble` share, has the session read as
+    iso8859-1 whatever the locale. No fixture: checked by hand with a
+    procedure that writes the byte A9 (hexadecimal) to `SYS$COMMAND`,
+    which failed before and brings its log back now, and with seven of
+    the guest's fixtures, through all three tools.
+
 55. For `vax-dec-vms`, `-o` in a directory that does not exist stops poc
     with the runtime's "file not created: .../bin/Sums.com" (or, built
     by voc, "no such directory") and status 99, not a message of poc's

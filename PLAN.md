@@ -1055,16 +1055,8 @@ Those fixed while Phase 18 was current, 8-10, are in
       programs compiled for the VAX; they passed on the guest, built both
       ways, and are in `test/vax-suite.list`.
 
-54. `tools/vax-do` stops with "invalid or incomplete multibyte or wide
-    character" when what the procedure writes to the terminal, past
-    `/OUTPUT`, has a byte that is not UTF-8 [open] (found 2026-12-24 by
-    item 34's probe): expect decodes the telnet session in the host's
-    locale, and MMK's copyright line has a Latin-1 copyright sign. The
-    procedure's log is then not brought back. Until it is fixed,
-    `LC_ALL=en_US.iso88591` before `tools/vax-do` works. The fix is
-    probably to have the telnet session read as iso8859-1 whatever the
-    locale, in the expect scripts, `tools/vax-run`'s and
-    `tools/vax-assemble`'s too if they need it.
+54. `tools/vax-do` stops at a byte on the terminal that is not UTF-8
+    [fixed]: `doc/history/ongoing-work.md`.
 
 55. For `vax-dec-vms`, `-o` in a directory that does not exist ends poc
     with the runtime's message and status 99 [fixed]:

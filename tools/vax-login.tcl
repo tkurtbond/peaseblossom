@@ -68,6 +68,9 @@ proc vax_login {host} {
 
   vax_pace $host
   spawn -noecho telnet $host
+  # every byte is a character, whatever this host's locale: the guest's are
+  # not UTF-8, and Tcl 9 stops at one that is not (PLAN.md bug 54)
+  fconfigure $spawn_id -encoding iso8859-1
   expect {
     -re {Username: ?$} {}
     timeout { fail "no Username: prompt from $host" }
