@@ -716,7 +716,8 @@ A24, moved here 2026-09-26), are Phase 14 now.
    that is not positive trapping with exit 7, not an assignment target
    at first; the risk is stack exhaustion. **Undecided**; the survey of
    other languages (the Oberons, Algol, Ada, C99, Modula-2 and -3) is
-   still to do, as that file's section 8.
+   still to do, as that file's section 8. Candidate 9 would share its
+   storage.
 7. **Concurrency** (the user's question, 2026-11-13): threads,
    coroutines or nothing. Surveyed in
    `doc/research/concurrency-survey.md` (the Oberons, Modula-2 and -3,
@@ -791,6 +792,48 @@ A24, moved here 2026-09-26), are Phase 14 now.
    day) are `+` and `++` operands and targets (S3), and S5 is C5's
    address-range test. Still open: how it meets candidate 3 (whether a
    character array's 0X matters). Not implemented.
+9. **Open-array variables that take their length from their initializer**
+   (the user's question, 2026-12-25): with `TYPE String = ARRAY OF CHAR`,
+   `VAR s: String := "This sets the length";`, as an Ada variable of an
+   unconstrained type such as `String` does. Any open array type, not
+   only `CHAR`'s: `VAR v: Vector := x ++ y`. Discussed, **undecided**; no
+   survey yet.
+   **Why.** It names the result of a `+` or `++` (candidate 8) at the
+   right size, where `buf := a + b` needs a size guessed in advance and
+   traps 9 when that is too small. Candidate 8 does not need it:
+   `Out.String(a + b)` is its tier (c).
+   **What it does not do.** The length is fixed once set, so `s := s +
+   "x"` cannot grow it (Ada raises `Constraint_Error`, and has
+   `Unbounded_String` for that), and a function still cannot return a
+   `String` (`Oberon2.pdf` allows no array or record result), which is
+   where much of the convenience in Ada comes from. For both there is
+   `POINTER TO ARRAY OF CHAR`, or a library over it.
+   **How it fits.** The type is legal now, for parameters and as a
+   pointer's base; only the variable is refused ("a variable cannot be an
+   open array"), so no program changes meaning. Both back ends already
+   copy an open-array value parameter into stack storage of run-time
+   length, with its length beside it. This is candidate 6's storage with
+   the length from the initializer instead of an expression, so the two
+   should be designed and built together.
+   **To settle**, with what was suggested in the discussion:
+   - *The 0X*: `s: String := "abc"` has `LEN(s)` = 4, as the rule for
+     indexing a string constant has it.
+   - *From an array*: whether `s: String := buf` takes all of `buf` (A21's
+     rule) or its text to the 0X; `buf + ""` would give the text.
+     Candidate 3's question again.
+   - *Later assignment*: `s := "new"` allowed when it fits, trapping 9
+     when not (candidate 3's T1), not Ada's equal lengths.
+   - *Where*: local variables with an initializer; never a record field
+     or an element type. Perhaps module variables too when the
+     initializer is constant, since the size is then known at compile
+     time.
+   - *Running out of stack*: a crash with no message of poc's, as for
+     candidate 6. In a coroutine a large array might pass over the guard
+     page; whether an open-array value parameter can do that already is
+     to be checked first.
+   - `-strict` rejects it.
+   **Suggested order**: candidate 8, then candidate 3's decision, then
+   this with candidate 6.
 
 **Exit gate**: every candidate has a recorded decision; each adopted one has
 fixtures, is rejected by `-strict`, and passes `make check` on Linux and the
