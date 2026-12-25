@@ -28,6 +28,11 @@ is more to it than that.
 - **Changed: `-vax-objects` and `-vax-macro32` are errors for an LLVM
   target**, where poc ignored them: `poc -vax-objects hello.mod` on Unix
   now fails with "-vax-objects is for -target vax-dec-vms".
+- **Fixed:** building for VAX/VMS with `-o` in a directory that does not
+  exist stopped poc with a message of the runtime's and status 99. Now
+  poc says there is no such directory, before it compiles anything, and
+  fails with status 1. (`-output-dir` makes its directory; `-o` does
+  not, for either back end.)
 
 ## 0.23.0 (2026-12-23)
 

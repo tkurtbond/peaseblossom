@@ -791,7 +791,7 @@ together, and one compile writes each file they name.
 
 | Option | Effect |
 |---|---|
-| `-o <exe>` | The executable's path. |
+| `-o <exe>` | The executable's path. Its directory must exist; `-output-dir` makes its own. |
 | `-O2`, `-OC` | The size model (section 1); `-O2` is the default. |
 | `-import-path <dir>` | Adds `<dir>` to the directories searched for modules' sources and `.sym` files; repeatable. |
 | `-clear-import-path` | Empties the import path, `POC_IMPORT_PATH`'s directories included. |

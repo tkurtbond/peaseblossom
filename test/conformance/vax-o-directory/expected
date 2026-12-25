@@ -1,0 +1,20 @@
+== poc -target vax-dec-vms -o bin/Sums Sums.mod
+poc: cannot write bin/Sums: there is no directory bin/
+exit 1
+== poc -target vax-dec-vms -vax-macro32 -build Sums.mod -o bin/deep/Sums.exe
+poc: cannot write bin/deep/Sums.exe: there is no directory bin/deep/
+exit 1
+== poc -target vax-dec-vms -o plain/Sums Sums.mod
+poc: cannot write plain/Sums: there is no directory plain/
+exit 1
+./plain
+== poc -target vax-dec-vms -o made/Sums -output-dir made Sums.mod
+exit 0
+./made/Sums.com
+./made/Sums.mar
+./made/Sums.sym
+== poc -target vax-dec-vms -o bin/Sums Sums.mod
+exit 0
+./Sums.mar
+./Sums.sym
+./bin/Sums.com

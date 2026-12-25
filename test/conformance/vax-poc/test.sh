@@ -27,7 +27,8 @@
 # (PLAN.md, "Ongoing implementation enhancements", item 34; doc/developer/
 # vax-macro32-backend.md, section 24), unless given -NO-EXEC: a program's,
 # in this directory, in two others and under a rooted logical name; one
-# whose LINK fails, whose status is poc's; and a library's, built and
+# whose LINK fails, whose status is poc's; none with -O in a directory
+# that does not exist, an error (bug 55); and a library's, built and
 # installed, which AdderUse.mod then uses. The default directory must be
 # the same after each.
 . ../../vaxfixture.sh
@@ -82,6 +83,9 @@ poc -help 2>&1 | grep -Ev '^  -(emit-llvm-ir|dump-llvm-types|opt|lto|rebuild|sta
   echo "no image"
   echo "== POC -LINK NOSUCH.OBJ -BUILD SUMS.MOD"
   echo "run status: %X1064109C"
+  echo "== POC -O [.NOSUCH]SUMS -BUILD SUMS.MOD"
+  echo "run status: %X1000000A"
+  echo "poc: cannot write [.NOSUCH]SUMS: there is no directory [.NOSUCH]"
   echo "== POC -OUTPUT-DIR [.OBJ] -O [.IMAGES]SUMS -BUILD SUMS.MOD"
   echo "run status: %X10000001"
   sums

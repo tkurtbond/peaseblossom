@@ -1143,6 +1143,19 @@ were current are in those phases' records, `doc/history/phases/`.
     optimization level, and the second, kept or not, prints nothing.
     Both fixtures pass on cymoril at `-opt 2` and `-opt 0`, and on atla.
 
+55. For `vax-dec-vms`, `-o` in a directory that does not exist stops poc
+    with the runtime's "file not created: .../bin/Sums.com" (or, built
+    by voc, "no such directory") and status 99, not a message of poc's
+    and status 1 [fixed] (found 2026-12-25 while writing item 34's
+    guide; in 0.23.0 too): `Files.Register` in
+    `VaxToolchainDriver.WriteBuildProcedure` ends the program. For LLVM
+    the linker says so and poc fails with 1. `-output-dir` makes its
+    directory; `-o` does not, for either back end, and is an error (the
+    user, 2026-12-25). Fixed 2026-12-25:
+    `Poc.VaxImageDirectoryExists`, asked before any module is compiled:
+    "poc: cannot write bin/Sums: there is no directory bin/", status 1.
+    Fixtures `vax-o-directory` and, on the guest, `vax-poc`.
+
 ## Ongoing library enhancements
 
 3.  OutStr should have versions of the appropriate procedures that

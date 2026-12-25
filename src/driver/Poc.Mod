@@ -2435,6 +2435,24 @@ MODULE Poc;
     RETURN ok
   END VaxImagePaths;
 
+  (* Whether the directory -o's exePath names, if it names one, exists;
+     reported if not (PLAN.md bug 55). poc does not make it, as the linker
+     does not for LLVM; -output-dir's it does. *)
+  PROCEDURE VaxImageDirectoryExists(exePath: ARRAY OF CHAR): BOOLEAN;
+    VAR dir: Libraries.Path;
+  BEGIN
+    IF Directories.DirectoryPart(exePath, dir) THEN
+      IF dir[0] # 0X THEN
+        IF ~Directories.IsDirectory(dir) THEN
+          failed := TRUE; Err.String("poc: cannot write "); Err.String(exePath);
+          Err.String(": there is no directory "); Err.String(dir); Err.Ln;
+          RETURN FALSE
+        END
+      END
+    END;
+    RETURN TRUE
+  END VaxImageDirectoryExists;
+
   (* The directory a procedure for modules written to outputDir must go to
      (doc/developer/vax-macro32-backend.md, section 24.2), in full in
      directory: "" on Unix, and on VMS when neither outputDir nor exePath
@@ -2656,10 +2674,11 @@ MODULE Poc;
       comPath: ARRAY 300 OF CHAR; image: ARRAY 64 OF CHAR; path, directory: Libraries.Path;
   BEGIN
     IF ~SetVaxTarget("-build", VaxToolchainDriver.triple) THEN RETURN END;
-    IF (exePath[0] # 0X) & ~VaxImagePaths(exePath, comPath, image) OR ~AddVaxOptionFiles()
-        OR ~VaxLinkArgumentsOk() THEN
-      RETURN
+    IF exePath[0] # 0X THEN
+      IF ~VaxImagePaths(exePath, comPath, image) THEN RETURN END;
+      IF ~VaxImageDirectoryExists(exePath) THEN RETURN END
     END;
+    IF ~AddVaxOptionFiles() OR ~VaxLinkArgumentsOk() THEN RETURN END;
     CheckAndDiscoverProgram(name, outputDir, modules, ok);
     AddVaxCollector(outputDir, modules, ok);
     IF ~ok THEN RETURN END;

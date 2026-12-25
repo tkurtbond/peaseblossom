@@ -1066,14 +1066,9 @@ Those fixed while Phase 18 was current, 8-10, are in
     locale, in the expect scripts, `tools/vax-run`'s and
     `tools/vax-assemble`'s too if they need it.
 
-55. For `vax-dec-vms`, `-o` in a directory that does not exist stops poc
-    with the runtime's "file not created: .../bin/Sums.com" (or, built
-    by voc, "no such directory") and status 99, not a message of poc's
-    and status 1 [open] (found 2026-12-25 while writing item 34's
-    guide; in 0.23.0 too): `Files.Register` in
-    `VaxToolchainDriver.WriteBuildProcedure` ends the program. For LLVM
-    the linker says so and poc fails with 1. `-output-dir` makes its
-    directory; whether `-o` should is to be decided with the fix.
+55. For `vax-dec-vms`, `-o` in a directory that does not exist ends poc
+    with the runtime's message and status 99 [fixed]:
+    `doc/history/ongoing-work.md`.
 
 ## Ongoing library enhancements
 
