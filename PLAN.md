@@ -1980,9 +1980,14 @@ Those done while Phase 18 was current, 5-7, are in
       - `-compile` with `-vax-macro32` runs its procedure, which
         assembles the modules. With objects it writes none on VMS.
       - `-no-exec` writes the procedure and does not run it, for all
-        four. (Proposed, no objection so far: accepted for
-        `vax-dec-vms` on any host, changing nothing on Unix, and refused
-        for an LLVM target.)
+        four. For `vax-dec-vms` it is accepted on any host, silently on
+        Unix, where poc never runs the procedure, so that one makefile
+        or arguments file does for both. An LLVM target refuses it
+        ("-no-exec is for -target vax-dec-vms"), since it could be taken
+        to stop poc running clang or linking. A command that never
+        writes a procedure refuses it, naming the four, as
+        `-no-shared-library` is refused; `-compile` takes it with
+        objects too, when it writes none.
       - With `-output-dir` the procedure sets its default directory to
         where the modules' files are, and restores the old one on every
         exit, a warning's included. `<NAME>_BUILD.COM` always does so,
@@ -2022,6 +2027,17 @@ Those done while Phase 18 was current, 5-7, are in
          gone through the same way.
       6. `-help`, poc(1), the guides and `NEWS.md`, which says that an
          existing `POC` then `@HELLO` still works but links twice.
+
+35. `-vax-objects` and `-vax-macro32` refused for an LLVM target (the
+    user, 2026-12-24; from item 34) [open]. `poc -vax-objects hello.mod`
+    on Unix now builds for LLVM and says nothing of the option, where
+    `-lto` or `-opt` with `vax-dec-vms` is an error. Refuse them with
+    item 34's message for `-no-exec`, in the same place in `Poc.Run`.
+    The commands that imply the VAX target (`-emit-macro32`,
+    `-emit-vax-object`, `-emit-vax-image`) are not an LLVM target. First
+    look for fixtures, tools and makefiles that give either option
+    without `-target vax-dec-vms`; `NEWS.md` says that such a command
+    line now fails.
 
 ## Open design questions
 
