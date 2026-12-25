@@ -187,10 +187,10 @@ MODULE Poc;
     indexing: BOOLEAN;
     (* how a VAX program is built (PLAN.md Phase 18 step 6; doc/developer/
        vax-object-language.md, section 17, proposals 1 and 2): from poc's
-       own objects (-vax-objects) or from MACRO-32 (-vax-macro32), and
-       whether either was given; poc on VMS builds from objects unless
-       told otherwise, poc elsewhere from MACRO-32 *)
-    vaxObjects, vaxWayGiven, runningOnVms: BOOLEAN;
+       own objects (-vax-objects) or from MACRO-32 (-vax-macro32); poc on
+       VMS builds from objects unless told otherwise, poc elsewhere from
+       MACRO-32 *)
+    vaxObjects, runningOnVms: BOOLEAN;
     (* the files -emit-macro32, -emit-vax-object and -emit-vax-image, each
        a command and an option, ask for: one compile writes each kind
        named (proposal 8) *)
@@ -203,6 +203,10 @@ MODULE Poc;
        "Ongoing implementation enhancements"; the user, 2026-10-27); "" if
        none *)
     llvmOption: ARRAY 32 OF CHAR;
+    (* the first option given that only the VAX back end has
+       (-vax-objects, -vax-macro32), refused for an LLVM target (PLAN.md,
+       "Ongoing implementation enhancements", item 35); "" if none *)
+    vaxOption: ARRAY 32 OF CHAR;
     (* each -link <arg>, which -library records in its manifest (Ongoing
        implementation enhancements, item 1) *)
     linkArguments: Libraries.LinkArgument;
@@ -4471,7 +4475,8 @@ MODULE Poc;
             INC(i)
           ELSIF (arg = "-vax-objects") OR (arg = "-vax-macro32") THEN
             (* PLAN.md Phase 18 step 6: how a VAX program is built *)
-            vaxObjects := arg = "-vax-objects"; vaxWayGiven := TRUE;
+            vaxObjects := arg = "-vax-objects";
+            IF vaxOption[0] = 0X THEN COPY(arg, vaxOption) END;
             INC(i)
           ELSIF arg = "-compile" THEN
             IF i + 1 < argumentCount THEN
@@ -4709,6 +4714,12 @@ MODULE Poc;
           failed := TRUE; Err.String("poc: "); Err.String(llvmOption);
           Err.String(" is for the LLVM back end, which has no -target "); Err.String(VaxToolchainDriver.triple);
           Err.Ln; finished := TRUE
+        ELSIF (vaxOption[0] # 0X)
+            & ~(VaxToolchainDriver.IsVaxTriple(targetTriple) OR emitMacro OR emitObject OR emitImage) THEN
+          (* the other way about: it would do nothing for an LLVM target *)
+          failed := TRUE; Err.String("poc: "); Err.String(vaxOption);
+          Err.String(" is for -target "); Err.String(VaxToolchainDriver.triple); Err.Ln;
+          finished := TRUE
         ELSIF (emitMacro OR emitObject OR emitImage) & ~IsVaxEmitArgument(command, onVms) THEN
           GetArgument(command, arg);
           BadUsage("-emit-macro32, -emit-vax-object and -emit-vax-image are commands, not options to ", arg);
@@ -4729,7 +4740,7 @@ MODULE Poc;
   END Run;
 
 BEGIN
-  vaxObjects := FALSE; vaxWayGiven := FALSE; runningOnVms := FALSE; llvmOption := "";
+  vaxObjects := FALSE; runningOnVms := FALSE; llvmOption := ""; vaxOption := "";
   emitMacro := FALSE; emitObject := FALSE; emitImage := FALSE;
   failed := FALSE; forVax := FALSE; helpToErr := FALSE; vaxRuntimeExplained := FALSE; members := NIL; membersOnly := FALSE; sharedLibraries := FALSE; noSharedLibrary := FALSE; libraryPathCleared := FALSE;
   indexing := FALSE;

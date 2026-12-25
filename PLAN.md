@@ -2029,15 +2029,15 @@ Those done while Phase 18 was current, 5-7, are in
          existing `POC` then `@HELLO` still works but links twice.
 
 35. `-vax-objects` and `-vax-macro32` refused for an LLVM target (the
-    user, 2026-12-24; from item 34) [open]. `poc -vax-objects hello.mod`
-    on Unix now builds for LLVM and says nothing of the option, where
-    `-lto` or `-opt` with `vax-dec-vms` is an error. Refuse them with
-    item 34's message for `-no-exec`, in the same place in `Poc.Run`.
-    The commands that imply the VAX target (`-emit-macro32`,
-    `-emit-vax-object`, `-emit-vax-image`) are not an LLVM target. First
-    look for fixtures, tools and makefiles that give either option
-    without `-target vax-dec-vms`; `NEWS.md` says that such a command
-    line now fails.
+    user, 2026-12-24; from item 34) [done]. `poc -vax-objects hello.mod`
+    on Unix built for LLVM and said nothing of the option, where `-lto`
+    or `-opt` with `vax-dec-vms` is an error. Now either option is an
+    error, "-vax-objects is for -target vax-dec-vms", with any command,
+    unless the target is `vax-dec-vms` or the command implies it
+    (`-emit-macro32`, `-emit-vax-object`, `-emit-vax-image`): `Poc.Run`,
+    `vaxOption`, where item 34's `-no-exec` goes too. No fixture, tool or
+    makefile gave either without the target. Fixture
+    `poc-llvm-target-vax-options`.
 
 ## Open design questions
 

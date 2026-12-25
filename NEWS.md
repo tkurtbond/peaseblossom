@@ -11,6 +11,12 @@ the installed libraries needs a VMS installation from the kits of the
 same version. The sections below mention compatibility only where there
 is more to it than that.
 
+## Unreleased
+
+- **Changed: `-vax-objects` and `-vax-macro32` are errors for an LLVM
+  target**, where poc ignored them: `poc -vax-objects hello.mod` on Unix
+  now fails with "-vax-objects is for -target vax-dec-vms".
+
 ## 0.23.0 (2026-12-23)
 
 - **A faster garbage collector**, in the LLVM back end's runtime, for

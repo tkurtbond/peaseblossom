@@ -1,0 +1,38 @@
+== poc -vax-objects Empty.mod
+poc: -vax-objects is for -target vax-dec-vms
+exit 1
+== poc -vax-macro32 -build Empty.mod
+poc: -vax-macro32 is for -target vax-dec-vms
+exit 1
+== poc -build Empty.mod -vax-objects
+poc: -vax-objects is for -target vax-dec-vms
+exit 1
+== poc -vax-macro32 -vax-objects -compile Empty.mod
+poc: -vax-macro32 is for -target vax-dec-vms
+exit 1
+== poc -vax-objects -library Lib Empty.mod
+poc: -vax-objects is for -target vax-dec-vms
+exit 1
+== poc -vax-objects -install-library Lib
+poc: -vax-objects is for -target vax-dec-vms
+exit 1
+== poc -vax-objects -check Empty.mod
+poc: -vax-objects is for -target vax-dec-vms
+exit 1
+== poc -vax-macro32 -emit-llvm-ir Empty.mod
+poc: -vax-macro32 is for -target vax-dec-vms
+exit 1
+== poc -target x86_64-redhat-linux-gnu -vax-objects -build Empty.mod
+poc: -vax-objects is for -target vax-dec-vms
+exit 1
+== poc -target vax-dec-vms -vax-objects -check Empty.mod
+semantic OK
+exit 0
+== poc -vax-macro32 -check Empty.mod -target vax-dec-vms
+semantic OK
+exit 0
+written: 
+== poc -vax-objects -emit-macro32 Empty.mod
+semantic OK, wrote Empty.mar
+exit 0
+written: Empty.mar Empty.sym 
